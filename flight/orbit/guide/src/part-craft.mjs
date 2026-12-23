@@ -14,6 +14,16 @@ const SKIN = '#0a1018';
 export const lay = (r, { body = SKIN, solid = 1, contour = 0.3, tint = '#b9d8f2', edge = 0.8, w = 1, lit = false, lines = true } = {}) =>
   fill(r.outline, { c: body, o: solid }) + (r.curves ? stroke(r.curves, { w: 0.28 * w, c: tint, o: contour }) : '') + (lines ? stroke(r.edges, { w: 0.4 * w, o: edge }) + stroke(r.folds, { w: 0.45 * w, o: edge }) : '')
   + (lit ? glow(r.outline, { w: 0.9 * w, c: '#bcdcff', reach: 7, light: 0.75, core: null }) : '') + stroke(r.outline, { w: 1 * w });
+/** The craft from its right at a moment of a flight, its nose at the angle it had, over the ground if its wheels are down: near enough
+    to read the angle. m: the moment; k: points a metre. */
+export function attitude(model, m, x, y, k, name, { say: said, ground = m.gear > 0.5 && m.alt < 8, w = 82 } = {}) {
+  const turn = (m.pitch * Math.PI) / 180, gear = m.gear > 0.5 ? 1 : 0, view = { R: [Math.cos(turn), -Math.sin(turn), 0], U: [Math.sin(turn), Math.cos(turn), 0], F: [0, 0, 1] }, out = [];
+  const r = drawn(model.stand({ gear, probe: 0 }), view, { k, at: [x, y], res: 8 }), low = Math.max(r.P([-3, -3, 0])[1], r.P([10, -3, 0])[1]), down = ground ? 34 : Math.max(34, r.box[3] - y + 16);
+  out.push(ground ? stroke(line([[x - w, low + 0.6], [x + w - 8, low + 0.6]]), { w: 0.5, c: C.soft }) : stroke(line([[x - w, y], [x + w - 8, y]]), { w: 0.4, c: C.soft, dash: '4 3', o: 0.8 }), lay(r, { body: '#08101c', solid: 0.86, w: 0.85 }));
+  if (m.pitch > 1) out.push(stroke(line([[x, y], [x + Math.cos(turn) * (w - 6), y - Math.sin(turn) * (w - 6)]]), { w: 0.4, c: C.path }), stroke(arc(x, y, w - 10, Math.PI / 2 - turn, Math.PI / 2), { w: 0.8, c: C.path }));
+  out.push(text(x - w, y + down, name, { size: 9.8, c: C.ink }), text(x - w, y + down + 12, said ?? `nose ${Math.abs(m.pitch) < 0.5 ? 'level' : `up ${m.pitch.toFixed(0)}°`}, ${m.tas.toFixed(0)} m/s`, { size: 8.4, face: 'mono' }));
+  return out.join('');
+}
 const centre = (x, y, r = 5) => ringAt(x, y, r, { w: 0.6, bg: C.night }) + fill(`M${n(x)} ${n(y)}V${n(y - r)}A${r} ${r} 0 0 1 ${n(x + r)} ${n(y)}ZM${n(x)} ${n(y)}V${n(y + r)}A${r} ${r} 0 0 1 ${n(x - r)} ${n(y)}Z`, { c: C.ink });
 
 export default function craft(book, { F, E, K, model }) {

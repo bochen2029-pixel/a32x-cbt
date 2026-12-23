@@ -7,11 +7,12 @@ import { cite } from './facts.mjs';
 import { flatCoasts, flatLakes } from './geo.mjs';
 import { PAGE, lineOf } from './horizon.mjs';
 import { ink } from './panels.mjs';
+import { attitude } from './part-craft.mjs';
 import { C, arc, cap, clip, curve, dim, dot, el, fill, glow, leader, line, n, polar, ringAt, spark, stroke, text } from './pen.mjs';
 
 const D = Math.PI / 180, RE = 6371000, FIRE = '#ff9a66';
 
-export default function home(book, { F, E, K, air, panels }) {
+export default function home(book, { F, E, K, air, panels, model }) {
   book.part('Home');
   const H = F.loop.home, HOT = { h: E.hottest.alt };
   book.page({ id: 'home', title: 'Home', plate: 'entry', at: 'left:46pt;top:40pt', where: HOT, now: state(E.hottest), alt: 'The craft in the entry, the air glowing round it',
@@ -80,9 +81,9 @@ export default function home(book, { F, E, K, air, panels }) {
 
   // ---- final
   book.page({ id: 'short', title: 'Short final', plate: 'final', at: 'left:46pt;top:40pt', quietly: true, where: { h: 45 }, now: state(F.loop.home.find((m) => m.ret.phase >= 7 && m.alt < 45)), alt: 'The craft a few seconds from runway 17C before sunrise', body: [] });
-  if (panels?.final) book.page({ id: 'final', title: 'Seventeen Centre', where: { h: panels.final.s.alt }, now: state(panels.final.s), draw: art(finalApproach(F, E, K, panels.final), 'The last eight kilometres, and the display that flies them'), body: [
+  if (panels?.final) book.page({ id: 'final', title: 'Seventeen Centre', where: { h: panels.final.s.alt }, now: state(panels.final.s), draw: art([finalApproach(F, E, K, panels.final), model ? [attitude(model, F.loop.home.find((m) => m.ret.phase === 7 && m.alt < 120), 126, 352, 4, 'down the slope'), attitude(model, E.touch, 126, 440, 4, 'the touch', { ground: true })] : []].flat(2), 'The last eight kilometres, and the display that flies them'), body: [
     steps(44, 96, 250, [
-      `${key('Space')} On long final, when it is lit and level. She is flying at ${E.approach.tas.toFixed(0)} m/s and wants to stay there.`,
+      `${key('Space')} On long final, when it is lit and level. She is flying at just over ${Math.floor(Math.min(E.approach.tas, E.touch.tas) / 10) * 10} m/s and wants to stay there.`,
       `Fly through the gates. They are a kilometre apart, and you belong in the middle of them.`,
       `Keep both diamonds green: the one below is the centreline, the one at the side is the slope.`,
       `${key('S')} At twelve metres, a little back. You have two seconds. Shut the throttle.`,

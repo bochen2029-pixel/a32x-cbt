@@ -7,9 +7,11 @@ import { axisX, axisY, frame, limit, mark, thin, under } from './chart.mjs';
 import { cite } from './facts.mjs';
 import { apart, eci, globeCoasts, isLand, orbitPlane, dot as dot3, length, WE, RE } from './geo.mjs';
 import { PAGE, lineOf } from './horizon.mjs';
+import { shadow } from './model.mjs';
+import { attitude } from './part-craft.mjs';
 import { C, W, arc, at, cap, clip, curve, dim, dot, el, fill, g, glow, leader, line, n, polar, ringAt, spark, stroke, text } from './pen.mjs';
 
-export default function climb(book, { F, E, K, air }) {
+export default function climb(book, { F, E, K, air, model }) {
   const T = F.climb.track;
   book.part('The climb');
   book.page({ id: 'climb', title: 'The climb', plate: 'runway', at: 'left:46pt;top:40pt', where: { h: 0 }, now: state(E.rotate), alt: 'The craft lifting its nose on runway 17C after sunset',
@@ -19,7 +21,11 @@ export default function climb(book, { F, E, K, air }) {
   const y0 = lineOf({ h: 0 })(0), kx = 776 / K.home.RUNWAY_M, X = (m) => 44 + m * kx, Y = (h) => y0 - h * kx;
   const alt = (m) => Math.max(0, m.alt - 3), roll = T.filter((m) => m.t >= 20 && m.downrange < 4400), art1 = [];
   art1.push(glow(curve(thin(roll.map((m) => [X(m.downrange), Y(alt(m))]), 0.05)), { w: 1.5, c: C.path, reach: 9 }));
-  for (let t = 20; t < 64; t++) { const m = T.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)); if (m.downrange < 4300) art1.push(dot(X(m.downrange), Y(alt(m)), 1.15, C.ink)); }
+  // the craft itself, at the drawing's own scale, once a second: its size, its place and its nose's angle as they were flown
+  const down = model && shadow(model, 'craft-down', { state: { gear: 1, probe: 0 } }), up9 = model && shadow(model, 'craft-up');
+  if (model) art1.push(`<defs>${down.shape}${up9.shape}</defs>`);
+  for (let t = 20; t < 64; t++) { const m = T.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)); if (m.downrange >= 4300) continue; art1.push(model ? (m.gear > 0.5 ? down : up9).at(X(m.downrange), y0 - m.alt * kx, kx, m.pitch) : dot(X(m.downrange), Y(alt(m)), 1.15, C.ink)); }
+  if (model) [[T.find((m) => m.t >= 30), 'rolling'], [E.off, 'wheels off'], [E.up300, 'climbing']].forEach(([m, name], i) => art1.push(attitude(model, m, 366 + i * 172, 296, 4, name)));   // three of those moments, near: the nose's angle is the whole of the art
   for (let d = 0; d <= 4000; d += 500) art1.push(stroke(line([[X(d), y0 + 3], [X(d), y0 + (d % 1000 ? 6 : 9)]]), { w: 0.45, c: C.soft }), d % 1000 || d === 4000 ? '' : text(X(d), y0 + 20, d ? `${d / 1000} km` : '0', { size: 8, face: 'mono', anchor: 'middle' }));
   art1.push(stroke(line([[X(K.home.RUNWAY_M), y0 - 1], [X(K.home.RUNWAY_M), y0 + 9]]), { w: 1, c: C.ink }), text(X(K.home.RUNWAY_M), y0 + 20, 'the end of 17C', { size: 8.4, anchor: 'end', c: C.soft }));
   const flag = (no, m, up, label, sub, dx = 0) => { const x = X(m.downrange), y = Y(alt(m)); art1.push(stroke(line([[x, y - (no === 3 ? 20 : 3.5)], [x, y - up]]), { w: 0.4, c: C.soft }), ringAt(x, y - up - 7, 7, { w: 0.6, c: C.ink }), text(x, y - up - 4, String(no), { size: 8, face: 'mono', c: C.ink, anchor: 'middle' }), text(x + 11 + dx, y - up - 4, label, { size: 9.4, c: C.ink }), text(x + 11 + dx, y - up + 7.5, sub, { size: 8.2, face: 'mono' })); };
@@ -37,7 +43,7 @@ export default function climb(book, { F, E, K, air }) {
       `${key('S')} At ${E.rotate.tas.toFixed(0)} m/s, pull. There are three kilometres of runway left and you want none of them.`,
       `${key('G')} Gear up, once the wheels are off. With weight on them they stay locked, whatever you press.`,
       `${key('A')} Left, to a heading of 090. Let go at thirty degrees and the law holds the bank for you.`].map((s) => `<li>${s}</li>`).join('')}</ol>`,
-    words(44, 258, 250, `<p class="fine">The path is the crew’s, to the runway’s own scale, a mark for every second. Watch them spread.</p>`),
+    words(44, 282, 200, `<p class="fine">The crew’s take-off, and the craft, both at the runway’s own scale. She is drawn once a second.</p>`),
   ] });
 
   // ---- the corridor

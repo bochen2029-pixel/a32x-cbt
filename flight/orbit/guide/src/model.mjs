@@ -6,7 +6,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { orbit } from './flight.mjs';
-import { stand } from './solid.mjs';
+import { el, n } from './pen.mjs';
+import { VIEWS, drawn, stand } from './solid.mjs';
 
 /** The craft's modules, from the page's sources; null where they are not (yet) plain geometry. */
 export async function craftModel(dir = join(orbit, 'web', 'src')) {
@@ -14,6 +15,13 @@ export async function craftModel(dir = join(orbit, 'web', 'src')) {
   const at = (f) => pathToFileURL(join(dir, f)).href, parts = await import(at('craft-parts.js')), S = await import(at('craft-shape.js'));
   const { craft, glass } = parts.buildCraft(2), mesh = await import(at('craft-mesh.js')), sticks = existsSync(join(dir, 'pads.js')) ? await import(at('pads.js')) : null;   // sticks, throttles and pedals, once the page reads them
   return { craft, glass, S, mesh, sticks, bone: (p) => S.BONES[p.bone], stand: (state = {}, o = {}) => stand(craft, { matrices: S.pose(state), ...o }), pane: (state = {}, o = {}) => stand(glass, { matrices: S.pose(state), ...o }) };
+}
+
+/** The craft's own shadow, to be set down again and again along a path: `shape` goes once into the page's <defs>, and at(x, y, k, turn)
+    puts it where the centre of mass is, k points a metre, turned by `turn` degrees counter-clockwise (its nose is to the right). */
+export function shadow(model, id, { view = VIEWS.side, state = { gear: 0, probe: 0 } } = {}) {
+  const r = drawn(model.stand(state), view, { k: 20, at: [0, 0], res: 3, folds: false });
+  return { shape: `<path id="${id}" d="${r.outline}"/>`, at: (x, y, k, turn = 0, o = {}) => el('use', { href: `#${id}`, transform: `translate(${n(x)} ${n(y)}) rotate(${n(-turn)}) scale(${n(k / 20, 5)}${o.flip ? ` ${n(-k / 20, 5)}` : ''})`, fill: o.c ?? '#ffffff', 'fill-opacity': o.o, stroke: o.stroke, 'stroke-width': o.w === undefined ? undefined : (o.w * 20) / k }) };
 }
 
 /** Heights over the plan, as a map has them: the lines on the back where the skin is `step` metres higher than the last. */

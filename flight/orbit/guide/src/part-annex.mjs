@@ -44,10 +44,10 @@ export default function annex(book, { F, E, K, model }) {
   ] });
 
   // ---- what it promises
-  const P = promises(), half = Math.ceil(P.length / 2);
+  const P = promises(), cols = P.length > 22 ? 3 : 2, half = Math.ceil(P.length / cols), wide = (776 - 32 * (cols - 1)) / cols, pitch9 = Math.min(41, 380 / half);
   book.page({ id: 'promises', title: `${cap1(say(P.length))} promises`, where: BLACK, light: 0.1, body: [
     words(44, 90, 776, `<p>Whoever flies it, and however long. Each has a test, and each test has been broken on purpose once, to see it fail.</p>`),
-    ...P.map(([no, s], i) => `<p class="t vow" style="left:${44 + Math.floor(i / half) * 404}pt;top:${132 + (i % half) * 41}pt;width:372pt"><i>${no}</i>${esc(s)}.</p>`),
+    ...P.map(([no, s], i) => `<p class="t vow" style="left:${n(44 + Math.floor(i / half) * (wide + 32))}pt;top:${n(130 + (i % half) * pitch9)}pt;width:${n(wide)}pt${cols > 2 ? ';font-size:10.4pt' : pitch9 < 40 ? ';font-size:11.6pt' : ''}"><i>${no}</i>${esc(s)}.</p>`),
   ] });
 
   // ---- what is real
