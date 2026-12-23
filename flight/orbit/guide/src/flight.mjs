@@ -195,3 +195,10 @@ export async function onFoot() {
   const paces = { still, walkWith: pace(1, false), walkAgainst: pace(-1, false), runWith: pace(1, true), runAgainst: pace(-1, true) };
   return { lobby, floor, drop, paces, boxes: walk.boxes().filter((b) => Math.round(b.zone) === WHERE.floor).map((b) => ['kind', 's', 'half', 'c0', 'c1', 'h0', 'h1'].map((k) => Math.round(b[k] * 100) / 100)), kinds: BOX };
 }
+
+/** The start points (orbit_scene.h), each as the core leaves the craft there: who has it, and where it is. null: not built. */
+export async function starts() {
+  const { SCENE } = await import('../../web/src/scenes-cards.js'), core = await fresh(), out = {};
+  for (const [name, n] of Object.entries(SCENE)) { const ok = core.m._oc_scene(n); core.read(); out[name] = ok ? { t: core.s.t, auto: Math.round(core.s.auto), alt: core.s.alt, tas: core.s.tas, vorb: core.s.vorb, prop: core.s.prop, throttle: core.s.throttle, g: core.s.g } : null; }
+  return out;
+}

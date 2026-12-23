@@ -12,8 +12,8 @@ import { stand } from './solid.mjs';
 export async function craftModel(dir = join(orbit, 'web', 'src')) {
   if (!existsSync(join(dir, 'craft-parts.js'))) return null;
   const at = (f) => pathToFileURL(join(dir, f)).href, parts = await import(at('craft-parts.js')), S = await import(at('craft-shape.js'));
-  const { craft, glass } = parts.buildCraft(2);
-  return { craft, glass, S, bone: (p) => S.BONES[p.bone], stand: (state = {}, o = {}) => stand(craft, { matrices: S.pose(state), ...o }), pane: (state = {}, o = {}) => stand(glass, { matrices: S.pose(state), ...o }) };
+  const { craft, glass } = parts.buildCraft(2), mesh = await import(at('craft-mesh.js')), sticks = existsSync(join(dir, 'pads.js')) ? await import(at('pads.js')) : null;   // sticks, throttles and pedals, once the page reads them
+  return { craft, glass, S, mesh, sticks, bone: (p) => S.BONES[p.bone], stand: (state = {}, o = {}) => stand(craft, { matrices: S.pose(state), ...o }), pane: (state = {}, o = {}) => stand(glass, { matrices: S.pose(state), ...o }) };
 }
 
 /** Heights over the plan, as a map has them: the lines on the back where the skin is `step` metres higher than the last. */

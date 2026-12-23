@@ -78,7 +78,7 @@ export default function annex(book, { F, E, K, model }) {
   ] });
 
   // ---- running it
-  book.page({ id: 'desk', title: 'Running it', where: BLACK, light: 0.1, body: [
+  book.page({ id: 'running', title: 'Running it', where: BLACK, light: 0.1, body: [
     words(44, 96, 372, `<h3>Open it</h3><p>The whole thing is one file, <code>build-web/index.html</code>. Open it in a browser. It asks the network for nothing.</p>`),
     words(44, 166, 372, `<h3>Build it</h3><p>From the repository, once, about ten minutes:</p><pre style="margin-top:4pt">bash flight/orbit/tools/setup.sh</pre><p style="margin-top:9pt">Then test it:</p><pre style="margin-top:4pt">ctest --test-dir flight/orbit/build
 ctest --test-dir flight/orbit/build-wasm
@@ -89,6 +89,7 @@ node --test flight/orbit/web/test/*.test.mjs</pre>`),
       ['?at=775', 'Start that many seconds into the crew’s flight. 775 is orbit, with the Ring ahead.'],
       ['?date=2026-12-24T03:00Z', 'Another day, another sky. The Sun, the Moon and the stars go where they will be.'],
       ['?q=low|medium|high', 'How much is drawn, if you would rather say than let it judge.'],
+      ['?scene=hover', `Start at one of the ${say(10)} places (${see('begin')}), by its name.`],
       ['?walk=floor', 'Start on foot, on the Ring’s floor.'],
       ['?perf', 'How fast it is drawing, in a corner.'],
     ].map(([a, b]) => [`<td style="width:140pt"><code>${cite(a)}</code></td>`, b])),

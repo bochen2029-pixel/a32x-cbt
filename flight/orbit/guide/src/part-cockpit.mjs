@@ -2,10 +2,13 @@
 // phone; the flight director and the map taken apart. The displays are the page's own, read off it by panels.mjs.
 // KEYS and PAD say what each key and button does; build-guide.test.mjs holds them to web/src/input.js. MIT.
 
-import { art, clock, key, metres, number, see, state, steps, table, words } from './book.mjs';
+import { art, clock, key, metres, number, say, see, state, steps, table, words } from './book.mjs';
 import { frame, thin } from './chart.mjs';
 import { PAGE } from './horizon.mjs';
+import { desk } from './hands.mjs';
 import { furniture, ink } from './panels.mjs';
+import { CARDS, SCENE } from '../../web/src/scenes-cards.js';
+import { lineOf } from './horizon.mjs';
 import { C, W, arc, at, cap, clip, keycap, curve, dim, dot, el, esc, fill, g, glow, leader, line, n, polar, ringAt, spark, stroke, svg, text } from './pen.mjs';
 
 // key: [what the key's face says, the command input.js gives it ('' for the held ones), what it does, whose it is, the part
@@ -28,7 +31,7 @@ const TINT = { fly: C.path, crew: C.guide, hold: '#c08af0', push: undefined, vie
 // the pad's buttons as input.js numbers them (the standard mapping): [what it is called there, the command]
 export const PAD = { 0: 'crew', 1: 'view', 2: 'sas-next', 3: 'gear', 4: 'slower', 5: 'faster', 8: 'brake', 9: 'orbit' };
 
-export default function cockpit(book, { F, E, K, panels }) {
+export default function cockpit(book, { F, E, K, panels, model }) {
   book.part('The cockpit');
   const here = { where: { h: 0 }, now: ['T−00:20', '0 m', '0 m/s', '1.00 g'] };
 
@@ -37,6 +40,12 @@ export default function cockpit(book, { F, E, K, panels }) {
     words(44, 106, 236, `<h3>Watch</h3><p>Press ${key('0')}. The crew flies the whole loop, one part after another, and says what it is doing. It takes about twelve minutes, because time runs up to a hundred times faster when nothing is happening. Touch the controls and they are yours.</p>`),
     words(44, 238, 236, `<h3>Give the orders</h3><p>Each of the crew’s jobs has a key. From wherever you are it will do the one you ask, or say why not. This is how to see any part you like, in any order.</p>`),
     words(44, 370, 236, `<h3>Fly it yourself</h3><p>${key('Space')} and it is yours; ${key('Space')} again and it is the crew’s, from wherever you have got to. Change hands as often as you like. When you take over, time drops back to one second a second.</p>`),
+  ] });
+
+  // ---- ten places to begin
+  book.page({ id: 'begin', title: `${cap1(say(CARDS.length))} places to begin`, short: 'Places to begin', ...here, where: { h: 0, dark: true }, light: 0.1, strip: false, draw: art(begin({ F, E }), 'The start points along the flight, each with its number and what to press first'), body: [
+    words(44, 90, 372, `<p>You need not climb to land. Press ${key('\\')} and then a number, and you are there, at the right speed, the drive already lit where it has to be.</p>`),
+    words(448, 90, 372, `<p>On some the crew is flying: ${key('Space')} takes it. ${key('Backspace')} brings you back to the one you chose last, as often as it takes.</p>`),
   ] });
 
   // ---- the screen
@@ -55,6 +64,12 @@ export default function cockpit(book, { F, E, K, panels }) {
   // ---- the pad
   book.page({ id: 'pad', title: 'In your hands', ...here, draw: art(gamepad(), 'A game pad, each stick, trigger and button named'), body: [
     words(448, 462, 372, `<p>Any pad your browser calls a standard one. Plug it in and press something: a browser does not see a pad until it has been touched.</p>`),
+  ] });
+
+  // ---- a stick, a throttle, pedals
+  if (model?.sticks) book.page({ id: 'desk', title: 'With both hands and both feet', short: 'Stick and throttle', ...here, draw: art(desk(model.mesh, model.sticks), 'A throttle, a stick and pedals, with what the page takes each of their movements for'), body: [
+    words(44, 92, 372, `<p>Plug it in and move it. The page guesses what each lever is for, from its name and from how it behaves in the hand: a stick springs back, a throttle stays.</p>`),
+    words(448, 92, 372, `<p>If it guesses wrong, press ${key('/')} and choose <b>set it up by moving it</b>. It asks for each thing in turn, you do it, and it remembers.</p>`),
   ] });
 
   // ---- a phone
@@ -90,6 +105,31 @@ function ways({ F, E }) {
     });
     if (k === 2) out.push(keycap(303, y + 78, 'Space', { h: 22, size: 9.4, c: C.path, lit: 0.2, w: 40 }));
   });
+  return out;
+}
+
+// The start points as stations along the flight, in the order the page's own menu has them (web/src/scenes-cards.js), each led
+// down to where on the flight it is. Those at the Ring that are not on this flight's own way hang from the Ring.
+const cap1 = (w) => w[0].toUpperCase() + w.slice(1);
+const cut = (t, w) => t.split(' ').reduce((r, q) => { if (r.length && `${r[r.length - 1]} ${q}`.length <= w) r[r.length - 1] += ` ${q}`; else r.push(q); return r; }, []);
+function begin({ F, E }) {
+  const all = [...F.climb.track.filter((m) => m.t <= 752), ...F.loop.docking, ...F.loop.home], y0 = lineOf({ h: 0 })(0), f = frame({ x: [0, E.stopped.t], y: [0, 500000], at: [44, 392, 820, y0] }), out = [], near9 = (t) => all.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+  out.push(glow(line(thin(all.map((m) => [f.X(m.t), f.Y(Math.max(0, m.alt))]), 0.08)), { w: 1.4, c: C.path, reach: 8 }));
+  const ring = [f.X(E.docked.t), f.Y(E.docked.alt)], at9 = { [SCENE.runway]: E.go.t, [SCENE.aerobatics]: all.find((m) => m.alt > 3000).t, [SCENE.edge]: 299, [SCENE.orbit]: 792, [SCENE.entry]: 4780, [SCENE.final]: E.approach.t };
+  out.push(dot(...ring, 7.5, C.night), ringAt(...ring, 7, { w: 1.2, c: C.ring }));
+  const w = 776 / CARDS.length;
+  CARDS.forEach((c, i) => {
+    const x = 44 + i * w, st = F.starts[Object.keys(SCENE).find((q) => SCENE[q] === c.scene)], ready = Boolean(st), mine = ready && st.auto === 0, t = at9[c.scene], p = t === undefined ? [ring[0] + (i - 5.5) * 2.4, ring[1] - 6.6] : [f.X(t), f.Y(Math.max(0, near9(t).alt))], col = mine ? C.path : C.guide;
+    out.push(`<g${ready ? '' : ' opacity="0.45"'}>`, keycap(x + 10, 174, String((i + 1) % 10), { h: 20, size: 10, c: col, lit: 0.22 }));
+    cut(c.name, 13).forEach((r, j) => out.push(text(x, 202 + j * 13, r, { size: 11, c: '#fff' })));
+    cut(c.where, 17).forEach((r, j) => out.push(text(x, 230 + j * 11, r, { size: 9 })));
+    const first = c.press[0]; let kx = x; for (const k of first.key.split(' ')) { const kw = k.length > 1 ? k.length * 4.7 + 7 : 14; out.push(keycap(kx + kw / 2, 268, k, { h: 14, w: kw, size: 7.6 })); kx += kw + 2.5; }
+    cut(ready ? first.does.split(';')[0] : 'not built yet', 16).forEach((r, j) => out.push(text(x, 286 + j * 10.4, r, { size: 8.8 })));
+    out.push(stroke(line([[x + 10, 318], [x + 10, 330], [p[0], p[1] - (t === undefined ? 0 : 4)]]), { w: 0.4, c: col, o: 0.75 }));
+    if (t !== undefined) out.push(dot(...p, 3.2, C.night), dot(...p, 2.1, col));
+    out.push('</g>');
+  });
+  out.push(dot(50, y0 + 26, 2.4, C.path), text(58, y0 + 29.4, 'yours from the start', { size: 9 }), dot(154, y0 + 26, 2.4, C.guide), text(162, y0 + 29.4, 'the crew is flying', { size: 9 }));
   return out;
 }
 

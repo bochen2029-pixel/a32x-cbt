@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CORE, climb, constant, deck, defined, fresh, header, loop, onFoot, orbit, ride } from './flight.mjs';
+import { CORE, climb, constant, deck, defined, fresh, header, loop, onFoot, orbit, ride, starts } from './flight.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const files = new Map();
@@ -44,14 +44,14 @@ export function chosen() {
   };
 }
 
-/** Everything: the flights, flown or remembered (out/flights.json, kept while the core and flight.mjs stand). */
+/** Everything: the flights, flown or remembered (out/flights.json, kept while the core, flight.mjs and this file stand). */
 export async function facts({ out = join(here, '..', 'out'), log = console.log } = {}) {
-  const mark = createHash('sha256').update(readFileSync(CORE)).update(readFileSync(join(here, 'flight.mjs'))).digest('hex').slice(0, 16);
+  const mark = createHash('sha256').update(readFileSync(CORE)).update(readFileSync(join(here, 'flight.mjs'))).update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 16);
   const kept = join(out, 'flights.json');
   let F = existsSync(kept) ? JSON.parse(readFileSync(kept, 'utf8')) : null;
   if (!F || F.mark !== mark) {
     const t = Date.now();
-    F = { mark, climb: await climb(), loop: await loop(), deck: await deck(), ride: await ride(), foot: await onFoot() };
+    F = { mark, climb: await climb(), loop: await loop(), deck: await deck(), ride: await ride(), foot: await onFoot(), starts: await starts() };
     const core = await fresh(), p = core.m._malloc(32);   // the standard atmosphere, every half kilometre, from the core
     F.air = Array.from({ length: 181 }, (_, i) => { core.m._oc_atmosphere(i * 500, p, p + 8, p + 16, p + 24); return Array.from(core.m.HEAPF64.slice(p / 8, p / 8 + 4)); });
     mkdirSync(out, { recursive: true });
