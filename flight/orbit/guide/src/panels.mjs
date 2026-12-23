@@ -96,6 +96,7 @@ export const READINGS = [
     { name: 'final', run: "o.command('return'); guide.until('r.phase >= 7 && s.alt < 470', 10); o.command('crew'); o.core.controls({ pitch: 0.1, roll: 0.25, yaw: 0, throttle: 0.2, tx: 0, ty: 0, tz: 0, gear: true, brake: 0 }); guide.step(120); guide.look('cockpit');" },
   ] },
   { query: 'at=775', device: PHONE, takes: [{ name: 'phone', run: '' }] },
+  { query: 'at=500', takes: [{ name: 'aloft', run: '' }] },   // eight minutes into the climb: nothing on the instruments is nought
 ];
 
 /** Read the displays. Returns { name: { w, h, ink: { canvasId: [...] }, furniture: [...], s, d, k, r } }. */

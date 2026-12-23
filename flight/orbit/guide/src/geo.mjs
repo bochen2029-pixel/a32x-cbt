@@ -10,15 +10,15 @@ import { n } from './pen.mjs';
 const D = Math.PI / 180;
 const boxed = (rings) => rings.map((r) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of r) { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y; } return { r, a, b, c, d }; });
 const land = boxed(ringsOf(LAND)), lakes = boxed(ringsOf(LAKES));
-const inside = (set, lat, lon) => {
-  let odd = false;
-  for (const { r, a, b, c, d } of set) {
-    if (lon < a || lon > b || lat < c || lat > d) continue;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) odd = !odd; }
-  }
+// every coast's edges by the band of latitude they cross, so that a place is asked of the few that matter to it
+const BAND = 0.25, banded = (set) => { const b = Array.from({ length: 180 / BAND + 1 }, () => []); for (const { r } of set) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if (yi === yj) continue; for (let k = Math.max(0, Math.floor((Math.min(yi, yj) + 90) / BAND)); k <= Math.min(b.length - 1, Math.floor((Math.max(yi, yj) + 90) / BAND)); k++) b[k].push(xi, yi, xj, yj); } return b.map((q) => Float64Array.from(q)); };
+const landIn = banded(land), lakesIn = banded(lakes);
+const inside = (bands, lat, lon) => {
+  const e = bands[Math.min(bands.length - 1, Math.max(0, Math.floor((lat + 90) / BAND)))]; let odd = false;
+  for (let i = 0; i < e.length; i += 4) { const yi = e[i + 1], yj = e[i + 3]; if ((yi > lat) !== (yj > lat) && lon < ((e[i + 2] - e[i]) * (lat - yi)) / (yj - yi) + e[i]) odd = !odd; }
   return odd;
 };
-export const isLand = (lat, lon) => inside(land, lat, lon) && !inside(lakes, lat, lon);
+export const isLand = (lat, lon) => inside(landIn, lat, lon) && !inside(lakesIn, lat, lon);
 
 /** Great-circle metres between two places, degrees. */
 export const apart = (la1, lo1, la2, lo2) => { const a = Math.sin(((la2 - la1) * D) / 2) ** 2 + Math.cos(la1 * D) * Math.cos(la2 * D) * Math.sin(((lo2 - lo1) * D) / 2) ** 2; return 2 * RE * Math.asin(Math.min(1, Math.sqrt(a))); };

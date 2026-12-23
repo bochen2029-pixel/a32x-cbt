@@ -108,7 +108,6 @@ export default function climb(book, { F, E, K, air, model }) {
       <p>The far side of the sky is 500 kilometres up, a drive of five hours if you could drive it. The Earth under it is 12,742 kilometres across.</p>
       <p>The runway is in two places because the Earth turned ${((WE * E.stopped.t * 180) / Math.PI).toFixed(0)}° while you were gone. You land where it has got to.</p>`),
   ] });
-  end2end(book, { F, E });
 }
 
 const pct = (v) => `${Math.round(v * 100)} %`;
@@ -181,51 +180,4 @@ function globe({ F, E }) {
   return out;
 }
 
-// ---- end to end: the whole flight by the clock, over four pages, one long drawing cut at the page's edge -------------
-const PLACES = [   // land under the track, and where to look for it: the drawing finds when the flight is over each
-  ['Texas', 32.7, -95.4], ['the Southeast', 32.3, -88], ['Namibia', -20.2, 14.9], ['South Africa', -26.0, 28.6], ['Western Australia', -21.4, 117.6], ['Arnhem Land', -13.2, 131.3], ['New Guinea', -6.1, 142.3], ['California', 36.6, -120.6], ['New Mexico', 34.6, -105.6],
-];
-export const SEAS = [['the Atlantic', 12, -36], ['the Indian Ocean', -32.4, 66], ['the Pacific', 15, 171]];
-function end2end(book, { F, E }) {
-  const T = [...F.climb.track.filter((m) => m.t <= 752), ...F.loop.docking, ...F.loop.home], pages = 4, t0 = -85, t1 = E.stopped.t + 105, ks = (PAGE.w * pages) / (t1 - t0);
-  const X = (t) => (t - t0) * ks, base = 436, Y = (h) => base - (h / 500000) * 318, G = (v) => 500 - Math.min(2.4, v) * 17;
-  const pts = thin(T.map((m) => [X(m.t), Y(Math.max(0, m.alt - 3))]), 0.05), wt = thin(T.map((m) => [X(m.t), G(m.t < 20.5 ? 1 : m.ret && m.ret.touched > 0.5 ? 1 : m.g)]), 0.1);
-  const lands = []; let from = null;
-  for (let t = 0; t <= E.stopped.t; t += 8) { const m = near(T, t), l = isLand(m.lat, m.lon); if (l && from === null) from = t; if (!l && from !== null) { lands.push([from, t]); from = null; } }
-  if (from !== null) lands.push([from, E.stopped.t]);
-  const names = PLACES.map(([name, la, lo]) => { const m = T.reduce((a, b) => (apart(b.lat, b.lon, la, lo) < apart(a.lat, a.lon, la, lo) ? b : a)); if (apart(m.lat, m.lon, la, lo) > 260e3) throw new Error(`the flight does not pass over ${name}`); if (!isLand(la, lo)) throw new Error(`${name} is not land there`); return [name, m.t]; });
-  const seas = SEAS.map(([name, la, lo]) => { const m = T.reduce((a, b) => (apart(b.lat, b.lon, la, lo) < apart(a.lat, a.lon, la, lo) ? b : a)); if (apart(m.lat, m.lon, la, lo) > 300e3) throw new Error(`the flight does not pass over ${name}`); if (isLand(la, lo)) throw new Error(`${name} is land there`); return [name, m.t]; });
-  const ev = (m, name, dy, o = {}) => ({ t: m.t, h: m.alt, name, dy, ...o });
-  const events = [
-    ev(E.rotate, 'rotate', -150, { dx: 5 }), ev(E.mach1, 'Mach 1', -112, { dx: 5 }), ev(E.thin, 'above the air', -196, { dx: 5, sub: `${(E.thin.alt / 1000).toFixed(1)} km` }), ev(E.orbit, 'the drive stops: orbit', 22, { dx: -4, anchor: 'start', sub: `${(E.orbit.vorb / 1000).toFixed(2)} km/s` }),
-    ev(E.caught, 'caught at the hub', 22, { c: C.ring, anchor: 'end', dx: 2 }), ev(E.letgo, 'let go', -36, { anchor: 'end', dx: 11 }), ev(E.burn, 'tail first, and burn', 22, { sub: `${E.burn.ret.dv.toFixed(0)} m/s off` }), ev(E.interface, 'the air again', -30, { sub: '120 km' }),
-    ev(E.hottest, 'hottest', -46, { dx: 5, sub: `${(E.hottest.ret.heat / 1000).toFixed(0)} kW/m²` }), ev(E.heaviest, 'heaviest', -74, { sub: `${E.heaviest.ret.load.toFixed(2)} g` }), ev(E.terminal, 'the glide home', -46, { sub: `Mach ${E.terminal.mach.toFixed(1)}` }), ev(E.approach, 'long final', -46, { anchor: 'end', dx: -6 }), ev(E.touch, 'down on 17C', -96, { anchor: 'end', dx: -6 }),
-  ];
-  const heavy = F.loop.home.find((m) => m.t > E.interface.t && m.g >= 0.1), cap1 = (w) => w[0].toUpperCase() + w.slice(1);
-  if (Math.abs((E.approach.t - E.terminal.t) / 60 - 15) > 1.5) throw new Error('the glide is no longer a quarter of an hour');
-  for (let p = 0; p < pages; p++) {
-    const a = p * PAGE.w, seen = (x, m = 0) => x > a - m && x < a + PAGE.w + m, out = [];
-    out.push(`<defs>${clip(`e2e${p}`, `M0 0H${PAGE.w}V${PAGE.h}H0Z`)}</defs>`);
-    const inner = [];
-    for (const h of [100, 200, 300, 400, 500]) inner.push(stroke(line([[a - 5, Y(h * 1000)], [a + PAGE.w + 5, Y(h * 1000)]]), { w: 0.3, c: C.soft, o: 0.18 }));
-    inner.push(stroke(line([[a - 5, base], [a + PAGE.w + 5, base]]), { w: 0.5, c: C.soft }));
-    for (const [s, e] of lands) if (X(e) > a && X(s) < a + PAGE.w) inner.push(el('rect', { x: X(s), y: base, width: X(e) - X(s), height: 5, fill: '#a9d2c0', 'fill-opacity': 0.75 }));
-    inner.push(fill(line([[wt[0][0], 500], ...wt, [wt[wt.length - 1][0], 500]], true), { c: C.ink, o: 0.13 }), stroke(line(wt), { w: 0.7, c: C.ink, o: 0.85 }));
-    inner.push(glow(line(pts), { w: 1.7, c: C.path, reach: 10 }));
-    for (let m = 0; m <= 128; m += 5) { const x = X(20 + m * 60); if (!seen(x)) continue; inner.push(stroke(line([[x, base - 3], [x, base]]), { w: 0.4, c: C.soft })); if (m % 10 === 0) inner.push(text(x, base - 7, m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : `${m} min`, { size: 7.8, face: 'mono', anchor: m ? 'middle' : 'end' }).replace('<text', m ? '<text' : '<text dx="-4"')); }
-    for (const [name, t] of [...names, ...seas]) if (seen(X(t), -8)) inner.push(text(X(t), base + 16.5, name, { size: 8.8, anchor: X(t) - a < 40 ? 'start' : X(t) - a > PAGE.w - 50 ? 'end' : 'middle', c: names.some((q) => q[0] === name) ? '#cfe6da' : C.soft }));
-    for (const e of events) {
-      const x = X(e.t), y = Y(e.h); if (!seen(x)) continue;
-      const down = e.dy > 0, ty = y + e.dy;
-      inner.push(stroke(line([[x, y + (down ? 4 : -4)], [x, ty + (down ? -9 : e.dx ? 3 : 15)]]), { w: 0.4, c: C.soft }), dot(x, y, 3.2, C.night), dot(x, y, 2, e.c ?? C.ink), text(x + (e.dx ?? 0), ty, e.name, { size: 9.4, c: C.ink, anchor: e.anchor ?? (e.dx ? 'start' : 'middle') }), text(x + (e.dx ?? 0), ty + 11.5, [clock(e.t), e.sub].filter(Boolean).join('  '), { size: 8, face: 'mono', anchor: e.anchor ?? (e.dx ? 'start' : 'middle') }));
-    }
-    out.push(`<g clip-path="url(#e2e${p})"><g transform="translate(${n(-a)} 0)">${inner.join('')}</g></g>`);
-    if (p === 0) out.push(text(18, Y(500000) - 4, '500 km', { size: 7.8, face: 'mono' }), text(18, Y(100000) - 4, '100 km', { size: 7.8, face: 'mono' }));
-    const mid = near(T, (a + PAGE.w / 2) / ks), notes = [`<p>The whole flight on four pages, one long drawing cut at the page’s edge. The blue line is your height. Under it is the land you are over, and at the foot, what you weigh.</p>`, `<p>From the end of the push to the first of the air is an hour and more. In all of it the drive runs for ${say(E.coast.t - E.burn.t)} seconds.</p>`, `<p>${cap1(say((E.interface.t - E.coast.t) / 60))} minutes after that burn, the air begins, too thin to feel. It is ${say((heavy.t - E.interface.t) / 60)} minutes more before you weigh a tenth of what you do at home.</p>`, `<p>The air takes ${say((E.terminal.t - E.interface.t) / 60)} minutes to use up what the drive took ${say((E.orbit.t - E.go.t) / 60)} to give you. Then a quarter of an hour of gliding, and you are standing still.</p>`], titles = ['Two hours and eight minutes', 'Half a world of falling', 'The Pacific, from above and then from inside', 'And the runway, where it has got to'];
-    if (Math.round((E.interface.t - E.orbit.t) / 60) !== 66) throw new Error('the words say sixty-six minutes of weighing nothing, and the flight does not');
-    if (p === 1) out.push(text(180, 474, 'for sixty-six minutes you weigh nothing', { size: 9.4, c: C.ink }));
-    if (p === 0) out.push(text(X(E.orbit.t) + 9, 474, 'what you weigh', { size: 9.4, c: C.ink }), text(X(0) - 5, G(1) + 3, '1 g', { size: 7.8, face: 'mono', anchor: 'end' }));
-    book.page({ id: `end${p + 1}`, title: titles[p], short: p ? titles[p] : 'End to end, four pages', quietly: p > 0, where: { h: Math.max(0, mid.alt) }, now: state(mid), draw: art(out, 'The whole flight by the clock: height, the land beneath, and weight'), body: words(p ? 44 : 566, p === 0 ? 38 : p === 1 ? 190 : 126, p ? 300 : 254, p ? notes[p] : notes[p].replace('<p>', '<p class="fine">')) });
-  }
-}
 const near = (T, t) => { let lo = 0, hi = T.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m].t <= t) lo = m; else hi = m; } return Math.abs(T[lo].t - t) < Math.abs(T[hi].t - t) ? T[lo] : T[hi]; };

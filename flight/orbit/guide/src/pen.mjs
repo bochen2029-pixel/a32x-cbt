@@ -3,7 +3,7 @@
 // blur would be turned into pixels on its way into the PDF, and these pages are meant to be zoomed into. MIT.
 
 export const C = {
-  night: '#06080c', ink: '#eef2f6', soft: '#b3bfca', faint: '#7d8a97', dark: '#3a4550',
+  night: '#06080c', ink: '#eef2f6', soft: '#c3ced8', faint: '#9aa8b5', dark: '#3a4550',
   path: '#7cc7ff',    // where the craft goes: the HUD's velocity (web/index.html, --vector)
   ring: '#ffb35c',    // the Ring, as the HUD marks it (--target)
   guide: '#ff6ad5',   // what the guidance asks: the flight director's (fd-view.js)
@@ -111,6 +111,14 @@ export const linear = (id, [x1, y1], [x2, y2], stops) =>
 export const radial = (id, [cx, cy], r, stops) =>
   el('radialGradient', { id, gradientUnits: 'userSpaceOnUse', cx, cy, r }, stops.map(([o, c, a = 1]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a })).join(''));
 export const clip = (id, d) => el('clipPath', { id }, el('path', { d }));
+
+/** A photograph through a round window: a plate of the book (plates.mjs) by its name, `wide` points across, moved so that the place
+    (fx, fy) of it, in parts of its width and height, is in the middle. */
+export function porthole(x, y, r, plate, { wide = r * 4.4, fx = 0.5, fy = 0.5, c = C.ink, w = 1, id = `ph-${plate}-${Math.round(x)}` } = {}) {
+  return el('defs', {}, el('clipPath', { id }, el('circle', { cx: x, cy: y, r })))
+    + `<image href="{{plate:${plate}}}" x="${n(x - fx * wide)}" y="${n(y - (fy * wide) / 1.5)}" width="${n(wide)}" height="${n(wide / 1.5)}" clip-path="url(#${id})" preserveAspectRatio="none"/>`
+    + el('circle', { cx: x, cy: y, r: r + 3, fill: 'none', stroke: c, 'stroke-width': 0.35, 'stroke-opacity': 0.55 }) + el('circle', { cx: x, cy: y, r, fill: 'none', stroke: c, 'stroke-width': w });
+}
 
 /** The whole drawing. */
 export const svg = (w, h, inner, { label, cls, x, y, style } = {}) =>

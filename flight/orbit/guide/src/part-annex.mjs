@@ -108,7 +108,7 @@ node --test flight/orbit/web/test/*.test.mjs</pre>`),
       <p style="font:400 14pt/1.3 'B612';color:#fff;margin-top:9pt">B612 0123456789</p><p class="fine" style="margin:0">for what the instruments say. It was made for cockpit screens</p>
       <p style="font:400 13pt/1.3 'JetBrains Mono';color:#fff;margin-top:9pt">JetBrains Mono α β</p><p class="fine" style="margin:0">for what the computer says, and for Greek</p>
       <p class="fine" style="margin-top:12pt">All four families are free, under the SIL Open Font License.</p></div>`,
-    words(44, 372, 372, `<p class="fine">Twelve inches by eight, to be read in the dark. The program, the pictures and the words are under the MIT licence, like the craft. Nothing here is fit for navigation (${see('nothing')}).</p>`),
+    words(44, 372, 372, `<p class="fine">Twelve inches by eight, to be read in the dark. The program, the pictures and the words are under the MIT licence, like the craft. Nothing here is fit for navigation (${see('real')}).</p>`),
   ] });
 
   // ---- the back cover: at one to a hundred thousand

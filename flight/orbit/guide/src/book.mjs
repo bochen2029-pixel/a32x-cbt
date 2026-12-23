@@ -57,11 +57,17 @@ function dusk(p) {
   return svg(PAGE.w, PAGE.h, [el('defs', {}, `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x}" cy="0" r="1" gradientTransform="translate(${x} 0) scale(560 400) translate(${-x} 0)"><stop offset="0" stop-color="#04060a" stop-opacity="${p.dusk ?? 0.72}"/><stop offset=".55" stop-color="#04060a" stop-opacity="${n((p.dusk ?? 0.72) * 0.62)}"/><stop offset="1" stop-color="#04060a" stop-opacity="0"/></radialGradient>`), el('rect', { x: 0, y: 0, width: PAGE.w, height: PAGE.h, fill: `url(#${id})` })]);
 }
 
+// On a photograph the same words stand level at its foot, on a little night of their own: the picture has a horizon already.
+function foot(p, no) {
+  const id = `f-${p.id}`, t = (x, str, face, size, anchor) => `<text x="${n(x)}" y="562" class="f-${face}" font-size="${size}" fill="${face === 'mono' && !anchor ? '#fff' : '#e3eaf0'}"${anchor ? ` text-anchor="${anchor}"` : ''}>${esc(str)}</text>`;
+  return svg(PAGE.w, PAGE.h, [`<defs>${linear(id, [0, 476], [0, 576], [[0, '#04060a', 0], [0.62, '#04060a', 0.5], [1, '#04060a', 0.72]])}</defs>`, p.plate ? el('rect', { x: 0, y: 476, width: PAGE.w, height: 100, fill: `url(#${id})` }) : '', t(M, String(no), 'mono', 8.6), t(M + 22, p.partName ?? '', 'label', 9), p.now ? t(PAGE.w - M, [].concat(p.now).join('\u2003'), 'mono', 8.4, 'end') : ''], { cls: 'strip' });
+}
 // What stands on the line: the part and the page at the left, the flight's state at the right.
 function strip(p, no) {
+  if (p.plate || p.strip === 'level') return foot(p, no);
   const y = lineOf(p.where), pts = [];
   for (let x = 0; x <= PAGE.w; x += 16) pts.push([x, y(x) - 7]);
-  const id = `w-${p.id}`, over = p.kind === 'plate';
+  const id = `w-${p.id}`, over = false;
   const t = (str, off, anchor, face, size, c) => `<text class="f-${face}" font-size="${size}" fill="${c}"${anchor === 'end' ? ' text-anchor="end"' : ''}><textPath href="#${id}" startOffset="${n(off)}">${esc(str)}</textPath></text>`;
   const long = line(pts), out = [el('defs', {}, el('path', { id, d: long }))];
   out.push(t(String(no), M, 'start', 'mono', 8.4, C.ink), t(p.partName ?? '', M + 22, 'start', 'label', 8.8, over ? '#dfe7ee' : C.soft));
@@ -105,7 +111,7 @@ export class Book {
       layers.push(...[].concat(p.draw));
       const head = p.title ? `<${p.level ?? (p.plate ? 'h1' : 'h2')}${p.at ? ` style="${p.at}"` : ''}>${p.titleHtml ?? esc(p.title)}</${p.level ?? (p.plate ? 'h1' : 'h2')}>` : '';
       return `<section class="page ${p.kind}${!p.plate && !p.bare && overhead(p.where, this.air) > 0.5 ? ' day' : ''}" id="${p.id}" data-title="${esc(p.title ?? p.id)}">${layers.join('')}${head}${[].concat(p.body).join('')}${p.strip === false ? '' : strip(p, i + 1)}</section>`;
-    }).join('\n').replace(/\{\{page:([a-z0-9-]+)\}\}/g, (_, id) => (loose && !this.pages.some((q) => q.id === id) ? '00' : String(this.numberOf(id))));
+    }).join('\n').replace(/\{\{plate:([a-z0-9-]+)\}\}/g, (_, name) => plates(name)).replace(/\{\{page:([a-z0-9-]+)\}\}/g, (_, id) => (loose && !this.pages.some((q) => q.id === id) ? '00' : String(this.numberOf(id))));
     return `<!doctype html>\n<html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body>\n${body}\n</body></html>\n`;
   }
 }
