@@ -1,0 +1,100 @@
+/* manual.css: the manual's look. MIT.
+
+   The language is the Line. Three were proofed on the same three pages, a plate, a drawing and a procedure
+   (../proofs/): the Line, the Sheet and the Wall.
+
+   The Sheet was an engineering drawing's border, zones and title block round everything. It was exact, and it was
+   anyone's: the frame fenced the pictures in, every page opened the same way, and nothing in it knew that this
+   craft flies. The Wall was a museum's: letters the size of doors, one hard orange, day and night cut across the
+   page. It was the best poster of the three and the worst manual: six steps filled a page and left no room for
+   why. The Line won because it is the flight. One horizon runs through the book at one height, as a level camera
+   would see it from where the flight is on that page (horizon.mjs): flat on the runway, bending with height, the
+   Earth's limb in orbit, turned over on the Ring's floor, flat again at the stop. The page's colour is the sky's
+   overhead at that height, by the pressure of the air above it. A reader who only turns the pages has flown it.
+   Kept from the other two: the Sheet's exact dimensions, and the Wall's nerve about scale.
+
+   The rules that follow from it:
+   - The page is black because it is read in a dark cockpit. Light is rationed: one thing on a page glows, and it is
+     the thing to look at first.
+   - One pen (pen.mjs). Structure is white hairline; blue is where the craft goes, amber the Ring, magenta what the
+     guidance asks, green inside the limits: the cockpit's own colours, so the reader has learnt them by the time
+     they sit down in it.
+   - Three voices. Encode Sans Expanded, very light, for what a thing is called and how big it is; Encode Sans for
+     what to do and why; B612, which was drawn for cockpit screens, for whatever the instruments say.
+   - A number says what it is: a filled dot, flown (it came out of a run of the core); an open one, chosen (it was
+     put in); a bar, a limit.
+   - Every drawing is to a scale it states, and where the craft can be seen at that scale, it is there. */
+
+@page { size: 12in 8in; margin: 0; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: #000; color: #eef2f6; font: 400 10.8pt/1.5 "Encode Sans"; font-kerning: normal; }
+a { color: inherit; text-decoration: none; }
+
+.page { width: 864pt; height: 576pt; position: relative; overflow: hidden; background: #06080c; break-after: page; }
+.page:last-of-type { break-after: auto; }
+.page > svg, .page > .plate { position: absolute; left: 0; top: 0; width: 864pt; height: 576pt; }
+.page > .plate { object-fit: cover; }
+@media screen { body { padding: 20px; } .page { margin: 0 auto 24px; } .page.fault { outline: 3px solid #ff6b5e; } }
+
+h1, h2, h3, p, ol, ul, dl { margin: 0; padding: 0; font-weight: 400; }
+h1, h2 { position: absolute; font-family: "Encode Sans Expanded"; font-weight: 200; color: #fff; letter-spacing: -0.004em; }
+h1 { font-size: 52pt; line-height: 1.04; }
+h2 { font-size: 34pt; line-height: 1.1; left: 44pt; top: 32pt; }
+h3 { font: 600 10.8pt/1.45 "Encode Sans"; color: #fff; }
+
+.t { position: absolute; color: #d3dce4; }
+.t p + p, .t h3 + p + h3, .t p + h3, .t ul + p, .t p + ul { margin-top: 7pt; }
+.t h3 + p { margin-top: 1pt; }
+.lede { font-size: 13pt; line-height: 1.46; color: #eef2f6; }
+.quiet { color: #a7b4c0; }
+.fine { font-size: 9pt; line-height: 1.45; color: #a7b4c0; }
+b, strong { font-weight: 600; color: #fff; }
+em { font-style: normal; color: #fff; }
+
+kbd { display: inline-block; font: 400 8.6pt/1 "B612"; color: #fff; border: 0.6pt solid rgba(214, 228, 242, 0.62); border-radius: 2.6pt; padding: 2.3pt 4.4pt 2.1pt; min-width: 14pt; text-align: center; vertical-align: 0.6pt; white-space: nowrap; }
+.said { font: 400 0.94em/1.4 "B612"; color: #fff; }
+
+/* the pen's letters */
+.f-title { font-family: "Encode Sans Expanded"; font-weight: 200; }
+.f-text { font-family: "Encode Sans"; }
+.f-label { font-family: "Encode Sans Semi Condensed"; }
+.f-mono { font-family: "B612"; }
+.f-code { font-family: "B612 Mono"; }
+
+/* a number */
+.n { position: absolute; }
+.n .v { font: 200 30pt/1 "Encode Sans Expanded"; color: #fff; white-space: nowrap; letter-spacing: -0.01em; }
+.n .v small { font: 400 0.4em/1 "Encode Sans"; color: #b3bfca; letter-spacing: 0; margin-left: 0.28em; }
+.n .l { font: 400 9.4pt/1.36 "Encode Sans Semi Condensed"; color: #b3bfca; margin-top: 4pt; padding-left: 10pt; position: relative; }
+.n .l::before { content: ""; position: absolute; left: 0; top: 3.6pt; width: 5pt; height: 5pt; border-radius: 50%; }
+.n .l.flown::before { background: #eef2f6; }
+.n .l.chosen::before { border: 0.8pt solid #eef2f6; }
+.n .l.limit::before { border-radius: 0; width: 1.6pt; height: 8pt; top: 2pt; left: 1.6pt; background: #eef2f6; }
+.n.big .v { font-size: 58pt; } .n.huge .v { font-size: 96pt; font-weight: 100; }
+
+/* steps to do */
+.steps { list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; position: relative; padding-left: 27pt; }
+.steps li + li { margin-top: 9pt; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 0.4pt; width: 15pt; height: 15pt; border: 0.6pt solid #eef2f6; border-radius: 50%; font: 400 8pt/14.4pt "B612"; text-align: center; color: #fff; }
+.steps kbd { margin-right: 4pt; }
+
+/* a short table, where a table is the right thing: two or three columns, no rules but the ones that help */
+table { border-collapse: collapse; font: 400 9.6pt/1.4 "Encode Sans Semi Condensed"; color: #d3dce4; width: 100%; }
+td, th { text-align: left; vertical-align: top; padding: 4.2pt 12pt 4.4pt 0; border-top: 0.35pt solid rgba(200, 216, 232, 0.28); font-weight: 400; }
+tr:first-child > td, tr:first-child > th { border-top: 0; }
+th { color: #93a1ae; }
+td:last-child, th:last-child { padding-right: 0; }
+td.v { font-family: "B612"; font-size: 8.8pt; color: #fff; white-space: nowrap; }
+td.k { white-space: nowrap; color: #fff; }
+code { font: 400 8.6pt/1.5 "B612 Mono"; color: #fff; }
+pre { margin: 0; font: 400 8.2pt/1.62 "B612 Mono"; color: #d3dce4; white-space: pre-wrap; }
+pre i { font-style: normal; color: #93a1ae; }
+.hit { position: absolute; display: block; }
+/* the contents, hung over the flight */
+.toc { font: 400 8.8pt/1.3 "Encode Sans Semi Condensed"; }
+.toc b { display: block; font: 200 14.5pt/1.12 "Encode Sans Expanded"; color: #fff; min-height: 35pt; margin-bottom: 7pt; }
+.toc a { display: flex; justify-content: space-between; gap: 6pt; padding: 2.1pt 0; }
+.toc a i { font: 400 7.8pt/1.45 "B612"; color: #93a1ae; }
+.toc a:first-child { display: block; padding: 0; }

@@ -1,0 +1,13 @@
+{
+  "name": "runway-to-ring-manual",
+  "private": true,
+  "description": "The typefaces the manual is set in, by exact version. Nothing else: build-guide.mjs runs on Node alone.",
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource/b612": "5.3.1",
+    "@fontsource/b612-mono": "5.3.1",
+    "@fontsource/encode-sans": "5.3.1",
+    "@fontsource/encode-sans-expanded": "5.3.1",
+    "@fontsource/encode-sans-semi-condensed": "5.3.1"
+  }
+}
