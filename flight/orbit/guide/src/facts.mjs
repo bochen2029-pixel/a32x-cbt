@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CORE, boom, climb, constant, deck, defined, fresh, header, inWorld, loop, onFoot, orbit, ride, ringAir, spoiled, starts } from './flight.mjs';
+import { CORE, autoland, boom, climb, constant, deck, defined, display, fresh, header, inWorld, loop, onFoot, orbit, ride, ringAir, spoiled, starts } from './flight.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const files = new Map();
@@ -53,7 +53,7 @@ export async function facts({ out = join(here, '..', 'out'), world = 'roofed', l
   if (!F || F.mark !== mark) {
     const t = Date.now();
     inWorld(world);
-    F = { mark, world, ringAir: await ringAir(), climb: await climb(), loop: await loop(), deck: await deck(), ride: await ride(), foot: await onFoot(), starts: await starts(), boom: await boom(), spoiled: await spoiled() };
+    F = { mark, world, ringAir: await ringAir(), climb: await climb(), loop: await loop(), deck: await deck(), ride: await ride(), foot: await onFoot(), starts: await starts(), boom: await boom(), spoiled: await spoiled(), display: await display(), autoland: await autoland() };
     const core = await fresh(), p = core.m._malloc(32);   // the standard atmosphere, every half kilometre, from the core
     F.air = Array.from({ length: 181 }, (_, i) => { core.m._oc_atmosphere(i * 500, p, p + 8, p + 16, p + 24); return Array.from(core.m.HEAPF64.slice(p / 8, p / 8 + 4)); });
     mkdirSync(out, { recursive: true });
@@ -74,6 +74,7 @@ export async function facts({ out = join(here, '..', 'out'), world = 'roofed', l
     touch: home.find((m) => m.ret.touched > 0.5), hottest: home.reduce((a, b) => (b.ret.heat > a.ret.heat ? b : a)), heaviest: home.filter((m) => m.ret.phase >= 5 && m.ret.touched < 0.5).reduce((a, b) => (b.ret.load > a.ret.load ? b : a)),
     out: dp(L, 2), drift: dp(L, 3), final: dp(L, 4), gate: dp(L, 6), pad: L[L.length - 1], lift: dp(O, 8), away: dp(O, 9), in: dp(O, 10), arrive: dp(O, 11), held: O[O.length - 1],
   };
+  if (F.autoland) { const A = F.autoland.landing, ap = (k) => A.find((m) => Math.round(m.al.phase) === k); Object.assign(E, { alOut: A[0], alFix: ap(4), alDecide: ap(5), alHover: ap(6), alDown: A[A.length - 1] }); }
   for (const [k, v] of Object.entries(E)) if (!v) throw new Error(`the flights never came to "${k}"`);
   return { F, K, E, air };
 }

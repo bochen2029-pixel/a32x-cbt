@@ -9,39 +9,48 @@ headers say what each does); `../README.md`; `../handoff/RING_AIR_SPEC.md`; then
 
 ## 1. Where it stands (update this section first)
 
-Last refreshed 2026-12-23 22:25 UTC.
+Last refreshed 2026-12-23 23:30 UTC.
 
-- **Direction: chosen**, "The Line" (§3). **System, words, drawings: built.** `node build-guide.mjs` makes the whole book
-  (its header has the options; `--keep` leaves the photographs and instruments alone and takes five seconds; without
-  `--draft` a fault stops it). `node --test build-guide.test.mjs` holds it: 24 tests.
-- **The first full draft is out**: 65 pages, no faults, sent to the owner and reported to the integrating session at 22:20 UTC.
-  A fresh reviewer (a subagent, told nothing) is looking at the rendered pages; its findings are the next work.
-- **The craft waits on a merge.** `src/model.mjs` draws it from `web/src/craft-parts.js`, `craft-shape.js` and `craft-mesh.js`,
-  which are lane/craft-fx's and not in this branch yet. Until they are, set `MANUAL_CRAFT` to a folder with a copy of
-  them: `mkdir -p out/craft-fx; for f in craft-shape craft-parts craft-mesh; do git show
-  origin/lane/craft-fx:flight/orbit/web/src/$f.js > out/craft-fx/$f.js; done; echo '{"type":"module"}' > out/craft-fx/package.json`,
-  then `MANUAL_CRAFT=$PWD/out/craft-fx node build-guide.mjs --keep`. Take the variable out of `src/manual.mjs`, the test and this
-  file once craft-fx is in.
-- **Next, in order:**
-  1. The reviewer's findings: redo what looks like a template or a report.
-  2. Pages for the new parts as their lanes merge into `orbit-sketch`: the autoland, thrust vectoring, the sound barrier
-     (more than now: the core's listeners say when and how hard it is heard), stepping out on the deck, stick and throttle,
-     start points, the open Ring. `K.has.*` in `src/facts.mjs` says what this build has; KEYS in `src/part-cockpit.mjs` has a
-     place for the part a key waits for.
-  3. When the integrating session names the merged commit: merge `origin/orbit-sketch`, rebuild core and page, build with no
-     options (every photograph is stale then and is taken again, about 15 minutes), look at all of them, change the
-     lines in `src/plates.mjs` that no longer make a good picture, read every number again (the README may have moved),
-     final PDF to the owner, final report.
-- The one line changed outside `guide/`: `tools/standalone.mjs` (it rewrites the import paths in `src/outside.mjs`).
+- **Draft 1 went out at 22:20 UTC** (65 pages). A fresh reader took it apart: `REVIEW.md` has every finding with what is done
+  about it, and the **rules of the second edition**, which bind every page: one large picture a page, filling it or running
+  off an edge, standing on the line; numbers written on what they measure; no tiles, no three-column rows, no ruled tables (only
+  the card at the back); a curve has the craft on it at its true attitude; the title goes where the picture leaves room; nothing
+  under about 8.6 pt; every drawing to a stated scale; words short, exact, dry; the craft is "she".
+- **The second edition is nearly drawn.** Done and looked at: front, craft, cockpit, climb, Ring, aboard, home. New and still being
+  looked at: `part-play.mjs` (thrust vectoring and the display), `uphill` and `autoland` in `part-ring.mjs`, and the whole
+  new annex (`step`, `door`, `nothing`, `colophon`, `card`, `back`). It has not been sent to the owner or reported yet.
+- **The statement that it is all invented** lives on one page only, `nothing`, "None of this exists", near the end. Once, and there.
+- This branch has `origin/orbit-sketch` merged as of c35b89d (the open Ring by default, the autoland, thrust vectoring and its
+  display, sticks, START AT, stepping out on the deck). Later commits there: `git log HEAD..origin/orbit-sketch`.
 
-**Where things are.** `src/manual.mjs` has the order of the parts; `src/part-*.mjs` are the pages; every other file in `src/`
-says in its header what it does: `horizon` (the line), `pen`, `chart`, `solid` (hidden-line drawing), `model` (the craft),
-`ring-art`, `geo` (coastlines), `book` (pages), `check` (what a page may not do), `bind` (fonts, print), `flight` and `facts` (the
-core flown; `facts()` gives `F` flights, `K` constants, `E` moments; `cite()` stops the build if the README does not say a
-thing), `page`, `plates`, `panels`, `outside`. The three proofs of the language are in `proofs/`.
+**Next, in order:**
+1. Look at the new annex, the play part and the autoland pages; fix; commit.
+2. Pages and plates still wanting: a cockpit opener with the plate `seat`; a use for `hover`; the plates `stunt` (the cobra over
+   Dallas), `approach` (the glide path into the open Ring), `stepout` (on foot beside her), and the window `at-approach`: they must be
+   lines in `src/plates.mjs`. A page for stepping out on the deck. KEYS, ROWS and PAD against `web/src/input.js`.
+3. Read all panels again from the merged page (`out/panels.json` is from before it: its `world` still says roofed).
+4. **`build-guide.test.mjs` is the first draft's**: rewrite it to the second edition and show each test able to fail.
+5. A strict build (no `--draft`), then the PDF to the owner and a report to the integrating session.
+6. The integrating session said at 23:14 UTC: write the new pages now; it will **name the commit for the final plates**. Still to
+   come there: the Ring at eye level, the flight deck made new, the ground guard (a fly-by-wire that will not let you hit the ground;
+   Shift-G; on by default), better clouds, the night side. When it names it: merge, `bash flight/orbit/tools/setup.sh`, build with no
+   options (every plate again, about 15 minutes), look at every page, read every number again, final PDF, final report.
 
-**Looking at pages.** `pdftoppm -r 100 -png out/Runway-to-Ring-manual.pdf`, and open the images: the checker finds words on
-words, words off the page and dead links, but not a label on a line or a drawing that does not teach.
+**How to look.** `node build-guide.mjs --keep --draft` binds with the plates and panels there are and lists faults; without `--draft`
+a fault stops it. A quick look at some pages without photographs: the scratch script `dev.mjs` did it (render the book, bind,
+`pdftoppm -r 100 -f N -l N`); it is five lines round `manual()`, `document()` and `print()` if it is gone. The checker finds words on
+words, words off the page and dead links, not a label on a line or a drawing that does not teach: open the images.
+
+**What is git-ignored and slow to make again** (all in `out/`): `flights.json` (every flight the drawings use, 20 s, made again when the
+core or `flight.mjs` changes), `maps.json` and `country.json` (surveys, 20 s), `panels.json` (3 min), `plates/` (15 min), `fonts`.
+
+**Where things are.** `src/manual.mjs` has the order of the parts; `src/part-*.mjs` are the pages; every other file in `src/` says in
+its header what it does: `horizon` (the line, the page's shapes of ground), `pen` (the strokes, keycaps, portholes), `chart`, `trace`
+(closed borders), `relief` (real country with coast and contours), `ribbon` (the Earth's strip under the flight), `country` (the
+Ring's land surveyed), `people`, `hands` (keyboard, pad, sticks as solids), `solid` (hidden-line drawing), `model` (the craft),
+`ring-art`, `geo` (coastlines, borders, roads), `book` (pages), `check` (what a page may not do), `bind` (fonts, print), `flight` and
+`facts` (the core flown; `F` flights, `K` constants, `E` moments; `cite()` stops the build if the README no longer says a thing),
+`page`, `plates`, `panels`, `outside`. The three proofs of the language are in `proofs/`.
 
 ## 2. The task, whole
 
@@ -105,5 +114,8 @@ overhead at that height; a strip on the line gives time, height, speed and weigh
 - The loop, core seconds: rotate 34.4; off 38.8 (128 m/s, 1,160 m); most dynamic pressure 68.9 (36.57 kPa, 2.18 km, M 0.82);
   Mach 1 99.4 (7.57 km); out of the air 192 (38.6 km, 33.9 km downrange); orbit 752.6 (1,673 km downrange); docked 1,812;
   let go 1,822; burn 2,725.6; the air 4,738; hottest 5,936; heaviest 6,530; glide 6,672; final 7,542; touch 7,651.7; stop 7,685.5.
-- The other lanes and their contracts: the table in `../CONTINUE.md`. Craft drawings wait on nothing: they are made from
-  `web/src/craft-*.js` whatever is there, and are made again when the rebuilt craft merges.
+- The autoland (core/orbit_autoland.h): a path of 3 degrees; the fix 200 m up, 3,432 m out at 80 m/s; the decision 60 m up, 762 m
+  out at 47.5 m/s; hub to pad in 197 s for 1,405 kg, down at 0.25 m/s. The hard way (C): about 20 s of last burn from 190 m/s.
+- The display (F4): nine figures in 243 s; the cobra goes to 101 degrees of attack, 115 to 57 m/s.
+- Six climbs flown right and wrong (`spoiled()` in flight.mjs) all reach the Ring: the way up is wide, and the page says so.
+- The other lanes and their contracts: the table in `../CONTINUE.md`.

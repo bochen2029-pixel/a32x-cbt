@@ -254,3 +254,32 @@ export async function spoiled() {
   }
   return out;
 }
+
+/** The display (orbit_show.h): thrust vectoring's figures flown over the field by the crew that flies them, from the runway: a moment every
+    tenth of a second, [t, east, north, height, nose, top, airspeed, attack, throttle, load, figure, setting, turned], rounded. null: not built. */
+export async function display() {
+  if (!existsSync(join(orbit, 'core', 'orbit_show.h'))) return null;
+  const core = await fresh(); if (!core.m._oc_show_out) return null;
+  const H = header('orbit_show.h'), names = readoutNames(H, 'OC_SHOW_FIGURE = 0', 'OC_SHOW_COUNT', 'OC_SHOW_'), read = () => { const at = core.m._oc_show_out() >> 3; return Object.fromEntries(names.map((k, i) => [k, core.m.HEAPF64[at + i]])); }, r = (v, d) => Math.round(v * 10 ** d) / 10 ** d, out = [];
+  core.auto(AUTO.show); core.read(); if (Math.round(core.s.auto) !== AUTO.show) throw new Error(`the display was refused: ${read().why}`);
+  for (let i = 0; i < 6000; i++) {
+    const s = core.s, w = read(); if (Math.round(s.auto) !== AUTO.show) break; if (s.crashed > 0) throw new Error('the display crashed');
+    const a = bodyAxes([s.qw, s.qx, s.qy, s.qz]), up = scale(a.down, -1);
+    out.push([r(s.t, 2), r(s.siteE, 1), r(s.siteN, 1), r(s.alt, 1), a.fwd.map((q) => r(q, 4)), up.map((q) => r(q, 4)), r(s.tas, 1), r(s.alpha, 1), r(s.throttle, 3), r(s.g, 2), Math.round(w.figure), Math.round(w.setting), r(w.turned, 1)]);
+    core.step(5);
+  }
+  return { centre: [read().centreE, read().centreN], moments: out };
+}
+
+/** The autoland (orbit_autoland.h) from the hold point to the pad, a moment every quarter of a second from where it leaves. null: not built. */
+export async function autoland() {
+  if (!existsSync(join(orbit, 'core', 'orbit_autoland.h')) || !AUTO.autoland) return null;
+  const core = await fresh(); if (!core.m._oc_autoland_out || WORLD !== 1) return null;
+  const names = readoutNames(header('orbit_autoland.h'), 'OC_AL_PHASE = 0', 'OC_AL_COUNT', 'OC_AL_'), al = () => { const at = core.m._oc_autoland_out() >> 3; return Object.fromEntries(names.map((k, i) => [k, core.m.HEAPF64[at + i]])); };
+  record(core, { until: (c) => c.s.phase >= PH.orbit, every: 10 }); core.auto(AUTO.approach);
+  record(core, { until: (c) => c.s.portRange < 5 && Math.hypot(c.s.vrelE, c.s.vrelN, c.s.vrelU) < 0.9, every: 5 }); core.step(round(30 / DT));
+  core.auto(AUTO.autoland); core.read(); if (Math.round(core.s.auto) !== AUTO.autoland) throw new Error('the autoland was refused');
+  const t0 = core.s.t, out = record(core, { until: () => Math.round(al().phase) >= 8, every: 0.25, mark: () => Math.round(al().phase), keep: (c) => moment(c, { ring: ringPlace(c), deck: { ...c.deck }, al: al() }) });
+  core.step(round(3 / DT)); out.push(moment(core, { ring: ringPlace(core), deck: { ...core.deck }, al: al() }));
+  return { t0, landing: out };
+}

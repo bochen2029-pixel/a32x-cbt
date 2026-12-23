@@ -6,7 +6,7 @@ import { country } from './country.mjs';
 import { craftModel } from './model.mjs';
 
 export const TITLE = 'Runway to Ring: the flight manual';
-export const PARTS = ['front', 'craft', 'cockpit', 'climb', 'ring', 'aboard', 'home', 'annex'];
+export const PARTS = ['front', 'craft', 'cockpit', 'climb', 'ring', 'aboard', 'home', 'play', 'annex'];
 
 export async function manual(facts, { parts = PARTS, extra = {} } = {}) {
   const book = new Book({ air: facts.air.overhead }), model = extra.model ?? await craftModel(), open = facts.F.world === 'open', land = open ? await country({ out: extra.out }) : null;   // the Ring as the page opens on it

@@ -101,6 +101,18 @@ export default function ring(book, { F, E, K, panels, open = false, model, land 
     words(352, 92, 300, `<p>Hanging among the stars you weigh nothing, and the deck goes by beneath you at ${Math.abs(E.final.deck.along).toFixed(0)} metres a second. To land is to take up its speed. As you do, you begin to weigh, though nothing has changed but how fast you are going.</p>`),
   ] });
 
+  // ---- the other way down: the autoland
+  if (F.autoland && open) {
+    const A = E, used = A.alOut.prop - A.alDown.prop;
+    book.page({ id: 'uphill', title: 'Down a hill that climbs', plate: 'approach', at: 'left:46pt;top:40pt', where: FLOOR, now: [clock(A.alFix.t), metres(A.alFix.al.height), `${A.alFix.al.pull.toFixed(2)} g`], alt: 'On the glide path into the open Ring, the gates ahead climbing with the floor',
+      body: words(50, 104, 262, `<p>${key('Shift')} ${key('C')}, and she comes in as an airliner does: three degrees down, a gate every two hundred metres, and the city going by on both sides. The pad is above you. It stays above you all the way down to it.</p>`) });
+    book.page({ id: 'autoland', title: 'The gentle way', where: { ring: K.floor, span: HILL.span, deep: true }, strip: 'level', now: undefined, draw: art(hillPath(F, E, K, model), 'The autoland’s last three and a half kilometres along the floor, to scale, and the whole of it on the wheel'), body: [
+      words(44, 92, 372, `<p>From the hub she falls out into the wheel, and is put on the path ${metres(A.alFix.al.toGo)} short of the pad, ${A.alFix.al.height.toFixed(0)} metres up at ${A.alFix.al.speed.toFixed(0)} metres a second. From there it is one steady slowing. The drive leans back a little and never more, and your weight comes on as the speed goes.</p>`),
+      words(44, 196, 250, `<p><b>By hand.</b> ${key('Space')} takes her on the way in. ${key('W')} goes faster; let go and she slows by herself. ${key('=')} ${key('−')} set how fast you come down. Put the way you are going in the magenta ring, and go through the gates.</p><p>${key('Shift')} ${key('C')} again takes another pad, or on the last of it breaks off and hovers.</p>`),
+    ] });
+    if (Math.abs(used - 1405) > 60 || A.alDown.deck.tdSink > 0.3) throw new Error('the autoland is no longer the one the words describe');
+  }
+
   // ---- the deck's display, as you find it and as you want it
   if (panels?.hover) book.page({ id: 'dials', title: 'Over the pad', where: { ring: K.floor, span: 864 / 5.2 }, strip: 'level', now: undefined, draw: art(overPad(panels, K, model), 'The deck’s display over a pad twice: as it is found, and as it should be'), body: [
     words(44, 92, 372, `<p>The dial in the middle is the deck from above, your nose up the page. A magenta ring says where your speed ought to point, and a blue line where it does. Put the end of the line in the ring and the pad comes to you.</p>`),
@@ -367,6 +379,34 @@ function overPad(panels, K, model) {
   // the craft itself under each, where it was: beside its pad, and over it
   const pose = model.stand({ gear: 1, probe: 0, swivel: Math.PI / 2, jet: 1 }), m9 = model.S.mouth(1, { swivel: Math.PI / 2 }), craft9 = (d, x9) => { const y = floor(x9) - d.height * 2.6, r = drawn(pose, VIEWS.side, { k: 2.6, at: [x9, y], res: 8 }), px = x9 - d.s * 2.6, jet = (p, w) => fill(line([[p[0] - w, p[1]], [p[0] + w, p[1]], [p[0] + w * 2, floor(p[0])], [p[0] - w * 2, floor(p[0])]], true), { c: '#bfe0ff', o: 0.45 }); out.push(jet(r.P(m9.p), 2.2), jet(r.P([6.5, -1, 0]), 1), lay(r, { w: 0.9 }), stroke(line([[px - 65, floor(px) - 0.8], [px + 65, floor(px) - 0.8]]), { w: 3.2, c: '#fff', cap: 'butt' })); };
   craft9(panels.hover.k, 330); if (panels.settled) craft9(panels.settled.k, 706);
+  return out;
+}
+
+// The autoland's final from the side, the floor under it as the page's line; and the whole of it, hub to pad, on the wheel that turns with it.
+const HILL = { span: 4300, pad: 786 };
+function hillPath(F, E, K, model) {
+  const L = F.autoland.landing, k = PAGE.w / HILL.span, R = K.floor, tp = (HILL.pad - PAGE.w / 2) / k / R, out = [], kc = 1.3, pad = E.alDown.ring.a, sOf = (m) => { const d = m.ring.a - pad; return Math.atan2(Math.sin(d), Math.cos(d)) * R; }, at = (r, s) => { const t = tp - s / R; return [PAGE.w / 2 + r * Math.sin(t) * k, LINE0 - (R - r * Math.cos(t)) * k]; }, H = (m) => R - m.ring.r;
+  const final = L.filter((m) => m.al.phase >= 4 && m.al.phase <= 6), sign = Math.sign(sOf(final[0])), S = (m) => Math.abs(sOf(m)); if (sign === 0) throw new Error('the autoland does not come along the floor');
+  // the air on the floor, and the path with its gates, each one dot either way: twenty metres wide, ten tall
+  const skin = []; for (const h of [50, 0]) { const q = []; for (let s = -500; s <= 4200; s += 60) q.push(at(R - h, s)); skin.push(h ? q : q.reverse()); } out.push(fill(line(skin.flat(), true), { c: '#8fc4ff', o: 0.3 }));
+  out.push(glow(line(thin(final.map((m) => at(m.ring.r, S(m))), 0.03)), { w: 1.8, c: C.path, reach: 8 }));
+  const near = (s) => final.reduce((a, b) => (Math.abs(S(b) - s) < Math.abs(S(a) - s) ? b : a)); for (let s = 200; s <= 3400; s += 200) { const m = near(s), a = at(m.ring.r - 14, s), b = at(m.ring.r + 14, s); out.push(stroke(line([a, b]), { w: 1.3, c: C.guide, o: 0.95 })); }
+  const sh = shadow(model, 'craft-hill', { state: { gear: 1, probe: 0 } }); out.push(`<defs>${sh.shape}</defs>`);
+  const p0 = at(R, 0); out.push(stroke(line([at(R - 1, 26), at(R - 1, -26)]), { w: 3.4, c: '#fff', cap: 'butt' }), text(p0[0], p0[1] + 22, 'the pad', { size: 11, c: C.ink, anchor: 'middle' }));
+  // the craft on the way, standing off its line so that both can be seen, with its weight
+  for (const [s, head, sub, dy] of [[3435, 'the fix', (m) => `${H(m).toFixed(0)} m up, ${m.al.speed.toFixed(0)} m/s`, 58], [2050, '', (m) => `${m.al.speed.toFixed(0)} m/s`, 58], [763, 'she makes up her mind', (m) => `${H(m).toFixed(0)} m up, ${m.al.speed.toFixed(0)} m/s`, 64], [0, 'the hover', (m) => `${H(m).toFixed(0)} m, and down`, 78]]) {
+    const m = s ? near(s) : E.alHover, c = at(m.ring.r, S(m)), th = tp - S(m) / R, up = [-Math.sin(th), -Math.cos(th)], fore = [-Math.cos(th), Math.sin(th)], a = m.ring.a, to = (q) => { const spin = (q[0] * Math.cos(a) - q[2] * Math.sin(a)) * sign, high = -(q[0] * Math.sin(a) + q[2] * Math.cos(a)); return [spin * fore[0] + high * up[0], spin * fore[1] + high * up[1]]; };
+    const lift = s ? 30 : 34, q = [c[0] + up[0] * lift, c[1] + up[1] * lift], nose = to(m.ring.nose), turn = (Math.atan2(-nose[1], nose[0]) * 180) / Math.PI, g9 = m.al.pull;
+    out.push(stroke(line([c, [q[0] - up[0] * 6, q[1] - up[1] * 6]]), { w: 0.5, c: C.soft, dash: '2 2' }), dot(...c, 1.8, '#fff'), sh.at(q[0], q[1], kc, turn, { flip: nose[0] < 0, c: '#fff' }));
+    out.push(text(q[0], q[1] - dy + 14, `${g9.toFixed(2)} g`, { size: 16, face: 'mono', c: '#fff', anchor: s ? 'middle' : 'end' }), text(q[0], q[1] - dy + 28, sub(m), { size: 10.4, c: C.ink, anchor: s ? 'middle' : 'end' }), head ? text(q[0], q[1] - dy - 3, head, { size: 11.4, c: '#fff', anchor: s ? 'middle' : 'end' }) : '');
+  }
+  // from the fix, level, and the pad over it
+  { const m = near(3435), c = at(m.ring.r, S(m)), th = tp - S(m) / R, lev = [Math.cos(th), -Math.sin(th)], e = [c[0] + lev[0] * 250, c[1] + lev[1] * 250], over9 = (Math.atan2(R - m.ring.r - 0 + 0, 1), Math.atan2(-(p0[1] - c[1]) , p0[0] - c[0]) - Math.atan2(-lev[1], lev[0])) / D; out.push(stroke(line([c, e]), { w: 0.7, c: C.soft, dash: '6 4' }), stroke(line([c, p0]), { w: 0.7, c: C.soft, dash: '6 4' }), text(e[0] + 6, e[1] + 4, 'level, from here', { size: 10.4 }), text(c[0] + 330, c[1] - 6, `the pad, ${over9.toFixed(0)}° above it`, { size: 10.4, c: C.ink })); if (Math.abs(over9 - 16) > 1.6) throw new Error(`the pad stands ${over9.toFixed(1)}° over level at the fix`); }
+  // the whole of it on the wheel, turning with it
+  const wx = 672, wy = 208, kw = 128 / R, W = (m) => polar(wx, wy, m.ring.r * kw, m.ring.a - pad + 2.2), all = L.filter((m) => m.al.phase <= 6); out.push(wheel(wx, wy, kw, { phase: -pad + 2.2, light: false, detail: false, open: true, o: 0.7 }), glow(line(thin(all.map(W), 0.03)), { w: 1.7, c: C.path, reach: 7 }));
+  for (let t = 0; t <= E.alHover.t - L[0].t; t += 20) out.push(dot(...W(all.reduce((a, b) => (Math.abs(b.t - L[0].t - t) < Math.abs(a.t - L[0].t - t) ? b : a))), 1.4, '#fff'));
+  const f9 = W(E.alFix), d9 = W(E.alDown); out.push(ringAt(...f9, 4, { w: 1, c: '#fff' }), dot(...d9, 2.8, '#fff'), text(wx, wy + 4, 'a mark every', { size: 10.4, anchor: 'middle' }), text(wx, wy + 17, 'twenty seconds', { size: 10.4, anchor: 'middle' }));
+  out.push(dim([196, LINE0 + 34], [196 + 500 * k, LINE0 + 34], '500 m', { size: 9.6 }), text(196 + 500 * k + 16, LINE0 + 38, `The craft is drawn ${say(Math.round(kc / k))} times its size, over the place it was. Down at ${E.alDown.deck.tdSink.toFixed(2)} m/s; ${thousands(Math.round((E.alOut.prop - E.alDown.prop) / 5) * 5)} kg from the hub.`, { size: 10.4 }));
   return out;
 }
 
