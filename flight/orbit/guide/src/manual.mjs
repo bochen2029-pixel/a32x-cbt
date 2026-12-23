@@ -9,11 +9,11 @@ export const TITLE = 'Runway to Ring: the flight manual';
 export const PARTS = ['front', 'craft', 'cockpit', 'climb', 'ring', 'aboard', 'home', 'annex'];
 
 export async function manual(facts, { parts = PARTS, extra = {} } = {}) {
-  const book = new Book({ air: facts.air.overhead }), model = extra.model ?? await craftModel(), land = await country({ out: extra.out });
+  const book = new Book({ air: facts.air.overhead }), model = extra.model ?? await craftModel(), open = facts.F.world === 'open', land = open ? await country({ out: extra.out }) : null;   // the Ring as the page opens on it
   for (const name of parts) {
     let make;
     try { make = (await import(`./part-${name}.mjs`)).default; } catch (e) { if (e.code === 'ERR_MODULE_NOT_FOUND' && String(e.message).includes(`part-${name}.mjs`)) continue; throw e; }
-    await make(book, { ...facts, ...extra, model, land });
+    await make(book, { ...facts, ...extra, model, land, open });
   }
   return book;
 }

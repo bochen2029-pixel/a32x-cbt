@@ -126,6 +126,11 @@ export async function readPanels({ pagePath, only = null, browserPath, log = con
       }
     }
     if (errors.length) throw new Error(`the page threw:\n  ${[...new Set(errors)].join('\n  ')}`);
+    if (!only || only.includes('world')) {   // which Ring the page opens on when nobody says (orbit_ring_air.h, OC_WORLD_*)
+      await open(page, pagePath, 'q=low', DESK);
+      out.world = await page.evaluate("window.orbitSketch.core.ringAir && window.orbitSketch.core.ringAir.open > 0.5 ? 'open' : 'roofed'", 60_000);
+      log(`  the page opens on the ${out.world} Ring`);
+    }
     if (!only || only.includes('paint')) {   // what the page paints on the port's face and on the pads, before it is wrapped round them
       await open(page, pagePath, 'q=low&at=775', DESK);
       out.paint = JSON.parse(await page.evaluate(`JSON.stringify((() => {

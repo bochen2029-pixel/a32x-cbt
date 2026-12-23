@@ -13,12 +13,14 @@ import { placeEci } from './flight.mjs';
 import { PAGE, lineOf } from './horizon.mjs';
 import { KDFW } from './outside.mjs';
 import { ink } from './panels.mjs';
-import { C, W, arc, at, cap, clip, curve, dim, dot, el, fill, g, glow, leader, line, lines, n, polar, ringAt, spark, stroke, text } from './pen.mjs';
+import { C, W, arc, at, cap, clip, curve, dim, dot, el, fill, g, glow, leader, line, linear, lines, n, polar, ringAt, spark, stroke, text } from './pen.mjs';
+import { lay } from './part-craft.mjs';
+import { VIEWS, drawn } from './solid.mjs';
 import { RING, band, onWheel, wheel } from './ring-art.mjs';
 
 const D = Math.PI / 180;
 
-export default function ring(book, { F, E, K, panels, open = false }) {
+export default function ring(book, { F, E, K, panels, open = false, model, land }) {
   book.part('The Ring');
   const gAt = (r) => (K.spin ** 2 * r) / K.G0, period = (2 * Math.PI) / K.spin, floorV = K.spin * K.floor;
   const FLOOR = { ring: K.floor, span: RING.deck.arc };
@@ -37,14 +39,20 @@ export default function ring(book, { F, E, K, panels, open = false }) {
   const B = band(661, 256, 0.3, { open });
   A.push(B.art);
   A.push(dim([B.X(-500), B.Y(RING.hull) + 13], [B.X(500), B.Y(RING.hull) + 13], '1,000 m', { size: 8.4 }));
-  A.push(text(B.X(-440), B.Y(RING.floor) - 7, 'the floor', { size: 9.2, c: C.ink }), text(B.X(-440), B.Y(RING.roof) - 5, open ? 'yoke' : 'the roof, glass', { size: 9.2 }), text(B.X(62), B.Y(RING.rim) - 32, 'spoke and lift', { size: 9.2 }));
-  A.push(dim([B.X(330), B.Y(RING.roof)], [B.X(330), B.Y(RING.floor)], '300 m', { size: 8.4, along: false, side: -1 }));
+  A.push(text(B.X(-440), B.Y(RING.floor) - 7, 'the floor', { size: 9.2, c: C.ink }), open ? text(B.X(-440), B.Y(RING.yoke.r0) - 18, 'a yoke, where the spoke meets it', { size: 9.2 }) : text(B.X(-440), B.Y(RING.roof) - 5, 'the roof, glass', { size: 9.2 }), text(B.X(62), B.Y(RING.rim) - 32, 'spoke and lift', { size: 9.2 }));
+  A.push(dim([B.X(330), B.Y(open ? RING.yoke.r1 : RING.roof)], [B.X(330), B.Y(RING.floor)], '300 m', { size: 8.4, along: false, side: -1 }));
   const f = frame({ x: [0, 5000], y: [0, 1.06], at: [511, 336, 811, 456] }), wl = [[f.X(0), f.Y(0)], [f.X(K.floor), f.Y(gAt(K.floor))]];
   A.push(under(wl, f.y0, { c: C.path, o: 0.1 }), stroke(line(wl), { w: 1.7, c: C.path }), axisX(f, [0, 1000, 2000, 3000, 4000, 5000], { fmt: (v) => String(v / 1000), name: 'kilometres from the axis' }));
   const q = (r, name, dx, dy, anchor) => A.push(dot(f.X(r), f.Y(gAt(r)), 3.4, C.night), dot(f.X(r), f.Y(gAt(r)), 2.1, C.ink), text(f.X(r) + dx, f.Y(gAt(r)) + dy, name, { size: 9.2, c: C.ink, anchor }), text(f.X(r) + dx, f.Y(gAt(r)) + dy - 11, `${gAt(r).toFixed(2)} g`, { size: 8.4, face: 'mono', anchor }));
   A.push(stroke(line([[f.X(K.walk.LOBBY_M), f.Y(gAt(K.walk.LOBBY_M)) - 4], [f.X(K.walk.LOBBY_M), f.Y(0) - 44]]), { w: 0.4, c: C.soft })); q(K.walk.LOBBY_M, 'in the lobby', 5, -34, 'start'); q(2500, 'half way down', -7, -6, 'end'); q(K.floor, 'on the floor', -9, -5, 'end');
   book.page({ id: 'hubfloor', title: 'Hub to floor', where: FLOOR, now: ['on the floor', `${floorV.toFixed(1)} m/s`, '1.00 g'], draw: art(A, 'The Ring face on, its band cut across, and the weight at each distance from the axis'), body: [
     words(511, 34, 309, `<p>Nothing pulls you down here. The floor pushes you round, and what you feel is the push. It goes with the distance from the axis and with nothing else.</p>`),
+  ] });
+
+  // ---- its air, in the open Ring
+  if (open && F.ringAir) book.page({ id: 'air', title: 'A sea of air, fifty metres deep', short: 'Its air', where: FLOOR, now: ['on the floor', `${F.ringAir[0][1].toFixed(3)} kg/m³`, '1.00 g'], draw: art(airSection(F.ringAir, model, land), 'The air on the Ring’s floor cut through, to scale, with the craft hovering in it'), body: [
+    words(44, 92, 372, `<p>There is no roof. The air lies on the floor as water lies in a tray, and you fly in through the top of it. At fifty metres there is none. At thirty it is as thick as at the seaside.</p>`),
+    words(448, 92, 372, `<p>The first thirty metres hold themselves down: the spin does it, as it does for you. The rest is held by something we made up, a field that pushes on air and on nothing else. It is the second impossible thing in this book, and the last.</p>`),
   ] });
 
   // ---- how big
@@ -131,6 +139,37 @@ function howBig(K) {
   const s = field.runways.flatMap((r) => r.ends).find((e) => e.id === '17C'), p = P(s.lat, s.lon);
   out.push(spark(p[0], p[1] + 2.4, { r: 1, c: '#fff', reach: 6 }), leader([[p[0], p[1] + 2.4], [p[0] + 20, p[1] - 46], [p[0] + 30, p[1] - 46]], 'the craft', { size: 9.4, r: 0.1 }));
   out.push(dim([cx - 5000 * k, cy + 236], [cx + 5000 * k, cy + 236], '10,000 m', { size: 8.6 }));
+  return out;
+}
+
+// The air on the floor, cut through at one scale: its density as light, by the core's own function; a house, a tree and a person of
+// the size they are there; and the craft over a pad, on its drive.
+function airSection(A, model, land) {
+  const k = 4.9, y0 = 476, Y = (h) => y0 - h * k, x0 = 44, x1 = 604, out = [], top = 50, sig = (h) => A.reduce((a, b) => (Math.abs(b[0] - h) < Math.abs(a[0] - h) ? b : a))[3];
+  const stops = []; for (let h = 0; h <= top; h += 2.5) stops.push([(top - h) / top, '#8fc4ff', 0.36 * sig(h)]);
+  out.push(`<defs>${linear('sea', [0, Y(top)], [0, y0], stops.reverse())}</defs>`, el('rect', { x: x0, y: Y(top), width: x1 - x0, height: top * k, fill: 'url(#sea)' }));
+  for (const [h, t] of [[30, ''], [50, '']]) out.push(stroke(line([[x0, Y(h)], [820, Y(h)]]), { w: 0.45, c: C.soft, dash: '5 3.2', o: 0.8 }));
+  out.push(text(x0 + 4, Y(50) - 6, 'nothing', { size: 9.8, c: C.ink }), text(x0 + 4, Y(50) + 13, 'thinning, and held down', { size: 9.8, c: C.ink }), text(x0 + 4, Y(30) + 13, 'ordinary air', { size: 9.8, c: C.ink }));
+  // who lives in it
+  const H = land ? land.L.houses.reduce((a, b) => (b.roof === 1 && b.h + b.ridge > a.h + a.ridge ? b : a), land.L.houses.find((h) => h.roof === 1)) : null;
+  if (H) { const x = 150, w = (H.w * k) / 2; out.push(fill(line([[x - w, y0], [x - w, Y(H.h)], [x, Y(H.h + H.ridge)], [x + w, Y(H.h)], [x + w, y0]], true), { c: '#0a0e14' }), stroke(line([[x - w, y0], [x - w, Y(H.h)], [x, Y(H.h + H.ridge)], [x + w, Y(H.h)], [x + w, y0]]), { w: 0.9 })); for (let s = 0; s * 3.05 + 2.4 < H.h; s++) for (const dx of [-0.52, 0.12]) out.push(el('rect', { x: x + dx * w, y: Y(s * 3.05 + 2.6), width: w * 0.36, height: 1.5 * k, fill: C.ring, 'fill-opacity': 0.85 })); }
+  const tree = (x, h, w) => { out.push(stroke(line([[x, y0], [x, Y(h * 0.45)]]), { w: 1.3 }), el('ellipse', { cx: x, cy: Y(h * 0.64), rx: (w * k) / 2, ry: h * 0.36 * k, fill: '#0d1712', stroke: '#9fd6a8', 'stroke-width': 0.8 })); };
+  tree(74, 14, 9); tree(222, 9, 6.4);
+  const man = (x) => out.push(stroke(line([[x, y0], [x, Y(1.32)]]), { w: 2.1, c: '#fff' }), dot(x, Y(1.6), 1.2, '#fff')); man(196); man(203);
+  out.push(text(200, y0 + 14, 'you', { size: 9.2, c: C.ink, anchor: 'middle' }));
+  // the craft, twenty metres up, on its drive
+  if (model) {
+    const x = 420, y = Y(20), r = drawn(model.stand({ gear: 1, probe: 0, swivel: Math.PI / 2, jet: 1 }), VIEWS.side, { k, at: [x, y], res: 7 }), m = model.S.mouth(1, { swivel: Math.PI / 2 }), [mx, my] = r.P(m.p), jet = (a, b, w0, w1, o) => fill(line([[a - w0, b], [a + w0, b], [a + w1, y0], [a - w1, y0]], true), { c: '#8fc8ff', o });
+    out.push(jet(mx, my, 4.6, 11, 0.16), jet(mx, my, 3, 6, 0.3), jet(mx, my, 1.2, 2, 0.7)); const [lx, ly] = r.P([6.5, -1, 0]); out.push(jet(lx, ly, 1.8, 5, 0.18), jet(lx, ly, 0.9, 1.4, 0.5));
+    out.push(lay(r, { w: 0.95 }), stroke(line([[x - 120, y0 + 0.5], [x + 122, y0 + 0.5]]), { w: 2.4, c: C.ink, cap: 'butt' }), dim([x + 104, y], [x + 104, y0], '20 m', { size: 8.4, along: false, side: -1 }));
+  }
+  out.push(glow(line([[x0, y0], [x1, y0]]), { w: 1, c: C.ring, reach: 8 }));
+  // the same air, as a curve
+  const X = (s) => 646 + s * 168, curve9 = A.filter((a) => a[0] <= 58).map((a) => [X(a[3]), Y(a[0])]);
+  out.push(stroke(line([[X(0), y0], [X(1), y0]]), { w: 0.45, c: C.soft }), fill(line([[X(0), y0], ...curve9, [X(0), Y(58)]], true), { c: '#8fc4ff', o: 0.12 }), stroke(line(thin(curve9, 0.05)), { w: 1.6, c: '#a9d4ff' }));
+  for (const s of [0, 0.5, 1]) out.push(stroke(line([[X(s), y0], [X(s), y0 + 4]]), { w: 0.45, c: C.soft }), text(X(s), y0 + 14, s ? `${s * 100} %` : '0', { size: 8, face: 'mono', anchor: 'middle' }));
+  for (const h of [0, 10, 20, 30, 40, 50]) out.push(text(836, Y(h) + 3, h ? `${h}` : '0 m', { size: 8, face: 'mono', anchor: 'middle' }));
+  out.push(text(X(0.5), y0 + 26, 'as thick as at the floor', { size: 9, anchor: 'middle' }));
   return out;
 }
 

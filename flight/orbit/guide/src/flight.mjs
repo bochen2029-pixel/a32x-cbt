@@ -44,12 +44,18 @@ const BLOCKS = [
   ['deck', 'orbit_deck.h', 'OC_DECK_PHASE = 0', 'OC_DECK_COUNT', 'OC_DECK_', '_oc_deck_out', '_oc_deck_out_len'],
 ];
 
+// Which Ring the flights are flown at: the roofed one, or the open one with air on its floor (orbit_ring_air.h).
+let WORLD = 0;
+export const inWorld = (name) => { WORLD = name === 'open' ? 1 : 0; };
+
 /** The core, with docking's, the deck's and the flight home's readouts by name. */
 export async function fresh() {
   if (!existsSync(CORE)) throw new Error(`no core at ${CORE}: build it first (flight/orbit/README.md, "Build and test")`);
   const core = new Core(await createRequire(import.meta.url)(CORE)());
   for (const [key, file, first, count, prefix, out, len] of BLOCKS) core.addBlock(key, out, len, readoutNames(header(file), first, count, prefix));
   core.reset(START);
+  if (core.m._oc_world && core.m._oc_world(WORLD) !== WORLD) throw new Error('the core would not have that world');
+  core.read();
   return core;
 }
 
@@ -218,5 +224,13 @@ export async function boom() {
     const [la0, lo0, la1, lo1] = [START.lat, START.lon, b.groundLat, b.groundLon].map((v) => (v * Math.PI) / 180), far = b.reaches > 0.5 ? 2 * RE * Math.asin(Math.sqrt(Math.sin((la1 - la0) / 2) ** 2 + Math.cos(la0) * Math.cos(la1) * Math.sin((lo1 - lo0) / 2) ** 2)) : null;
     out.push({ ...moment(core), boom: b, ear: e, far });
   }
+  return out;
+}
+
+/** The open Ring's air by the height over its floor, every half metre (orbit_ring_air.h): [h, density, pressure, share of the floor's]. */
+export async function ringAir() {
+  const core = await fresh(); if (!core.m._oc_ring_air) return null;
+  const p = core.m._malloc(40), out = [];
+  for (let h = 0; h <= 60; h += 0.5) { core.m._oc_ring_air(h, 0, p); const a = core.m.HEAPF64.slice(p / 8, p / 8 + 5); out.push([h, a[0], a[1], a[4]]); }
   return out;
 }

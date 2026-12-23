@@ -29,8 +29,8 @@ import { Input } from '../web/src/input.js';
 const here = dirname(fileURLToPath(import.meta.url)), orbit = join(here, '..');
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}, more than ${tol} apart`);
 const quiet = () => {}, out = join(here, 'out');
-const have = await facts({ out, log: quiet }), { F, E, K } = have, model = await craftModel();
 const panels = existsSync(join(out, 'panels.json')) ? JSON.parse(readFileSync(join(out, 'panels.json'), 'utf8')) : null;
+const have = await facts({ out, log: quiet, world: process.env.MANUAL_WORLD ?? panels?.world }), { F, E, K } = have, model = await craftModel();
 const land = await country({ out: existsSync(out) ? out : undefined }), whole = await manual(have, { extra: { panels, model, out: existsSync(out) ? out : undefined } });
 const words = (html) => html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<defs>[\s\S]*?<\/defs>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
