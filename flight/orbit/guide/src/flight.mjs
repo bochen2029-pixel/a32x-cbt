@@ -165,3 +165,33 @@ export async function ride() {
   out.push({ ...walk.o, t: walk.o.t - t0 });
   return out;
 }
+
+const walker = async () => { const w = await import('../../web/src/walk-core.js'), core = await fresh(); return { ...w, walk: new w.WalkCore(core.m) }; };
+const STILL = { fwd: 0, right: 0, heading: 0, pitch: 0, run: false, jump: false, use: false };
+
+/** On foot, by the walk's own core: a jump in the hub's lobby, a jump and a dropped ball on the floor, a walk and a run
+    each way round, and the floor's plan. Places in the Ring's frame: r from the axis, a round it, spinward. */
+export async function onFoot() {
+  const { PLACE, walk, BOX, WHERE } = await walker();
+  const place = () => ({ t: walk.o.t, r: walk.o.r, a: walk.o.theta, h: walk.o.h, g: walk.o.g });
+  const leap = (where) => {
+    walk.reset(where); walk.controls(STILL); walk.step(50);
+    const t0 = walk.o.t, out = [place()];
+    walk.controls({ ...STILL, jump: true }); walk.step(1); walk.controls(STILL);
+    const every = where === PLACE.hatch ? 10 : 1;
+    while (walk.o.jumps < 1 && walk.o.t - t0 < 60) { out.push(place()); walk.step(every); }
+    out.push(place());
+    return { path: out.map((p) => ({ ...p, t: p.t - t0 })), rise: walk.o.jumpRise, time: walk.o.jumpT, along: walk.o.jumpDs };
+  };
+  const lobby = leap(PLACE.hatch), floor = leap(PLACE.floor);
+  walk.reset(PLACE.floor); walk.controls(STILL); walk.step(50);
+  walk.ball(2, 0);
+  const ball = [], b0 = walk.o.t; const at = () => ({ t: walk.o.t - b0, r: Math.hypot(walk.o.ballX, walk.o.ballZ), a: Math.atan2(walk.o.ballX, walk.o.ballZ) });
+  ball.push(at());
+  while (walk.o.ballFalls < 1 && walk.o.t - b0 < 5) { walk.step(1); ball.push(at()); }
+  const drop = { path: ball, time: walk.o.ballT, along: walk.o.ballDs };
+  const pace = (fwd, run) => { walk.reset(PLACE.floor); walk.controls(STILL); walk.step(50); walk.controls({ ...STILL, right: 1 }); walk.step(300); walk.controls({ ...STILL, fwd, run }); walk.step(150); let s = 0, v = 0; for (let i = 0; i < 100; i++) { walk.step(1); s += walk.o.g; v += walk.o.vs; } return { g: s / 100, v: v / 100 }; };
+  const still = (() => { walk.reset(PLACE.floor); walk.controls(STILL); walk.step(100); return { g: walk.o.g, v: 0 }; })();
+  const paces = { still, walkWith: pace(1, false), walkAgainst: pace(-1, false), runWith: pace(1, true), runAgainst: pace(-1, true) };
+  return { lobby, floor, drop, paces, boxes: walk.boxes().filter((b) => Math.round(b.zone) === WHERE.floor).map((b) => ['kind', 's', 'half', 'c0', 'c1', 'h0', 'h1'].map((k) => Math.round(b[k] * 100) / 100)), kinds: BOX };
+}
