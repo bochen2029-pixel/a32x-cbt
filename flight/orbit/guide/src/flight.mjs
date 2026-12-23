@@ -1,0 +1,148 @@
+// flight.mjs: the flights the manual draws, flown for it. Every curve, place and number in the drawings that
+// belongs to a flight comes from here: the core itself (build-wasm/orbit_core.js, the page's own), stepped at its
+// fixed step by its own crews, and what it said as it went. Nothing is smoothed, fitted or typed in. Node
+// built-ins and the page's plain modules only. MIT.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { AUTO, Core, DT, HUB_PORT_M, PH, RING, SAS, START, STANDOFF_M } from '../../web/src/core.js';
+import { RE, WE, add, bodyAxes, cross, dot, inertialToEcef, length, scale, siteAxes, sub, unit } from '../../web/src/frames.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const orbit = resolve(here, '..', '..');
+export const CORE = resolve(process.env.ORBIT_CORE || join(orbit, 'build-wasm', 'orbit_core.js'));
+const D2R = Math.PI / 180;
+
+export const header = (name) => readFileSync(join(orbit, 'core', name), 'utf8');
+
+/** A header's #define, or its enum's constant with a value, as a number. */
+export function defined(text, name) {
+  const m = text.match(new RegExp(`\\b${name}\\s*=?\\s*(-?[0-9][0-9.eE+-]*)`));
+  if (!m) throw new Error(`no ${name} in the header`);
+  return Number(m[1]);
+}
+
+/** A constant of the core's own (internal.h: "NAME = 12.3"). */
+export function constant(text, name) {
+  const m = text.match(new RegExp(`\\b${name}(?:\\[[0-9]*\\])?\\s*=\\s*([^,;]+)`));
+  if (!m) throw new Error(`no ${name} in internal.h`);
+  return m[1].trim();
+}
+
+/** The readouts of a block, by the header's own enum: OC_RET_TD_SINK becomes tdSink. */
+export function readoutNames(text, first, count, prefix) {
+  const body = text.slice(text.indexOf(first), text.indexOf(count, text.indexOf(first))).replace(/\/\*[\s\S]*?\*\//g, '');
+  const names = [...body.matchAll(/\b(OC_[A-Z0-9_]+)\b/g)].map((m) => m[1]).filter((n, i, a) => a.indexOf(n) === i && n.startsWith(prefix));
+  return names.map((n) => n.slice(prefix.length).replace(/_DEG$/, '').toLowerCase().replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()));
+}
+
+const BLOCKS = [
+  ['dock', 'orbit_dock.h', 'OC_DOCK_DOCKED = 0', 'OC_DOCK_COUNT', 'OC_DOCK_', '_oc_dock_out', '_oc_dock_out_len'],
+  ['ret', 'orbit_return.h', 'OC_RET_PHASE = 0', 'OC_RET_COUNT', 'OC_RET_', '_oc_return_out', '_oc_return_out_len'],
+  ['deck', 'orbit_deck.h', 'OC_DECK_PHASE = 0', 'OC_DECK_COUNT', 'OC_DECK_', '_oc_deck_out', '_oc_deck_out_len'],
+];
+
+/** The core, with docking's, the deck's and the flight home's readouts by name. */
+export async function fresh() {
+  if (!existsSync(CORE)) throw new Error(`no core at ${CORE}: build it first (flight/orbit/README.md, "Build and test")`);
+  const core = new Core(await createRequire(import.meta.url)(CORE)());
+  for (const [key, file, first, count, prefix, out, len] of BLOCKS) core.addBlock(key, out, len, readoutNames(header(file), first, count, prefix));
+  core.reset(START);
+  return core;
+}
+
+const site = siteAxes(START.lat, START.lon);
+const toEcef = (d) => add(add(scale(site.east, d[0]), scale(site.north, d[1])), scale(site.up, d[2]));
+/** A site-frame direction, or a place, among the stars at time t (ECI; the frame coincides with the Earth's at t = 0). */
+export const dirEci = (d, t) => inertialToEcef(toEcef(d), -t);
+export const placeEci = (p, t) => dirEci([p[0], p[1], p[2] + RE], t);
+
+// What is kept of each moment. The readouts by name, and three things worked from them: where the craft is over
+// the ground from the brakes (downrange, m along the great circle), and where it is in the Ring's own frame,
+// turning with it: [across: along the axis, r: from the axis, a: round from spoke 0, spinward], and its place
+// against the Ring among the stars, in the axes of the moment the record began.
+function moment(core, more = {}) {
+  const s = core.s;
+  const P = [s.siteE, s.siteN, s.siteU], up = unit([P[0], P[1], P[2] + RE]);
+  return { ...s, downrange: RE * Math.acos(Math.min(1, Math.max(-1, up[2]))), ...more };
+}
+
+export function ringPlace(core) {
+  const s = core.s;
+  const P = [s.siteE, s.siteN, s.siteU], R = [s.ringE, s.ringN, s.ringU], ax = [s.ringAxE, s.ringAxN, s.ringAxU], ref = [s.ringRefE, s.ringRefN, s.ringRefU];
+  const rel = sub(P, R), side = cross(ref, ax);   // the core's: spoke k along sin ref + cos (ref x axis)
+  const x = dot(rel, ref), z = dot(rel, side), y = dot(rel, ax);
+  const nose = bodyAxes([s.qw, s.qx, s.qy, s.qz]).fwd, top = scale(bodyAxes([s.qw, s.qx, s.qy, s.qz]).down, -1);
+  const inRing = (v) => [dot(v, ref), dot(v, ax), dot(v, side)];
+  return { y, r: Math.hypot(x, z), a: Math.atan2(x, z), x, z, nose: inRing(nose), top: inRing(top) };
+}
+
+/** Fly until a test holds, keeping a moment every `every` seconds and one wherever `mark` changes. */
+function record(core, { until, every = 1, mark = () => 0, keep = (c) => moment(c), limit = 2e4 }) {
+  const out = [], per = Math.max(1, Math.round(every / DT)), start = core.s.t;
+  let was = mark(core);
+  out.push(keep(core));
+  while (!until(core)) {
+    if (core.s.crashed > 0) throw new Error(`the craft crashed at ${core.s.t.toFixed(1)} s`);
+    if (core.s.t - start > limit) throw new Error(`not done after ${limit} s`);
+    const now0 = mark(core);
+    for (let i = 0; i < per; i++) { core.step(1); if (mark(core) !== now0 || until(core)) break; }
+    out.push(keep(core));
+    was = mark(core);
+  }
+  return out;
+}
+
+const round = Math.round;
+
+/** The crew from 17C to orbit, a moment every half second. */
+export async function climb() {
+  const core = await fresh();
+  const track = record(core, { until: (c) => c.s.phase >= PH.orbit && c.s.t > 765, every: 0.5, mark: (c) => round(c.s.phase) * 10 + (c.s.onGround > 0.5 ? 1 : 0) + (c.s.gear > 0.5 ? 2 : 0) });
+  return { track, hash: core.hash() };
+}
+
+/** From orbit to docked, let go, and home: test_return's lands_after_undocking, the crew's whole loop. */
+export async function loop() {
+  const core = await fresh();
+  const at = (c) => moment(c, { ring: ringPlace(c), dock: { ...c.dock }, ret: { ...c.ret } });
+  record(core, { until: (c) => c.s.phase >= PH.orbit, every: 10 });
+  core.auto(AUTO.dock);
+  const docking = record(core, { until: (c) => round(c.dock.phase) === 5, every: 2, mark: (c) => round(c.dock.phase), keep: at });
+  core.step(round(10 / DT));
+  const docked = at(core);
+  core.m._oc_undock();
+  core.auto(AUTO.return);
+  core.read();
+  const home = [at(core)];
+  const phases = (c) => round(c.ret.phase);
+  home.push(...record(core, { until: (c) => phases(c) >= 5, every: 10, mark: phases, keep: at }).slice(1));
+  home.push(...record(core, { until: (c) => phases(c) >= 7, every: 2, mark: phases, keep: at }).slice(1));
+  home.push(...record(core, { until: (c) => phases(c) >= 10, every: 0.25, mark: (c) => phases(c) * 10 + (c.ret.touched > 0.5 ? 1 : 0), keep: at }).slice(1));
+  return { docking, docked, home };
+}
+
+/** From the hold point onto the deck, ten seconds there, and off it again to the hold point. */
+export async function deck() {
+  const core = await fresh();
+  const at = (c) => moment(c, { ring: ringPlace(c), deck: { ...c.deck } });
+  record(core, { until: (c) => c.s.phase >= PH.orbit, every: 10 });
+  core.auto(AUTO.approach);
+  record(core, { until: (c) => c.s.portRange < 5 && Math.hypot(c.s.vrelE, c.s.vrelN, c.s.vrelU) < 0.9, every: 5 });
+  core.step(round(30 / DT));
+  const t0 = core.s.t;
+  core.auto(AUTO.deck);
+  core.read();
+  const phase = (c) => round(c.deck.phase) * 10 + (c.deck.onDeck > 0.5 ? 1 : 0);
+  const landing = record(core, { until: (c) => round(c.deck.phase) === 7 && round(c.s.auto) === AUTO.off, every: 0.25, mark: phase, keep: at });
+  core.step(round(10 / DT));
+  const t1 = core.s.t;
+  core.auto(AUTO.takeoff);
+  core.read();
+  const takeoff = record(core, { until: (c) => round(c.s.auto) !== AUTO.takeoff, every: 0.25, mark: phase, keep: at });
+  return { t0, landing, t1, takeoff };
+}
+
+export { AUTO, DT, HUB_PORT_M, PH, RE, RING, SAS, START, STANDOFF_M, WE, D2R, dot, length };
