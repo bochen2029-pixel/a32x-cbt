@@ -234,3 +234,23 @@ export async function ringAir() {
   for (let h = 0; h <= 60; h += 0.5) { core.m._oc_ring_air(h, 0, p); const a = core.m.HEAPF64.slice(p / 8, p / 8 + 5); out.push([h, a[0], a[1], a[4]]); }
   return out;
 }
+
+/** The climb flown wrong on purpose: by the director's cues in everything but the pitch, `off` degrees over or under it from half a
+    kilometre up until the air is behind; or with the throttle never eased. Then the crew has it back, and what it cost is read off in orbit. */
+export async function spoiled() {
+  const clamp = (v) => Math.max(-1, Math.min(1, v)), wrap = (d) => ((d + 540) % 360) - 180, out = [];
+  for (const [off, open] of [[0, 0], [10, 0], [20, 0], [-10, 0], [-20, 0], [0, 1]]) {
+    const core = await fresh(), track = []; while (core.s.t < 45) core.step(5);
+    core.auto(AUTO.off); core.read(); let q = 0, handed = 0;
+    while (core.s.phase < PH.orbit) {
+      if (core.s.t > 1500 || core.s.crashed > 0) throw new Error(`the climb ${off} degrees off never came to orbit`);
+      if (!handed && core.s.alt >= 38600) { handed = core.s.t; core.auto(AUTO.crew); core.read(); }
+      if (!handed) { const e = core.s.fdPitch + (core.s.alt > 500 ? off * Math.min(1, (core.s.alt - 500) / 2500) : 0) - core.s.pitch; core.controls({ pitch: clamp(e / 10), roll: clamp(wrap(core.s.fdBank - core.s.roll) / 60), yaw: 0, throttle: open ? 1 : core.s.fdThrottle, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 }); }
+      core.step(5); q = Math.max(q, core.s.qbar);
+      if (core.s.alt < 60000 && (!track.length || core.s.t - track[track.length - 1].t >= 0.95)) { const m = moment(core); track.push({ t: m.t, alt: m.alt, downrange: m.downrange, pitch: m.pitch, tas: m.tas }); }
+    }
+    core.step(round(60 / DT));
+    out.push({ off, open: Boolean(open), track, q, t: core.s.t - 60, left: core.s.prop, apo: core.s.apo, peri: core.s.peri, ring: core.s.ringRange });
+  }
+  return out;
+}
