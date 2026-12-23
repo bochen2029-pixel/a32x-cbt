@@ -70,7 +70,7 @@ export default function climb(book, { F, E, K, air }) {
     body: words(50, 104, 236, `<p>Seventy-nine seconds from the brakes. The horizon has just begun to bend.</p>`) });
   book.page({ id: 'mach1', title: 'Mach 1 comes down to meet you', short: 'Mach 1', where: { h: E.mach1.alt }, now: state(E.mach1), draw: art(mach({ T, E, air }), 'The sound the craft has made, below, at and above its speed; and the speed of sound against height'), body: [
     words(44, 98, 236, `<p>Sound travels at the speed the air’s molecules already have, so it goes with the temperature and nothing else. As you climb, the air grows colder and the barrier gets lower. You reach it at ${E.mach1.tas.toFixed(0)} m/s, which would not have been enough on the runway.</p>`),
-    words(584, 384, 236, `<h3>What to expect</h3><p>A rumble, a thump, and you are through. From here you leave your own noise behind you. Whoever is underneath hears you only once you have gone.</p>`),
+    words(584, 400, 236, `<h3>What to expect</h3><p>A rumble, a thump, and you are through. From here you leave your own noise behind you. Whoever is underneath hears you only once you have gone.</p>`),
   ] });
 
   // ---- above the air
@@ -117,7 +117,7 @@ function mach({ T, E, air }) {
       const mu = Math.asin(1 / now.mach), dir = Math.atan2(now.alt - near(t - 1).alt, now.downrange - near(t - 1).downrange), L = a * back * k * Math.sqrt(now.mach ** 2 - 1);
       for (const s of [-1, 1]) out.push(stroke(line([P(now), [P(now)[0] - Math.cos(dir + s * mu) * L * 1.12, P(now)[1] + Math.sin(dir + s * mu) * L * 1.12]]), { w: 0.9, c: C.ink }));
     }
-    out.push(text(x0 - (i === 2 ? 22 : 0), 300, name, { size: 11, c: C.ink, anchor: 'middle' }), text(x0 - (i === 2 ? 22 : 0), 314, `Mach ${now.mach.toFixed(2)}`, { size: 8.6, face: 'mono', anchor: 'middle' }), text(x0 - (i === 2 ? 22 : 0), 327, sub, { size: 8.8, anchor: 'middle' }));
+    out.push(text(x0 - (i === 2 ? 40 : 22), 332, name, { size: 11, c: C.ink, anchor: 'middle' }), text(x0 - (i === 2 ? 40 : 22), 346, `Mach ${now.mach.toFixed(2)}`, { size: 8.6, face: 'mono', anchor: 'middle' }), text(x0 - (i === 2 ? 40 : 22), 359, sub, { size: 8.8, anchor: 'middle' }));
   });
   // the two speeds against the height
   const f = frame({ x: [180, 420], y: [0, 14], at: [92, 268, 280, 470] }), s = [], v = [];
@@ -133,15 +133,15 @@ function mach({ T, E, air }) {
 // The Earth from above the orbit's plane with the flight round it, one scale for both, among the stars: the coasts where
 // they were at the start, and the runway where it was at the start and at the end.
 function globe({ F, E }) {
-  const cx = 552, cy = 262, R = 206, k = R / RE, out = [], { nHat, ex, ey } = orbitPlane(E.orbit, E.docked);
+  const cx = 552, cy = 268, R = 203, k = R / RE, out = [], { nHat, ex, ey } = orbitPlane(E.orbit, E.docked);
   const P = (r) => [cx + dot3(r, ex) * k, cy - dot3(r, ey) * k];
   out.push(`<defs><radialGradient id="ea" gradientUnits="userSpaceOnUse" cx="${cx - 60}" cy="${cy - 60}" r="${R * 1.25}"><stop offset="0" stop-color="#17456e" stop-opacity=".95"/><stop offset="1" stop-color="#081726"/></radialGradient></defs>`);
   out.push(el('circle', { cx, cy, r: R, fill: 'url(#ea)' }), stroke(globeCoasts({ ex, ey, eye: nHat, cx, cy, R }), { w: 0.4, c: '#a9d2c0', o: 0.7 }), ringAt(cx, cy, (RE + 100000) * k, { w: 0.3, c: '#6fb2ff', o: 0.6 }));
   const T = [...F.climb.track.filter((m) => m.t <= 752), ...F.loop.docking, ...F.loop.home], pts = thin(T.map((m) => P(eci(m))), 0.05);
   out.push(glow(line(pts), { w: 1.3, c: C.path, reach: 8 }));
   const lab = (m, name, sub, dx, dy, anchor) => { const p = P(eci(m)), u = [(p[0] - cx) / Math.hypot(p[0] - cx, p[1] - cy), (p[1] - cy) / Math.hypot(p[0] - cx, p[1] - cy)], q = [p[0] + u[0] * 26, p[1] + u[1] * 26]; out.push(dot(...p, 3.2, C.night), dot(...p, 2, m === E.docked ? C.ring : C.ink), stroke(line([[p[0] + u[0] * 4, p[1] + u[1] * 4], q]), { w: 0.4, c: C.soft }), text(q[0] + (dx ?? Math.sign(u[0]) * 5), q[1] + (dy ?? 3), name, { size: 9.4, c: C.ink, anchor: anchor ?? (u[0] < 0 ? 'end' : 'start') }), text(q[0] + (dx ?? Math.sign(u[0]) * 5), q[1] + (dy ?? 3) + 11.5, sub, { size: 8.2, face: 'mono', anchor: anchor ?? (u[0] < 0 ? 'end' : 'start') })); };
-  lab(E.go, 'the runway, at the start', clock(E.go.t), 4, -8, 'start'); lab(E.docked, 'the Ring', clock(E.docked.t)); lab(E.burn, 'tail first', clock(E.burn.t)); lab(E.interface, 'the air again', clock(E.interface.t)); lab(E.hottest, 'hottest', clock(E.hottest.t), 24, 19, 'start'); lab(E.stopped, 'the runway, at the end', clock(E.stopped.t), -4, -10, 'end');
-  out.push(dim([cx - R, cy + R + 41], [cx + R, cy + R + 41], '12,742 km', { size: 8.6 }));
+  lab(E.go, 'the runway, at the start', clock(E.go.t), -4, -9, 'end'); lab(E.docked, 'the Ring', clock(E.docked.t)); lab(E.burn, 'tail first', clock(E.burn.t)); lab(E.interface, 'the air again', clock(E.interface.t)); lab(E.hottest, 'hottest', clock(E.hottest.t), 5, -9, 'start'); lab(E.stopped, 'the runway, at the end', clock(E.stopped.t), -4, -10, 'end');
+  out.push(dim([cx - R, cy + R + 32], [cx + R, cy + R + 32], '12,742 km', { size: 8.6 }));
   return out;
 }
 

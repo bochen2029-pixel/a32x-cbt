@@ -9,40 +9,39 @@ headers say what each does); `../README.md`; `../handoff/RING_AIR_SPEC.md`; then
 
 ## 1. Where it stands (update this section first)
 
-Last refreshed 2026-12-23 21:55 UTC.
+Last refreshed 2026-12-23 22:25 UTC.
 
-- **Direction: chosen.** "The Line" (§3). The two not chosen and the reasons are in the head of `src/manual.css`; all three
-  are in `proofs/`. The proofs were sent to the owner and the choice reported to the integrating session.
-- **System: built.** `src/` (each file's header says what it does): `horizon` (the line), `pen` and `chart` (drawing),
-  `book` (pages), `check` (what a page may not do, asked in the browser), `bind` (fonts, print, checks of the PDF),
-  `flight` and `facts` (the core flown; `facts()` gives `F` flights, `K` constants, `E` moments; `cite()` stops the build if the
-  README does not say a thing), `geo` (real coastlines), `page` (drives the built page), `plates` (the photographs, one
-  line each), `panels` (the page's instruments read off its canvases as vectors), `ring-art` (the wheel and the band).
-- **Parts written:** front (4 pages), cockpit (8), climb (11), ring (12), aboard (4), home (8). **Not yet:** craft, annex.
-  `src/manual.mjs` has the order; a part whose file is missing is left out.
-- **Known faults, from looking at the pages** (fix, look again, strike out):
-  - contents: the curve should stand on the line; its page number is hit; needs every part to exist. reading: its
-    `now` is typed in, take it from the track.
-  - ways: two keys overlap. readouts: three-line explanations touch the rules. pad: the bottom paragraph meets "left stick".
-    touch: the title is over the phone. director: two labels meet. map: the page's number table must be filtered out.
-  - takeoff: the page number meets flag 3. corridor: labels on lines; the crew eases the throttle too. mach1: rings run
-    through the words, and three claims need a source. push, toscale: labels on lines. end1 to end4: "0 min" cut at the
-    page's edge, "1 g" on the trace, names overlapping over Australia, flags through their own second line.
-  - hubfloor: two labels in one place, "in the lobby" on its line. rendezvous: the speed chart lies across the path; the
-    1-minute dots are uneven; a link needs the cockpit part. dockhand: a label meets step 1. deck: the plan is the whole
-    page and runs through the title: draw it smaller. twice: text too near the title. deckhand: pads 2 and 3 show beyond the
-    first. spoke: "the lobby" is far from it, the 5 min row is on the line. crooked: the words lie across the circles.
-    onfoot: two labels on the line. entry: labels on limits. glide: the plan is small, the scale bar crosses it.
-    final: two leaders miss the diamonds.
-- **To write:** craft (a plate, three views, cut away, apart, `drive`), annex, stick and throttle, and the new parts as
-  their lanes merge (autoland, thrust vectoring, the sound barrier, stepping out on the deck, start points).
-- **To do after that:** `build-guide.mjs` rewritten round `src/`, its test extended, the old `guide.html` removed; rows in
-  README, INVARIANTS and provenance; first full draft to the owner and the integrator; a fresh pair of eyes; redo.
+- **Direction: chosen**, "The Line" (§3). **System, words, drawings: built.** `node build-guide.mjs` makes the whole book
+  (its header has the options; `--keep` leaves the photographs and instruments alone and takes five seconds; without
+  `--draft` a fault stops it). `node --test build-guide.test.mjs` holds it: 24 tests.
+- **The first full draft is out**: 65 pages, no faults, sent to the owner and reported to the integrating session at 22:20 UTC.
+  A fresh reviewer (a subagent, told nothing) is looking at the rendered pages; its findings are the next work.
+- **The craft waits on a merge.** `src/model.mjs` draws it from `web/src/craft-parts.js`, `craft-shape.js` and `craft-mesh.js`,
+  which are lane/craft-fx's and not in this branch yet. Until they are, set `MANUAL_CRAFT` to a folder with a copy of
+  them: `mkdir -p out/craft-fx; for f in craft-shape craft-parts craft-mesh; do git show
+  origin/lane/craft-fx:flight/orbit/web/src/$f.js > out/craft-fx/$f.js; done; echo '{"type":"module"}' > out/craft-fx/package.json`,
+  then `MANUAL_CRAFT=$PWD/out/craft-fx node build-guide.mjs --keep`. Take the variable out of `src/manual.mjs`, the test and this
+  file once craft-fx is in.
+- **Next, in order:**
+  1. The reviewer's findings: redo what looks like a template or a report.
+  2. Pages for the new parts as their lanes merge into `orbit-sketch`: the autoland, thrust vectoring, the sound barrier
+     (more than now: the core's listeners say when and how hard it is heard), stepping out on the deck, stick and throttle,
+     start points, the open Ring. `K.has.*` in `src/facts.mjs` says what this build has; KEYS in `src/part-cockpit.mjs` has a
+     place for the part a key waits for.
+  3. When the integrating session names the merged commit: merge `origin/orbit-sketch`, rebuild core and page, build with no
+     options (every photograph is stale then and is taken again, about 15 minutes), look at all of them, change the
+     lines in `src/plates.mjs` that no longer make a good picture, read every number again (the README may have moved),
+     final PDF to the owner, final report.
+- The one line changed outside `guide/`: `tools/standalone.mjs` (it rewrites the import paths in `src/outside.mjs`).
 
-**Running it.** `cd guide && npm ci` (typefaces). While working, three small scripts of this shape are enough (they lived
-in a scratch folder): import `facts`, `manual`, `print` from `src/`, lay out only the parts wanted with `loose: true`, print
-to `guide/out/dev.pdf`, `pdftoppm -r 100 -png`, and open the images. `takePlates({pagePath, out, only})` retakes named
-plates; `readPanels({pagePath, only})` reads named instruments into `out/panels.json`. Flying is 8 s and cached.
+**Where things are.** `src/manual.mjs` has the order of the parts; `src/part-*.mjs` are the pages; every other file in `src/`
+says in its header what it does: `horizon` (the line), `pen`, `chart`, `solid` (hidden-line drawing), `model` (the craft),
+`ring-art`, `geo` (coastlines), `book` (pages), `check` (what a page may not do), `bind` (fonts, print), `flight` and `facts` (the
+core flown; `facts()` gives `F` flights, `K` constants, `E` moments; `cite()` stops the build if the README does not say a
+thing), `page`, `plates`, `panels`, `outside`. The three proofs of the language are in `proofs/`.
+
+**Looking at pages.** `pdftoppm -r 100 -png out/Runway-to-Ring-manual.pdf`, and open the images: the checker finds words on
+words, words off the page and dead links, but not a label on a line or a drawing that does not teach.
 
 ## 2. The task, whole
 
