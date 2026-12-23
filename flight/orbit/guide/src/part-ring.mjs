@@ -104,11 +104,11 @@ export default function ring(book, { F, E, K, panels, open = false, model, land 
   // ---- the other way down: the autoland
   if (F.autoland && open) {
     const A = E, used = A.alOut.prop - A.alDown.prop;
-    book.page({ id: 'uphill', title: 'Down a hill that climbs', plate: 'approach', at: 'left:46pt;top:40pt', where: FLOOR, now: [clock(A.alFix.t), metres(A.alFix.al.height), `${A.alFix.al.pull.toFixed(2)} g`], alt: 'On the glide path into the open Ring, the gates ahead climbing with the floor',
-      body: words(50, 104, 262, `<p>${key('Shift')} ${key('C')}, and she comes in as an airliner does: three degrees down, a gate every two hundred metres, and the city going by on both sides. The pad is above you. It stays above you all the way down to it.</p>`) });
+    book.page({ id: 'uphill', title: 'Down a hill that climbs', plate: 'approach', at: 'left:46pt;top:30pt;font-size:42pt', dim: [716, 396, 210, 92, 0.66], where: FLOOR, now: [clock(A.alFix.t), metres(A.alFix.al.height), `${A.alFix.al.pull.toFixed(2)} g`], alt: 'On the glide path into the open Ring, the gates ahead climbing with the floor',
+      body: words(610, 350, 212, `<p>${key('Shift')} ${key('C')}, and she comes in as an airliner does: three degrees down, a gate every two hundred metres, the city going by on both sides. The pad is above you. It stays above you all the way down to it.</p>`) });
     book.page({ id: 'autoland', title: 'The gentle way', where: { ring: K.floor, span: HILL.span, deep: true }, strip: 'level', now: undefined, draw: art(hillPath(F, E, K, model), 'The autoland’s last three and a half kilometres along the floor, to scale, and the whole of it on the wheel'), body: [
       words(44, 92, 372, `<p>From the hub she falls out into the wheel, and is put on the path ${metres(A.alFix.al.toGo)} short of the pad, ${A.alFix.al.height.toFixed(0)} metres up at ${A.alFix.al.speed.toFixed(0)} metres a second. From there it is one steady slowing. The drive leans back a little and never more, and your weight comes on as the speed goes.</p>`),
-      words(44, 196, 250, `<p><b>By hand.</b> ${key('Space')} takes her on the way in. ${key('W')} goes faster; let go and she slows by herself. ${key('=')} ${key('−')} set how fast you come down. Put the way you are going in the magenta ring, and go through the gates.</p><p>${key('Shift')} ${key('C')} again takes another pad, or on the last of it breaks off and hovers.</p>`),
+      words(44, 176, 262, `<p><b>By hand.</b> ${key('Space')} takes her on the way in. ${key('W')} goes faster; let go and she slows by herself. ${key('=')} ${key('−')} set how fast you come down. Put the way you are going in the magenta ring, and go through the gates.</p><p>${key('Shift')} ${key('C')} again takes another pad, or on the last of it breaks off and hovers.</p>`),
     ] });
     if (Math.abs(used - 1405) > 60 || A.alDown.deck.tdSink > 0.3) throw new Error('the autoland is no longer the one the words describe');
   }
@@ -405,7 +405,7 @@ function hillPath(F, E, K, model) {
   // the whole of it on the wheel, turning with it
   const wx = 672, wy = 208, kw = 128 / R, W = (m) => polar(wx, wy, m.ring.r * kw, m.ring.a - pad + 2.2), all = L.filter((m) => m.al.phase <= 6); out.push(wheel(wx, wy, kw, { phase: -pad + 2.2, light: false, detail: false, open: true, o: 0.7 }), glow(line(thin(all.map(W), 0.03)), { w: 1.7, c: C.path, reach: 7 }));
   for (let t = 0; t <= E.alHover.t - L[0].t; t += 20) out.push(dot(...W(all.reduce((a, b) => (Math.abs(b.t - L[0].t - t) < Math.abs(a.t - L[0].t - t) ? b : a))), 1.4, '#fff'));
-  const f9 = W(E.alFix), d9 = W(E.alDown); out.push(ringAt(...f9, 4, { w: 1, c: '#fff' }), dot(...d9, 2.8, '#fff'), text(wx, wy + 4, 'a mark every', { size: 10.4, anchor: 'middle' }), text(wx, wy + 17, 'twenty seconds', { size: 10.4, anchor: 'middle' }));
+  const f9 = W(E.alFix), d9 = W(E.alDown); out.push(ringAt(...f9, 4, { w: 1, c: '#fff' }), dot(...d9, 2.8, '#fff'), text(wx - 128, wy + 118, 'a mark every', { size: 10.4, anchor: 'middle' }), text(wx - 128, wy + 131, 'twenty seconds', { size: 10.4, anchor: 'middle' }));
   out.push(dim([196, LINE0 + 34], [196 + 500 * k, LINE0 + 34], '500 m', { size: 9.6 }), text(196 + 500 * k + 16, LINE0 + 38, `The craft is drawn ${say(Math.round(kc / k))} times its size, over the place it was. Down at ${E.alDown.deck.tdSink.toFixed(2)} m/s; ${thousands(Math.round((E.alOut.prop - E.alDown.prop) / 5) * 5)} kg from the hub.`, { size: 10.4 }));
   return out;
 }

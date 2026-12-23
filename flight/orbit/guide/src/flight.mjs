@@ -283,3 +283,20 @@ export async function autoland() {
   core.step(round(3 / DT)); out.push(moment(core, { ring: ringPlace(core), deck: { ...core.deck }, al: al() }));
   return { t0, landing: out };
 }
+
+/** On foot on the open flight deck (orbit_walk.h): up the mast by its ladder, holding forward, until the hands stop for want of breath and
+    bring the walker down, a moment every half second; how long the breath lasts on the upper grating; and a ball let go beside the mast from
+    twenty and thirty metres up, [spinward of straight under, height over the deck] every fiftieth of a second. null: not built, or the roofed Ring. */
+export async function mast() {
+  const { WalkCore, WALK, PLACE, USE } = await import('../../web/src/walk-core.js'), { SCENE } = await import('../../web/src/scenes-cards.js');
+  if (!WALK.mast || WORLD !== 1) return null;
+  const core = await fresh(); if (!core.m._oc_scene || !core.m._oc_scene(SCENE.deck)) return null; core.read();
+  const walk = new WalkCore(core.m), RING9 = defined(header('orbit_core.h'), 'OC_RING_FLOOR_M'), ahead = { ...STILL, fwd: 1, heading: Math.PI / 2 }, press = () => { walk.controls({ ...STILL, heading: Math.PI / 2, use: true }); walk.step(1); walk.controls(STILL); };
+  const foot = () => { walk.reset(PLACE.craft); if (!walk.put(WALK.mastS, WALK.mastC - 2.2) || Math.round(walk.o.use) !== USE.climb) throw new Error('no ladder at the mast'); press(); walk.controls(ahead); };
+  walk.reset(PLACE.craft); const beside = { s: walk.o.s, c: walk.o.c, craft: [walk.o.craftS, walk.o.craftC, walk.o.craftTurn] };
+  foot(); const t0 = walk.o.t, up = [], at = () => ({ t: walk.o.t - t0, h: walk.o.h, p: walk.o.pressure, sigma: walk.o.sigma, g: walk.o.g, breath: walk.o.breath, brought: Math.round(walk.o.climbing) === 2 });
+  up.push(at()); for (let i = 0; i < 400; i++) { walk.step(25); up.push(at()); if (up.length > 3 && up[up.length - 2].brought && !up[up.length - 1].brought) break; }
+  foot(); while (walk.o.h < WALK.mastHigh && walk.o.t - t0 < 1000) walk.step(1); press(); const t1 = walk.o.t; while (walk.o.breath > 0 && walk.o.t - t1 < 300) walk.step(1); const breath = walk.o.t - t1, pressure = walk.o.pressure;
+  const falls = [WALK.mastLow, WALK.ballHigh].map((h) => { walk.reset(PLACE.craft); walk.put(WALK.mastS + 8, WALK.mastC); walk.controls(STILL); walk.step(50); walk.ball(h, 0); const place = () => { const r = Math.hypot(walk.o.ballX, walk.o.ballZ), a = Math.atan2(walk.o.ballX, walk.o.ballZ); return [a, RING9 - r]; }, first = place(), out = [first], b0 = walk.o.t; while (walk.o.ballFalls < 1 && walk.o.t - b0 < 20) { walk.step(1); out.push(place()); } return { h, path: out.map(([a, y]) => [(((a - first[0]) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * RING9, y]), time: walk.o.ballT, along: walk.o.ballDs, across: walk.o.ballDc }; });
+  return { plan: Object.fromEntries(['mastS', 'mastC', 'mast', 'mastW', 'mastLow', 'mastHigh', 'grate', 'hangarS0', 'hangarS1', 'hangarC0', 'hangarC1', 'hangarTall', 'tall', 'climb', 'endTall', 'ladderX', 'ladderY'].map((k) => [k, WALK[k]])), beside, up, breath, pressure, falls, floor: walk.reset(PLACE.craft).pressure };
+}

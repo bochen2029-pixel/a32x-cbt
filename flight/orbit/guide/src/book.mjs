@@ -57,9 +57,12 @@ function dusk(p) {
   return svg(PAGE.w, PAGE.h, [el('defs', {}, `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x}" cy="0" r="1" gradientTransform="translate(${x} 0) scale(560 400) translate(${-x} 0)"><stop offset="0" stop-color="#04060a" stop-opacity="${p.dusk ?? 0.72}"/><stop offset=".55" stop-color="#04060a" stop-opacity="${n((p.dusk ?? 0.72) * 0.62)}"/><stop offset="1" stop-color="#04060a" stop-opacity="0"/></radialGradient>`), el('rect', { x: 0, y: 0, width: PAGE.w, height: PAGE.h, fill: `url(#${id})` })]);
 }
 
+// The same, somewhere in the picture: a pool of night, dim: [x, y, rx, ry, how dark], round words that stand away from the corner.
+function pool(p) { const [x, y, rx, ry, k = 0.6] = p.dim, id = `q-${p.id}`; return svg(PAGE.w, PAGE.h, [`<defs><radialGradient id="${id}"><stop offset="0" stop-color="#04060a" stop-opacity="${k}"/><stop offset="0.55" stop-color="#04060a" stop-opacity="${n(k * 0.72)}"/><stop offset="1" stop-color="#04060a" stop-opacity="0"/></radialGradient></defs>`, el('ellipse', { cx: x, cy: y, rx, ry, fill: `url(#${id})` })]); }
+
 // On a photograph the same words stand level at its foot, on a little night of their own: the picture has a horizon already.
 function foot(p, no) {
-  const id = `f-${p.id}`, t = (x, str, face, size, anchor) => `<text x="${n(x)}" y="562" class="f-${face}" font-size="${size}" fill="${face === 'mono' && !anchor ? '#fff' : '#e3eaf0'}"${anchor ? ` text-anchor="${anchor}"` : ''}>${esc(str)}</text>`;
+  const id = `f-${p.id}`, t = (x, str, face, size, anchor) => `<text x="${n(x)}" y="562" class="f-${face}" font-size="${size}" fill="${p.paper ? '#1b242c' : face === 'mono' && !anchor ? '#fff' : '#e3eaf0'}"${anchor ? ` text-anchor="${anchor}"` : ''}>${esc(str)}</text>`;
   return svg(PAGE.w, PAGE.h, [`<defs>${linear(id, [0, 476], [0, 576], [[0, '#04060a', 0], [0.62, '#04060a', 0.5], [1, '#04060a', 0.72]])}</defs>`, p.plate ? el('rect', { x: 0, y: 476, width: PAGE.w, height: 100, fill: `url(#${id})` }) : '', t(M, String(no), 'mono', 8.6), t(M + 22, p.partName ?? '', 'label', 9), p.now ? t(PAGE.w - M, [].concat(p.now).join('\u2003'), 'mono', 8.4, 'end') : ''], { cls: 'strip' });
 }
 // What stands on the line: the part and the page at the left, the flight's state at the right.
@@ -105,12 +108,13 @@ export class Book {
     const body = this.pages.map((p, i) => {
       const layers = [];
       if (p.plate) layers.push(`<img class="plate" src="${plates(p.plate)}" data-plate="${p.plate}" alt="${esc(p.alt ?? p.title)}">`);
-      else if (!p.bare) layers.push(heavens(p, this.air));
+      else if (!p.bare && !p.paper) layers.push(heavens(p, this.air));
       if (p.shade) layers.push(p.shade);
       else if (p.plate && p.title && p.id !== 'cover') layers.push(dusk(p));   // the sky a little darker behind the words
+      if (p.dim) layers.push(pool(p));
       layers.push(...[].concat(p.draw));
       const head = p.title ? `<${p.level ?? (p.plate ? 'h1' : 'h2')}${p.at ? ` style="${p.at}"` : ''}>${p.titleHtml ?? esc(p.title)}</${p.level ?? (p.plate ? 'h1' : 'h2')}>` : '';
-      return `<section class="page ${p.kind}${!p.plate && !p.bare && overhead(p.where, this.air) > 0.5 ? ' day' : ''}" id="${p.id}" data-title="${esc(p.title ?? p.id)}">${layers.join('')}${head}${[].concat(p.body).join('')}${p.strip === false ? '' : strip(p, i + 1)}</section>`;
+      return `<section class="page ${p.kind}${p.paper ? ' paper' : ''}${!p.plate && !p.bare && (p.bright || overhead(p.where, this.air) > 0.5) ? ' day' : ''}" id="${p.id}" data-title="${esc(p.title ?? p.id)}">${layers.join('')}${head}${[].concat(p.body).join('')}${p.strip === false ? '' : strip(p, i + 1)}</section>`;
     }).join('\n').replace(/\{\{plate:([a-z0-9-]+)\}\}/g, (_, name) => plates(name)).replace(/\{\{page:([a-z0-9-]+)\}\}/g, (_, id) => (loose && !this.pages.some((q) => q.id === id) ? '00' : String(this.numberOf(id))));
     return `<!doctype html>\n<html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body>\n${body}\n</body></html>\n`;
   }

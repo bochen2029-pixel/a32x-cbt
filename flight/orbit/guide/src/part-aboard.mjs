@@ -6,9 +6,10 @@ import { thin } from './chart.mjs';
 import { cite } from './facts.mjs';
 import { PAGE, lineOf } from './horizon.mjs';
 import { person } from './people.mjs';
-import { C, arc, clip, dim, dot, el, fill, glow, keycap, line, n, polar, ringAt, stroke, text } from './pen.mjs';
+import { C, arc, clip, dim, dot, el, fill, glow, keycap, line, linear, n, polar, ringAt, spark, stroke, text } from './pen.mjs';
 import { chart } from './country.mjs';
 import { RING } from './ring-art.mjs';
+import { band } from './stars.mjs';
 
 const TAU = 2 * Math.PI;
 
@@ -37,7 +38,7 @@ export default function aboard(book, { F, E, K, land }) {
     words(44, 88, 344, `<p><b>From inside.</b> Jump in the lobby (${key('Space')}) and you are in the air for ${foot.lobby.time.toFixed(0)} seconds. You go up ${foot.lobby.rise.toFixed(0)} metres, drift, and come down ${foot.lobby.along.toFixed(1)} metres from where you left.</p>`),
     words(446, 88, 374, `<p><b>From outside.</b> Nothing drifted. You left the floor with its speed and your own, and went in a straight line until the floor came round and met you.</p>`),
     words(44, 480, 372, `<p class="fine" style="font-size:9.8pt">On the big floor the same thing is there, only small. A metre’s jump lands you ${(foot.floor.along * 1000).toFixed(0)} millimetres spinward.</p>`),
-    words(446, 480, 374, `<p class="fine" style="font-size:9.8pt">Drop a ball from two metres (${key('F')}) and it lands ${(Math.abs(foot.drop.along) * 1000).toFixed(0)} millimetres the other way. Neither is the wind.</p>`),
+    words(446, 480, 374, `<p class="fine" style="font-size:9.8pt">Drop a ball from two metres (${key('F')}) and it lands ${(Math.abs(foot.drop.along) * 1000).toFixed(0)} millimetres the other way. Nothing pushed either of them.</p>`),
   ] });
 
   // ---- on foot
@@ -45,6 +46,50 @@ export default function aboard(book, { F, E, K, land }) {
   book.page({ id: 'onfoot', title: 'On foot', where: { h: 0, dark: true }, light: 0.12, tone: C.ring, strip: 'level', now: undefined, draw: art(paces(foot, K), 'Five people on the Ring’s floor, running and walking against its turning, standing, walking and running with it, and what each weighs more or less'), body: [
     words(44, 92, 372, `<p>Walk the way the Ring turns and you go round faster than the floor, so you weigh more. Walk against it and you weigh less. At a run you can feel it in your knees.</p>`),
   ] });
+
+  // ---- out on the deck, and up out of its air
+  const M = F.mast; if (!M) return;
+  book.page({ id: 'stepout', title: 'Down the ladder', plate: 'stepout', at: 'left:222pt;top:34pt;font-size:42pt', where: FLOOR, now: ['on the deck', '1.00 g'], alt: 'On foot on the flight deck, under the craft’s nose, the rim wall and the country beyond it climbing away',
+    body: words(224, 88, 196, `<p>There is another way in. Land on a pad, shut the drive down and press ${key('Enter')}. There is a ladder, and at its foot there is air. The country begins at the end of the deck, through a gate.</p>`) });
+  const top = M.up.reduce((a, b) => (b.h > a.h ? b : a)), at40 = M.pressure / M.floor;
+  book.page({ id: 'mast', title: 'Out of the top of the sky', where: { h: 0, dark: true }, light: 0, tone: C.ring, strip: 'level', now: undefined, bright: true, draw: art(mast(M, F.ringAir, K), 'The mast on the flight deck to scale, with a person on the deck, on each of its gratings and on its ladder where the hands stop; behind it the Ring’s air, as thick as it is at each height'), body: [
+    words(44, 92, 312, `<p>The Ring’s air is thirty metres deep. Over that a field holds it down, and in twenty metres more there is none. By the hangar stands a mast, and it is ${M.plan.mast} metres tall. So you can climb out of the sky on your own feet.</p>
+      <p>${key('E')} at its foot is the ladder and ${key('W')} is up. ${key('E')} again steps off onto a grating. As the air goes, so does your breath, and when that is gone your hands bring you down to where there is some. Nobody is lost.</p><p>${key('E')} at the craft’s own ladder takes you back aboard, and she flies on from where you left her.</p>`),
+  ] });
+  if (Math.abs(M.breath - 22) > 1.5 || at40 < 0.2 || at40 > 0.27 || Math.abs(top.h - 44.1) > 0.5) throw new Error('the mast is no longer the one the words describe');
+}
+
+// The deck's mast and the back of its hangar, seen from the deck's middle, and the air behind them as thick as it is.
+function mast(M, air, K) {
+  const out = [], P = M.plan, k = 9.6, y0 = lineOf({ h: 0 })(0), x0 = 560, Y = (h) => y0 - h * k, X = (s) => x0 - (s - P.mastS) * k, tall = P.tall * k, side = P.mastW * k;
+  // the sky: this air's density at each height, and over it the stars
+  const DENS = 3, top = air.reduce((a, b) => (b[DENS] > 0 ? b[0] : a), 0), sigma = (h) => { const q = air.find((a) => a[0] >= h); return q ? q[DENS] / air[0][DENS] : 0; };
+  out.push(`<defs>${linear('mast-air', [0, y0], [0, Y(top + 0.5)], air.filter((a) => a[0] <= top + 0.5 && a[0] % 2 === 0 || a[0] === top + 0.5).map((a) => [a[0] / (top + 0.5), '#3a7fd0', 0.78 * sigma(a[0])]))}</defs>`);
+  out.push(band([0, -40, 864, 560], { to: 4.4, size: 0.9, fade: (x, y) => Math.max(0, 1 - 1.15 * sigma((y0 - y) / k)) }), el('rect', { x: 0, y: Y(top + 0.5), width: PAGE.w, height: y0 - Y(top + 0.5), fill: 'url(#mast-air)' }));
+  // the hangar, its near wall taken away: the bench along its back wall, and what was left running there
+  const hx = X(P.hangarS0), hy = Y(P.hangarTall), wall = 0.5 * k; out.push(fill(line([[-4, hy], [hx, hy], [hx, y0], [-4, y0]], true), { c: '#080c12', o: 0.93 }), stroke(line([[-4, hy], [hx, hy], [hx, y0]]), { w: 1.3 }), stroke(line([[-4, hy + wall], [hx - wall, hy + wall], [hx - wall, y0]]), { w: 0.5, c: C.soft }));
+  for (let x = hx - 6 * k; x > -4; x -= 6 * k) out.push(stroke(line([[x, hy + wall], [x, hy + wall + 7], [x - 3 * k, hy + wall], [x - 6 * k, hy + wall + 7]]), { w: 0.45, c: C.soft, o: 0.8 }));
+  const bench = Y(0.9), sx = hx - wall - 1.0 * k; out.push(stroke(line([[hx - wall, bench], [hx - wall - 1.7 * k, bench], [hx - wall - 1.7 * k, y0]]), { w: 0.8 }), el('ellipse', { cx: sx - 6, cy: bench - 5, rx: 34, ry: 24, fill: '#6fe08a', 'fill-opacity': 0.07 }), el('ellipse', { cx: sx - 4, cy: bench - 5, rx: 18, ry: 14, fill: '#6fe08a', 'fill-opacity': 0.12 }), fill(line([[sx + 4, bench], [sx - 3, bench], [sx - 4.2, bench - 8.6], [sx + 3, bench - 8.6]], true), { c: '#0c1410' }), stroke(line([[sx - 3, bench - 0.6], [sx - 4.2, bench - 8.4]]), { w: 1.8, c: '#8dffab' }), stroke(line([[sx - 3, bench], [sx + 4, bench], [sx + 3, bench - 8.6], [sx - 4.2, bench - 8.6]], true), { w: 0.6 }));
+  out.push(person(sx - 25, y0 - 0.6, tall, { c: '#e6f2ea' }), text(sx - 44, y0 - 40, 'Something was left running in here.', { size: 11, c: C.ink, anchor: 'end' }), text(sx - 44, y0 - 26, 'Let it run a while.', { size: 11, c: C.ink, anchor: 'end' }));
+  // the mast, its ladder on the side that faces you, and its two gratings
+  const bays = []; for (let h = 0; h < P.mast; h += 2) { const a = Y(h), b = Y(Math.min(P.mast, h + 2)), f = (h / 2) % 2; bays.push(line([[x0 - side, a], [x0 + side, a]]), line(f ? [[x0 - side, a], [x0 + side, b]] : [[x0 + side, a], [x0 - side, b]])); }
+  out.push(fill(line([[x0 - side, y0], [x0 + side, y0], [x0 + side, Y(P.mast)], [x0 - side, Y(P.mast)]], true), { c: '#0a1420', o: 0.55 }), stroke(bays.join(''), { w: 0.5, o: 0.75 }), stroke(line([[x0 - side, y0], [x0 - side, Y(P.mast)], [x0 + side, Y(P.mast)], [x0 + side, y0]]), { w: 1.3 }));
+  const rungs = []; for (let h = 0.3; h < P.mast - 0.4; h += 0.3) rungs.push(line([[x0 - 2.4, Y(h)], [x0 + 2.4, Y(h)]])); out.push(stroke(rungs.join(''), { w: 0.4, c: '#fff', o: 0.9 }), stroke(line([[x0 - 2.4, y0], [x0 - 2.4, Y(P.mast)]]) + line([[x0 + 2.4, y0], [x0 + 2.4, Y(P.mast)]]), { w: 0.6, c: '#fff' }));
+  for (const h of [P.mastLow, P.mastHigh]) { const w = P.grate * k, y = Y(h), r = Y(h + 1.1); out.push(stroke(line([[x0 - w, y], [x0 + w, y]]), { w: 2, c: '#fff' }), stroke(line([[x0 - w, y], [x0 - w, r], [x0 + w, r], [x0 + w, y]]) + line([[x0 - w / 2, y], [x0 - w / 2, r]]) + line([[x0 + w / 2, y], [x0 + w / 2, r]]) + line([[x0 - w, (y + r) / 2], [x0 + w, (y + r) / 2]]), { w: 0.55 })); }
+  out.push(spark(x0, Y(P.mast) - 3, { r: 1.8, c: C.alarm, reach: 9 }));
+  const hands = M.up.reduce((a, b) => (b.h > a.h ? b : a));
+  out.push(person(x0 + 60, y0 - 0.6, tall, { pose: 'walk', flip: true }), person(x0 + 15, Y(P.mastLow) - 1, tall), person(x0 - 15, Y(P.mastHigh) - 1, tall), fill(line([[x0 - side + 1, Y(hands.h) + 3], [x0 + side - 1, Y(hands.h) + 3], [x0 + side - 1, Y(hands.h) - tall * 1.14], [x0 - side + 1, Y(hands.h) - tall * 1.14]], true), { c: '#0a1420', o: 0.86 }), person(x0, Y(hands.h), tall, { pose: 'climb' }));
+  // what there is left at each height, written there
+  const pc = (h) => { const q = M.up.find((m) => m.h >= h - 0.01); return q; }, row = (h, a, b, dy = 0) => { const y = Y(h); out.push(stroke(line([[x0 + 30, y], [x0 + 46, y + dy]]), { w: 0.5, c: C.soft }), text(x0 + 51, y + dy + 1.5, a, { size: 12.4, face: 'text', c: '#fff' }), text(x0 + 51, y + dy + 15.5, b, { size: 10.6, c: C.ink })); };
+  row(hands.h, `${hands.h.toFixed(0)} metres, and the hands stop`, `${(hands.p / 1000).toFixed(0)} kilopascals. At the top there is nothing.`, -6);
+  row(P.mastHigh, `The upper grating`, `${(M.pressure / 1000).toFixed(0)} kilopascals. Your breath lasts ${say(M.breath)} seconds.`, 14);
+  row(30, 'Thirty metres: the air begins to go', `Still ${(pc(30).p / 1000).toFixed(0)} kilopascals, but not for long.`);
+  row(P.mastLow, 'The lower grating', `As much as on the deck. Stay as long as you like.`);
+  // a ball let go thirty metres up
+  const f = M.falls[M.falls.length - 1], bx = 822, way = (p) => [bx - p[0] * k, Y(p[1])], last = f.path[f.path.length - 1]; out.push(stroke(line([[bx, Y(f.h)], [bx, y0]]), { w: 0.5, c: C.soft, dash: '2 3' }), glow(line(thin(f.path.map(way), 0.03)), { w: 1.2, c: C.path, reach: 5 }));
+  for (let i = 0; i < f.path.length; i += 12) out.push(dot(...way(f.path[i]), 1.5, '#fff')); out.push(dot(...way(last), 2.2, '#fff'), text(way(last)[0] - 10 - 18, y0 - 66, 'a ball let go', { size: 10.4, anchor: 'end' }), text(way(last)[0] - 28, y0 - 53, 'thirty metres up lands', { size: 10.4, anchor: 'end' }), text(way(last)[0] - 28, y0 - 40, `${Math.abs(f.along).toFixed(1)} m antispinward`, { size: 10.4, anchor: 'end', c: C.ink }));
+  out.push(dim([196, y0 + 32], [196 + 10 * k, y0 + 32], '10 m', { size: 9.6 }), text(196 + 10 * k + 14, y0 + 36, 'Seen from the deck’s middle. Spinward is to the left.', { size: 10.4 })); void K;
+  return out;
 }
 
 // The leap, twice, at one scale. Inside, the floor stands still and the leap is a lopsided arch. Outside, the leap is the

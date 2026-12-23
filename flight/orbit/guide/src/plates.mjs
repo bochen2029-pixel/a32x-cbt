@@ -58,6 +58,15 @@ export const PLATES = [
   { query: 'world=open&scene=deck', shots: [
     { name: 'pad', about: 'at rest on the pad, the river ahead', run: "guide.look('chase', 2.9, 0.05, 60);" },
   ] },
+  { query: 'world=open&scene=approach', shots: [
+    { name: 'approach', about: 'the autoland on the glide path, the gates ahead climbing with the floor', run: "guide.step(500); guide.look('chase', 0.0, 0.12, 70);", frames: 6 },
+  ] },
+  { query: 'scene=runway&date=2026-11-12T22:20Z', shots: [
+    { name: 'stunt', about: 'the display over the field: the nose past the vertical, the craft flying on', run: "o.command('show'); guide.until('s.alpha > 92 && s.t > 50', 1); guide.look('chase', 2.2, 0.1, 55);", frames: 6 },
+  ] },
+  { query: 'world=open&walk=craft', shots: [
+    { name: 'stepout', about: 'down the ladder, on foot on the flight deck beside the craft', run: `${WALK} stand(); w.look = { heading: 0.6, pitch: 0.25 };` },
+  ] },
   { query: 'walk=floor&date=2026-11-12T17:00Z', shots: [
     { name: 'floor', about: 'on the floor, looking spinward', run: `${WALK} w.core.put(400, -33); o.core.step(3600); w.core.step(3600); stand(); w.look = { heading: 0, pitch: 0.42 };` },
   ] },

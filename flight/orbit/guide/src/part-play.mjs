@@ -31,8 +31,8 @@ export default function play(book, { F, model }) {
   if (!F.display || !model) return;
   book.part('For the fun of it');
   const M = F.display.moments, fig = (n, before = 0, after = 0) => { const q = M.filter((m) => m[FIG] === n && !m[SET]), a = q[0][T] - before, b = q[q.length - 1][T] + after; return M.filter((m) => m[T] >= a && m[T] <= b); };
-  book.page({ id: 'play', title: 'For the fun of it', plate: 'stunt', at: 'left:46pt;top:40pt', where: { h: 900 }, alt: 'The craft over Dallas with its nose past the vertical',
-    body: words(50, 104, 262, `<p>She was built to carry three people to a wheel and back. With one key she will also do this. Over Dallas (${key('\\')} ${key('2')}) there is air under you, half a tank, and nobody watching.</p>`) });
+  book.page({ id: 'play', title: 'For the fun of it', plate: 'stunt', at: 'left:452pt;top:34pt;font-size:46pt', where: { h: 900 }, alt: 'The craft over Dallas with its nose past the vertical',
+    body: words(596, 94, 226, `<p>She was built to carry three people to a wheel and back. With one key she will also do this. ${key('\\')} and ${key('2')} put you over Dallas with air under you, half a tank, and nobody watching.</p>`) });
 
   // ---- the cobra, at the size it is
   const c = fig(4, 0.6, 1.4), cam = eye(0), k = 1.42, from = at9(c[0]), origin = { from, at: [54, 356] }, times = []; for (let t = c[0][T]; t <= c[c.length - 1][T] + 0.01; t += 0.6) times.push(Math.round(t * 10) / 10);
