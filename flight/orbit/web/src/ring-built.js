@@ -293,9 +293,10 @@ function shapesOf(L, fine, tier) {
       G.sheet(F, 1, 1, 10, (u, v) => { const e = v * Math.PI, y = -W * Math.cos(e), z = H * Math.pow(Math.sin(e), 0.8); return { p: [(u - 0.5) * h.l, y, z], n: [0, -Math.cos(e) * 1.1, Math.sin(e)], look: [(u - 0.5) * h.l, v * W * 3] }; });
       for (const g of [-1, 1]) G.sheet(F, 1, 10, 1, (u, v) => { const e = u * Math.PI, y = -W * Math.cos(e), z = v * H * Math.pow(Math.sin(e), 0.8); return { p: [g * h.l / 2, y, z], n: [g, 0, 0], look: [y, z] }; });
       G.box(F, 0, -h.l / 2 - 0.3, h.l / 2 + 0.3, -W - 0.3, W + 0.3, -1, 0.7);
-    } else if (h.type === 'mast') {   // the turn clock's: a tapering needle, its shadow the hand
-      G.sheet(F, 3, 8, 1, (u, v) => { const a = u * TAU, r = 1.1 - 0.95 * v; return { p: [r * Math.cos(a), r * Math.sin(a), v * h.h], n: [Math.cos(a), Math.sin(a), 0.04], look: [a, v * h.h] }; });
-      G.box(F, 0, -3, 3, -3, 3, -0.5, 0.9);
+    } else if (h.type === 'clock') {   // the turn clock's bar, level along the Ring's axis, on two raked posts: its shadow is the hand
+      const H = h.h - 0.7, y = h.w / 2;
+      G.box(F, 3, -0.7, 0.7, -y, y, H - 0.7, H + 0.7);
+      for (const g of [-1, 1]) G.sheet(F, 3, 8, 1, (u, v) => { const a = u * TAU, r = 1 - 0.55 * v; return { p: [r * Math.cos(a), g * (y - 1.2 + 1.6 * (1 - v)) + r * Math.sin(a), -0.5 + v * (H - 0.1)], n: [Math.cos(a), Math.sin(a), 0], look: [a, v * H] }; });
     }
   }
   // the bridges: a cambered deck on one low arch, a parapet on each side

@@ -15,12 +15,19 @@
 // the floor's path, and the legs move it along the floor as hard as they push and the soles hold. Two
 // kinds of floor: a cylinder about the axis (the rim's, the lobby's) and a lift car's flat one, which
 // moves along its spoke.
+//
+// A walk is in the flight's world, taken when it starts. Under the roof the rim's floor is flat and its plan is
+// plan()'s, below. In the open world it is the deck, with planDeck()'s things on it and the craft, and round the rest
+// of the ring the land the walk is told (walk_land.h): hills, shores, bridges, houses, trees. There the air is
+// oc_ring_air's, and a ball feels it. Nothing here writes a word of the flight's state.
 
 #include "internal.h"
 #include "orbit_walk.h"
+#include "walk_land.h"
 
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 
 namespace {
 
@@ -120,6 +127,14 @@ struct Walker {
     double jumpDs, jumpDc, jumpT, jumpRise;
     Car car[OC_RING_SPOKES];
     Ball ball;
+    // the open world's
+    int open;                   // 1: this walk is in it
+    int craft;                  // 1: the craft stands on the deck, its centre of mass and nose there:
+    double craftTh, craftC, craftTurn;
+    int settled;                // the feet have come to the height of what they are on
+    int climb;                  // 1 on the mast's ladder; 2 being brought down it for want of breath
+    double breath;              // 1 the lungs full of good air .. 0
+    double walked;              // m
 };
 
 Walker w;
@@ -233,6 +248,83 @@ void plan() {
     }
 }
 
+// The open world's solid things that are the core's own: the lobby's and the lifts' as under the roof, and the flight
+// deck's (orbit_walk.h). Kept as the page reads them, and once more ready to be met.
+Box deckBoxes[256];
+land::Solid deckSolids[256];
+int nDeck = 0;
+void addDeck(int kind, double s0, double s1, double c0, double c1, double h0, double h1) {
+    deckBoxes[nDeck] = {(double)OC_WALK_ON_FLOOR, (double)kind, (s0 + s1) / 2, (s1 - s0) / 2, c0, c1, h0, h1};
+    deckSolids[nDeck++] = land::solid(OC_SOLID_BOX, (s0 + s1) / 2, (c0 + c1) / 2, 0, (s1 - s0) / 2, (c1 - c0) / 2, h0, h1);
+}
+void planDeck() {
+    if (nDeck) return;
+    plan();
+    for (int i = 0; i < nBoxes; ++i) {   // the lobby, and the lifts' tubes, which come down from the yokes as they came through the roof
+        const Box& b = boxes[i];
+        if ((int)b.kind != OC_BOX_SHAFT) continue;
+        deckBoxes[nDeck] = b;
+        deckSolids[nDeck++] = land::solid(OC_SOLID_BOX, b.s, (b.c0 + b.c1) / 2, 0, b.half, (b.c1 - b.c0) / 2, b.h0, b.h1);
+    }
+    // the hangar: a back wall, two sides, a mouth between two posts and a lintel; a bench along the back wall, shelves down
+    // one side, crates
+    const double s0 = OC_WALK_HANGAR_S0_M, s1 = OC_WALK_HANGAR_S1_M, c0 = OC_WALK_HANGAR_C0_M, c1 = OC_WALK_HANGAR_C1_M;
+    const double wall = OC_WALK_HANGAR_WALL_M, tall = OC_WALK_HANGAR_TALL_M;
+    addDeck(OC_BOX_HANGAR, s0, s0 + wall, c0, c1, 0, tall);
+    addDeck(OC_BOX_HANGAR, s0 + wall, s1, c0, c0 + wall, 0, tall);
+    addDeck(OC_BOX_HANGAR, s0 + wall, s1, c1 - wall, c1, 0, tall);
+    addDeck(OC_BOX_HANGAR, s1 - wall, s1, c0 + wall, c0 + 4, 0, tall);
+    addDeck(OC_BOX_HANGAR, s1 - wall, s1, c1 - 4, c1 - wall, 0, tall);
+    addDeck(OC_BOX_HANGAR, s1 - wall, s1, c0 + 4, c1 - 4, tall - 2, tall);
+    addDeck(OC_BOX_ROOF, s0, s1, c0, c1, tall, tall + 0.6);
+    addDeck(OC_BOX_BENCH, s0 + wall, s0 + wall + 0.8, c1 - 20, c1 - wall, 0, 0.9);
+    addDeck(OC_BOX_SHELF, s0 + 3, s0 + 23, c1 - wall - 1.1, c1 - wall, 0, 3.4);
+    addDeck(OC_BOX_SHELF, s0 + wall, s0 + wall + 1.1, c0 + 6, c0 + 22, 0, 3.4);
+    const double crates[][5] = {{6, 3.2, 1.6, 1.2, 1.1}, {8.2, 3.0, 1.2, 1.2, 0.9}, {6.4, 5.2, 1.2, 1.6, 1.3}, {12, 2.4, 2.4, 1.2, 1.0}, {38, 3.2, 1.8, 1.4, 1.4}, {40.4, 2.8, 1.2, 1.2, 0.8}};
+    for (const double* k : crates) addDeck(OC_BOX_CRATE, s0 + k[0], s0 + k[0] + k[2], c0 + k[1], c0 + k[1] + k[3], 0, k[4]);
+    // the mast, its gratings and their rails
+    const double ms = OC_WALK_MAST_S_M, mc = OC_WALK_MAST_C_M, half = OC_WALK_MAST_W_M, g = OC_WALK_GRATE_M, rail = 0.08, high = 1.1;
+    addDeck(OC_BOX_MAST, ms - half, ms + half, mc - half, mc + half, 0, OC_WALK_MAST_M);
+    const double levels[] = {OC_WALK_MAST_LOW_M, OC_WALK_MAST_HIGH_M};
+    for (double h : levels) {
+        addDeck(OC_BOX_GRATE, ms - g, ms + g, mc - g, mc + g, h - 0.08, h);
+        addDeck(OC_BOX_RAIL, ms - g, ms - g + rail, mc - g, mc + g, h, h + high);
+        addDeck(OC_BOX_RAIL, ms + g - rail, ms + g, mc - g, mc + g, h, h + high);
+        addDeck(OC_BOX_RAIL, ms - g + rail, ms + g - rail, mc - g, mc - g + rail, h, h + high);
+        addDeck(OC_BOX_RAIL, ms - g + rail, ms + g - rail, mc + g - rail, mc + g, h, h + high);
+    }
+    // the walls along the deck's ends, and the gates in them
+    const double gate = OC_WALK_GATE_M / 2, side = OC_WALK_GATE_C_M, edge = OC_RING_WIDTH_M / 2;
+    const double runs[][2] = {{-edge, -side - gate}, {-side + gate, -gate}, {gate, side - gate}, {side + gate, edge}};
+    for (int end = -1; end <= 1; end += 2) {
+        const double s = land::DECK_MID + end * land::DECK_HALF, t = OC_WALK_END_WALL_M / 2;
+        for (const double* r : runs) addDeck(OC_BOX_END, s - t, s + t, r[0], r[1], 0, OC_WALK_END_TALL_M);
+    }
+}
+
+// The craft, where it stands on the deck, as a walker and a ball meet it: its gear's legs, and over them its body, its
+// wings and its fins, each a box in its own axes with the height it hangs at (after the drawing's shape, craft-shape.js).
+land::Solid craftSolids[12];
+int nCraft = 0;
+void standCraft() {
+    nCraft = 0;
+    if (!w.craft) return;
+    const double ch = std::cos(w.craftTurn), sh = std::sin(w.craftTurn), cg = 3;   // m: the centre of mass over the deck, on its legs
+    auto add = [&](int shape, double x, double y, double a, double b, double z0, double z1) {   // x ahead, y to the right wing, z up from the centre of mass
+        craftSolids[nCraft++] = land::solid(shape, RF * w.craftTh + x * ch - y * sh, w.craftC + x * sh + y * ch, w.craftTurn, a, b, cg + z0, cg + z1);
+    };
+    for (const V3& leg : GEAR) add(OC_SOLID_POST, leg.x, leg.y, OC_WALK_LEG_M, OC_WALK_LEG_M, -cg, -0.9);
+    const double belly = OC_WALK_BELLY_M - cg;
+    add(OC_SOLID_BOX, -0.5, 0, 15, 2.6, belly, 1.9);             // the body,
+    add(OC_SOLID_BOX, 16.2, 0, 1.8, 0.5, belly + 0.6, 0.5);      // the nose and the probe,
+    add(OC_SOLID_BOX, -17, 0, 1.6, 2.4, -1.0, 1.1);              // the bells,
+    add(OC_SOLID_BOX, -5, 0, 10.5, 5.2, belly + 0.25, 0.1);      // the wings, inner and outer,
+    add(OC_SOLID_BOX, -10.5, 0, 5, 9, belly + 0.4, 0.05);
+    add(OC_SOLID_BOX, -12, -2.9, 3.8, 0.9, 0.5, 5.4);            // the fins
+    add(OC_SOLID_BOX, -12, 2.9, 3.8, 0.9, 0.5, 5.4);
+    add(OC_SOLID_POST, OC_WALK_LADDER_X_M, -OC_WALK_LADDER_Y_M, 0.2, 0.2, -cg, -0.3);   // and its ladder
+}
+
 // A lift's door stands shut unless its car waits at that station.
 inline bool doorShut(int zone, int k) {
     return w.car[k].state != (zone == OC_WALK_IN_HUB ? OC_LIFT_AT_HUB : OC_LIFT_AT_FLOOR);
@@ -285,6 +377,77 @@ bool decked(double s) {
     int street = (int)j % OC_WALK_STREETS;
     if (street < 0) street += OC_WALK_STREETS;
     return std::fabs(s - j * STREET) < (isPlaza(street) ? OC_WALK_PLAZA_DECK_M : OC_WALK_STREET_M);
+}
+
+// ---- the open world: its wind, its ground ---------------------------------------------------------
+
+// The breeze: a mean that goes round spinward, and gusts carried along on it, each wave a whole number of times round
+// the ring so that the wind closes on itself. A function of the moment and the place alone (chosen: a light air to a
+// light breeze). One wind for everything: the ball here, the leaves and the water on the page.
+void breezeAt(double t, double s, double c, double* out) {
+    struct Gust { int n; double kc, slow, phase, along, across; };   // waves round the ring; rad/m across; its own slow turning, rad/s; its share along and across
+    static const Gust gusts[] = {{41, 0.004, 0.05, 0.3, 0.34, 0.20}, {97, -0.009, 0.09, 1.9, 0.28, 0.24}, {211, 0.021, 0.17, 4.1, 0.22, 0.20},
+                                 {463, -0.05, 0.31, 2.6, 0.16, 0.16}, {1009, 0.11, 0.55, 5.3, 0.10, 0.11}};
+    double a = 1, x = 0;
+    for (const Gust& g : gusts) {
+        const double k = g.n / RF, q = k * (s - 1.3 * OC_WALK_BREEZE * t) + g.kc * c - g.slow * t + g.phase;
+        a += g.along * std::sin(q);
+        x += g.across * std::sin(q + 1.7);
+    }
+    out[0] = OC_WALK_BREEZE * a;
+    out[1] = OC_WALK_BREEZE * x;
+}
+
+inline bool inOpen() { return w.open && w.zone == OC_WALK_ON_FLOOR; }   // out on the open world's floor
+inline double wadeOut() { return (OC_WALK_WADE_M - OC_WALK_BED_M) / OC_WALK_BED_FALL; }   // m from a shore to the deepest water waded
+
+// A body on the open floor against all that is solid there: twice over, so that in a corner both things hold it.
+// False where the land has not been told: it cannot go there.
+bool meetAll(land::Body& b, double wadeTo) {
+    const double th0 = b.th, c0 = b.c;
+    for (int pass = 0; pass < 3; ++pass) {
+        b.top = -1e9;
+        b.lid = 1e9;
+        b.bridged = b.struck = false;
+        for (int i = 0; i < nDeck; ++i) if ((int)deckBoxes[i].zone == OC_WALK_ON_FLOOR) land::meet(b, deckSolids[i]);
+        for (int i = 0; i < nCraft; ++i) land::meet(b, craftSolids[i]);
+        const int k = nearestSpoke(b.th);
+        if (doorShut(OC_WALK_ON_FLOOR, k)) land::meet(b, land::solid(OC_SOLID_BOX, spokeAngle(k) * RF, CC + CAR + WALL / 2, 0, DOOR, WALL / 2, 0, OC_WALK_DOOR_TALL_M));
+        land::meetTold(b);
+        land::keepAshore(b, wadeTo);
+        const double edge = (land::overDeck(b.th) ? OC_RING_WIDTH_M / 2 : OC_WALK_LAND_M) - b.rad;   // the rim walls, or the terraces at their feet
+        if (b.c > edge) { b.c = edge; if (b.uc > 0) b.uc = -b.bounce * b.uc; }
+        if (b.c < -edge) { b.c = -edge; if (b.uc < 0) b.uc = -b.bounce * b.uc; }
+        if (!b.struck) break;
+    }
+    const land::Ground g = land::groundAt(b.th, b.c);
+    if (!g.known) { b.th = th0; b.c = c0; return false; }
+    b.top = std::fmax(b.top, land::heightOf(g));
+    return true;
+}
+
+// m of water over a foot h up at (th, c)
+double waterOver(double th, double c, double h) { return land::groundAt(th, c).wet > 0 ? std::fmax(0.0, OC_WALK_WATER_M - h) : 0; }
+
+// How much of their pace the walker keeps: less in water, less short of breath.
+double stride() {
+    const double deep = waterOver(angleOf(w.p), w.p.y, w.groundH);
+    return (1 - 0.55 * std::fmin(1.0, deep / OC_WALK_WADE_M)) * (0.5 + 0.5 * w.breath);
+}
+
+double headPressure() {   // Pa, where the walker breathes
+    if (!inOpen()) return OC_AIR_FLOOR_PA;   // the hub, a car, the band under its roof: sealed, and kept at the floor's
+    double a[OC_AIR_FIELDS];
+    oc_ring_air(RF - (radiusOf(w.p) + CM) + OC_WALK_EYE_M, w.p.y, a);
+    return a[OC_AIR_PRESSURE];
+}
+
+// The breath: it goes in thin air, faster the thinner, as the cube of what the pressure lacks (chosen, so that at a
+// third of the floor's it lasts a minute or so and at a tenth a quarter of one), and comes back in good.
+void breathe() {
+    const double lack = 1 - headPressure() / OC_WALK_BREATH_PA;
+    if (lack <= 0) w.breath = std::fmin(1.0, w.breath + OC_DT / OC_WALK_BREATH_BACK_S);
+    else w.breath = std::fmax(0.0, w.breath - lack * lack * lack * OC_DT / OC_WALK_BREATH_S);
 }
 
 // ---- the lifts ----------------------------------------------------------------------------------
@@ -406,6 +569,46 @@ void onFloor(double dt) {
         w.p = outward(th) * r + along(c);
         w.v = spinward(th) * us + along(uc);
         if (top < w.groundH) w.ground = 0;   // off an edge
+    }
+    feel(pushS, pushC, weight);
+}
+
+// On the open world's floor, for dt: as onFloor, but the floor has a shape, and the feet follow it: up a step or a
+// slope and down it, off an edge deeper than a step into the air. The legs take up the ground's unevenness, so what
+// the walker feels is the ring's pull at their height and not the ground's jolts.
+void onOpen(double dt) {
+    const double r = RF - w.groundH - CM, th0 = angleOf(w.p), c0 = w.p.y;
+    double us = dot(w.v, spinward(th0)), uc = w.v.y;
+    const double weight = r * sq(W + us / r), keep = stride();
+    double ts, tc;
+    wanted(&ts, &tc);
+    ts *= keep;
+    tc *= keep;
+    double fs = (ts - us) / TAU, fc = (tc - uc) / TAU;
+    limit(&fs, &fc, OC_WALK_PUSH);
+    limit(&fs, &fc, OC_WALK_MU * weight);
+    us += fs * dt;
+    uc += fc * dt;
+    if (ts == 0 && tc == 0 && us * us + uc * uc < 1e-12) us = uc = 0;   // standing: the soles hold
+    double pushS = fs, pushC = fc;
+    if (us != 0 || uc != 0 || !w.settled) {   // at rest nothing is rewritten, so nothing creeps
+        land::Body b{th0 + us / r * dt, c0 + uc * dt, us, uc, w.groundH, w.groundH, RAD, TALL, OC_WALK_STEP_M, 0, 0, 0, false, false};
+        if (!meetAll(b, wadeOut())) {   // the edge of the told land
+            b = land::Body{th0, c0, 0, 0, w.groundH, w.groundH, RAD, TALL, OC_WALK_STEP_M, 0, 0, 0, false, false};
+            meetAll(b, wadeOut());
+        }
+        pushS += (b.us - us) / dt;
+        pushC += (b.uc - uc) / dt;
+        w.walked += std::hypot(RF * wrapPi(b.th - th0), b.c - c0);
+        const double drop = b.top - w.groundH, foot = 3.0 * dt;   // m/s: how fast a leg takes a step up or down
+        if (drop < -OC_WALK_STEP_M) w.ground = 0;                 // off an edge
+        else {
+            w.groundH += clampd(drop, -foot, foot);
+            w.settled = std::fabs(drop) <= foot;
+            if (w.settled) w.groundH = b.top;
+        }
+        w.p = outward(b.th) * (RF - w.groundH - CM) + along(b.c);
+        w.v = spinward(b.th) * b.us + along(b.uc);
     }
     feel(pushS, pushC, weight);
 }
@@ -552,9 +755,87 @@ void airInCar(double tau0, int depth) {
     feel(0, 0, 0);
 }
 
+// In the air over the open world's floor, from tau0 into the step. A person feels no wind to speak of; what is over
+// them stops their head.
+void inAirOpen(double tau0) {
+    const double dt = OC_DT - tau0;
+    const Fly a{w.p, w.v};
+    Fly e = fly(a, dt);
+    const double re = radiusOf(e.p), the = angleOf(e.p);
+    double fall = dot(e.v, outward(the));
+    land::Body b{the, e.p.y, dot(e.v, spinward(the)), e.v.y, RF - (re + CM), RF - (radiusOf(a.p) + CM), RAD, TALL, 0, 0, 0, 0, false, false};
+    const land::Body was = b;
+    if (!meetAll(b, wadeOut())) b.us = b.uc = 0;
+    double h = b.h;
+    bool touched = b.th != was.th || b.c != was.c || b.us != was.us || b.uc != was.uc;
+    if (h + TALL > b.lid && b.lid - TALL >= b.hWas - 1e-9) { h = b.lid - TALL; if (fall < 0) fall = 0; touched = true; }
+    if (h > w.jumpTop) w.jumpTop = h;
+    if (touched) e = {outward(b.th) * (RF - h - CM) + along(b.c), spinward(b.th) * b.us + along(b.uc) + outward(b.th) * fall};
+    if (h <= b.top) {   // the feet have reached what is under them
+        double tau = dt;
+        Fly at = e;
+        if (!touched && b.hWas > b.top) {
+            tau = crossing(dt, [&](double t) { return radiusOf(fly(a, t).p) + CM - (RF - b.top); });
+            at = fly(a, tau);
+        }
+        land(at.p, at.v, b.top, tau0 + tau);
+        w.settled = 1;
+        if (tau0 + tau < OC_DT) onOpen(OC_DT - tau0 - tau);
+        else feel(0, 0, 0);
+        return;
+    }
+    w.p = e.p;
+    w.v = e.v;
+    feel(0, 0, 0);
+}
+
+// On the mast's ladder: forward is up and back is down, slower short of breath. The rungs hold the walker against the
+// ring's pull and against Coriolis's push for the climb. Out of breath the hands stop, and then bring them down to air.
+const double LADDER_S = OC_WALK_MAST_S_M, LADDER_C = OC_WALK_MAST_C_M - OC_WALK_MAST_W_M - 0.35;   // where a climber's middle is
+const double LADDER_TOP = OC_WALK_MAST_M - 1.9;                                                      // the highest the feet go
+void onLadder() {
+    double v = clampd(w.fwd, -1, 1) * OC_WALK_CLIMB * (0.5 + 0.5 * w.breath);
+    if (w.breath < OC_WALK_BREATH_HANDS && v > 0) v = 0;
+    if (w.breath <= 0) w.climb = 2;
+    if (w.climb == 2) {
+        if (w.breath > OC_WALK_BREATH_HANDS || w.groundH <= 0) w.climb = 1;
+        else v = -1.5 * OC_WALK_CLIMB;
+    }
+    const double h = clampd(w.groundH + v * OC_DT, 0, LADDER_TOP);
+    v = (h - w.groundH) / OC_DT;
+    w.groundH = h;
+    const double th = LADDER_S / RF, r = RF - h - CM;
+    w.p = outward(th) * r + along(LADDER_C);
+    w.v = outward(th) * -v;
+    feel(-2 * W * v, 0, W * W * r);
+}
+void mount() {
+    w.climb = 1;
+    w.ground = 1;
+    w.jumping = 0;
+    const double th = LADDER_S / RF;
+    w.p = outward(th) * (RF - w.groundH - CM) + along(LADDER_C);
+    w.v = {0, 0, 0};
+}
+// Where on the ladder there is something to step off onto: the deck, a grating; -1 for nothing near.
+double landingBy(double h) {
+    const double at[] = {0, OC_WALK_MAST_LOW_M, OC_WALK_MAST_HIGH_M};
+    for (double k : at) if (std::fabs(h - k) < 0.5) return k;
+    return -1;
+}
+void dismount() {
+    const double h = landingBy(w.groundH), th = LADDER_S / RF;
+    w.climb = 0;
+    w.settled = 1;
+    w.groundH = h;
+    w.p = outward(th) * (RF - h - CM) + along(LADDER_C - 0.45);
+    w.v = {0, 0, 0};
+}
+
 // In the air over the lobby's floor or the rim's, from tau0 into the step.
 void inAir(double tau0, int depth) {
     if (w.zone == OC_WALK_IN_LIFT) { airInCar(tau0, depth); return; }
+    if (inOpen()) { inAirOpen(tau0); return; }
     const double dt = OC_DT - tau0, R = floorOf(w.zone);
     const Fly a{w.p, w.v};
     Fly b = fly(a, dt);
@@ -628,7 +909,17 @@ void rezone() {
 int useWould() {
     if (w.aboard) return OC_USE_NOTHING;
     if (w.zone == OC_WALK_IN_LIFT) return waiting(w.car[w.spoke]) ? OC_USE_RIDE : OC_USE_NOTHING;
+    if (w.climb) return w.climb == 1 && landingBy(w.groundH) >= 0 ? OC_USE_OFF : OC_USE_NOTHING;
     const double th = angleOf(w.p), c = w.p.y, R = floorOf(w.zone);
+    if (inOpen() && w.ground) {
+        auto by = [&](double s_, double c_, double h_) { return std::hypot(RF * wrapPi(th - s_ / RF), c - c_) < OC_WALK_REACH_M && std::fabs(w.groundH - h_) < 0.5; };
+        if (w.craft) {   // the foot of the craft's ladder
+            const double ch = std::cos(w.craftTurn), sh = std::sin(w.craftTurn), x = OC_WALK_LADDER_X_M, y = -OC_WALK_LADDER_Y_M;
+            if (by(RF * w.craftTh + x * ch - y * sh, w.craftC + x * sh + y * ch, 0)) return OC_USE_BOARD;
+        }
+        if (landingBy(w.groundH) >= 0 && by(LADDER_S, LADDER_C, w.groundH)) return OC_USE_CLIMB;
+        if (by(OC_WALK_SCREEN_S_M, OC_WALK_SCREEN_C_M, 0)) return OC_USE_SCREEN;
+    }
     if (w.zone == OC_WALK_IN_HUB && std::fabs(R * wrapPi(th)) < 2.5 && c < OC_WALK_LOBBY_C0_M + 3.0) return OC_USE_HATCH;
     const int k = nearestSpoke(th);
     const bool atDoor = std::fabs(R * wrapPi(th - spokeAngle(k))) < 4 && c > CC + CAR && c < CC + CAR + 6;
@@ -638,7 +929,9 @@ int useWould() {
 
 void doUse() {
     const int what = useWould();
-    if (what == OC_USE_HATCH) w.aboard = 1;
+    if (what == OC_USE_HATCH || what == OC_USE_BOARD) w.aboard = 1;
+    if (what == OC_USE_CLIMB) mount();
+    if (what == OC_USE_OFF) dismount();
     if (what == OC_USE_RIDE) {
         Car& car = w.car[w.spoke];
         send(car, car.state == OC_LIFT_AT_HUB ? OC_LIFT_DOWN : OC_LIFT_UP);
@@ -719,6 +1012,73 @@ void ballStep() {
     b.v = spinward(th) * us + along(uc) + outward(th) * fall;
 }
 
+// The same ball out in the open world: the air's drag on it, in the air there is at its height and as the breeze blows,
+// besides the frame's two forces; and the land under it, hills, houses, trees, and water, which it floats on.
+V3 dragOn(V3 p, V3 v, double t) {
+    double a[OC_AIR_FIELDS], wind[2];
+    const double r = radiusOf(p), th = angleOf(p);
+    oc_ring_air(RF - r, p.y, a);
+    if (!(a[OC_AIR_RHO] > 0)) return {0, 0, 0};
+    breezeAt(t, (th < 0 ? th + 2 * PI : th) * RF, p.y, wind);
+    const V3 past = v - spinward(th) * wind[0] - along(wind[1]);
+    return past * (-0.5 * a[OC_AIR_RHO] * OC_WALK_BALL_CD * PI * RB * RB / OC_WALK_BALL_KG * norm(past));
+}
+Fly flyInAir(Fly a, double t, double h) {   // one Runge-Kutta step of h, from the moment t
+    auto acc = [](V3 p, V3 v, double t_) { return frameAcc(p, v) + dragOn(p, v, t_); };
+    const V3 k1p = a.v, k1v = acc(a.p, a.v, t);
+    const V3 k2p = a.v + k1v * (h / 2), k2v = acc(a.p + k1p * (h / 2), k2p, t + h / 2);
+    const V3 k3p = a.v + k2v * (h / 2), k3v = acc(a.p + k2p * (h / 2), k3p, t + h / 2);
+    const V3 k4p = a.v + k3v * h, k4v = acc(a.p + k3p * h, k4p, t + h);
+    return {a.p + (k1p + 2.0 * k2p + 2.0 * k3p + k4p) * (h / 6), a.v + (k1v + 2.0 * k2v + 2.0 * k3v + k4v) * (h / 6)};
+}
+
+void ballOpen() {
+    Ball& b = w.ball;
+    if (b.state != OC_BALL_FLYING) return;
+    const double t0 = w.n * OC_DT;
+    const Fly a{b.p, b.v};
+    Fly e = flyInAir(a, t0, OC_DT);
+    const double re = radiusOf(e.p), the = angleOf(e.p);
+    double fall = dot(e.v, outward(the));
+    land::Body k{the, e.p.y, dot(e.v, spinward(the)), e.v.y, RF - (re + RB), RF - (radiusOf(a.p) + RB), RB, 2 * RB, 0, 0.5, 0, 0, false, false};
+    if (!meetAll(k, 1e6)) { b.state = OC_BALL_RESTING; b.v = {0, 0, 0}; return; }   // out of the told land: it lies where it was
+    const land::Ground g = land::groundAt(k.th, k.c);
+    const bool afloat = g.wet > 0 && k.top < OC_WALK_WATER_M;
+    const double top = afloat ? OC_WALK_WATER_M - RB : k.top;   // afloat it lies half under
+    double h = k.h, us = k.us, uc = k.uc;
+    if (h + 2 * RB > k.lid && k.lid - 2 * RB >= k.hWas - 1e-9) { h = k.lid - 2 * RB; if (fall < 0) fall = -0.5 * fall; }
+    if (h <= top) {
+        if (!b.fell) {
+            const double tau = k.struck || k.hWas <= top ? OC_DT : crossing(OC_DT, [&](double t) { return radiusOf(flyInAir(a, t0, t).p) + RB - (RF - top); });
+            const Fly at = flyInAir(a, t0, tau);
+            b.fell = 1;
+            ++b.falls;
+            b.ds = RF * wrapPi(angleOf(at.p) - b.th0);
+            b.dc = at.p.y - b.c0;
+            b.tFall = t0 + tau - b.t0;
+        }
+        h = top;
+        // off the ground's own slope: its rise a metre each way
+        const double d = 0.5, up = -fall;
+        double gs = 0, gc = 0;
+        if (!afloat && k.top <= land::heightOf(g) + 1e-9) {
+            const land::Ground s1 = land::groundAt(k.th + d / RF, k.c), s0 = land::groundAt(k.th - d / RF, k.c), c1 = land::groundAt(k.th, k.c + d), c0 = land::groundAt(k.th, k.c - d);
+            if (s1.known && s0.known) gs = clampd(land::heightOf(s1) - land::heightOf(s0), -1, 1);
+            if (c1.known && c0.known) gc = clampd(land::heightOf(c1) - land::heightOf(c0), -1, 1);
+        }
+        const double m = std::sqrt(1 + gs * gs + gc * gc), into = (-gs * us - gc * uc + up) / m;   // its speed along the ground's normal
+        if (afloat || (into > -0.4 && std::hypot(us, uc) < 1.0)) { b.state = OC_BALL_RESTING; us = uc = fall = 0; }
+        else {
+            const double j = into < 0 ? -1.5 * into / m : 0;
+            us = 0.8 * (us - j * gs);
+            uc = 0.8 * (uc - j * gc);
+            fall = -(up + j);
+        }
+    }
+    b.p = outward(k.th) * (RF - h - RB) + along(k.c);
+    b.v = spinward(k.th) * us + along(uc) + outward(k.th) * fall;
+}
+
 // ---- the step, the readouts ---------------------------------------------------------------------
 
 void stepOnce() {
@@ -728,12 +1088,19 @@ void stepOnce() {
     if (w.aboard) { ++w.n; return; }   // the walk is over: only its clock runs
     for (int k = 0; k < SPOKES; ++k) moveCar(w.car[k]);
     const bool holding = w.zone == OC_WALK_IN_LIFT && !waiting(w.car[w.spoke]);   // the rail is in both hands
-    if (jump && w.ground && !holding) jumpOff();
-    if (!w.ground) inAir(0, 0);
+    if (jump && w.ground && !holding && !w.climb) jumpOff();
+    if (w.climb) onLadder();
+    else if (!w.ground) inAir(0, 0);
     else if (w.zone == OC_WALK_IN_LIFT) inCar(0, 0);
+    else if (inOpen()) onOpen(OC_DT);
     else onFloor(OC_DT);
     rezone();
-    ballStep();
+    if (w.open && w.ball.zone == OC_WALK_ON_FLOOR) ballOpen();
+    else ballStep();
+    if (w.open) {
+        breathe();
+        if (w.breath <= 0 && !w.climb && w.ground && inOpen() && w.groundH > OC_AIR_PLATEAU_M) { mount(); w.climb = 2; }   // off a grating too: down to air
+    }
     ++w.n;
 }
 
@@ -779,6 +1146,24 @@ void walkWriteOut() {
     out[OC_WALK_BALL_FALLS] = (double)w.ball.falls;
     out[OC_WALK_BALL_DS] = w.ball.ds; out[OC_WALK_BALL_DC] = w.ball.dc; out[OC_WALK_BALL_T] = w.ball.tFall;
     for (int i = 0; i < SPOKES; ++i) out[OC_WALK_CAR_R0 + i] = w.car[i].r;
+    out[OC_WALK_OPEN] = w.open;
+    out[OC_WALK_PRESSURE] = headPressure();
+    out[OC_WALK_SIGMA] = out[OC_WALK_PRESSURE] / OC_AIR_FLOOR_PA;   // one temperature: the density goes as the pressure
+    out[OC_WALK_BREATH] = w.breath;
+    if (inOpen()) {
+        double wind[2];
+        breezeAt(w.n * OC_DT, out[OC_WALK_S], w.p.y, wind);
+        out[OC_WALK_WIND_S] = wind[0];
+        out[OC_WALK_WIND_C] = wind[1];
+        out[OC_WALK_WADING] = w.ground ? waterOver(th, w.p.y, w.groundH) : 0;
+    }
+    out[OC_WALK_CLIMBING] = w.climb;
+    out[OC_WALK_WALKED] = w.walked;
+    out[OC_WALK_CRAFT] = w.craft;
+    out[OC_WALK_CRAFT_S] = (w.craftTh < 0 ? w.craftTh + 2 * PI : w.craftTh) * RF;
+    out[OC_WALK_CRAFT_C] = w.craftC;
+    out[OC_WALK_CRAFT_TURN] = w.craftTurn;
+    out[OC_WALK_TOLD] = !inOpen() || land::groundAt(th, w.p.y).known;
 }
 
 // Stand the walker at rest on a floor: the push it feels there is its weight.
@@ -796,27 +1181,64 @@ void stand(int zone, int spoke, double th, double c, double heading) {
         w.p = outward(thk) * z + along(c);
         feel(0, 0, W * W * z);
     } else {
-        const double r = floorOf(zone) - CM;
+        if (inOpen()) {   // on the ground there is, if it is known yet; the first step finds it if not
+            w.groundH = land::heightOf(land::groundAt(th, c));
+            w.settled = 0;
+        }
+        const double r = floorOf(zone) - w.groundH - CM;
         w.p = outward(th) * r + along(c);
         feel(0, 0, W * W * r);
     }
 }
 
+// The craft on the deck, from the flight's state: where its centre of mass is on the floor and which way its nose
+// points. Read, and never written.
+void findCraft() {
+    const double t = timeOf(g);
+    const V3 x = ringRef(t), y = ring.axis, z = cross(x, y), d = g.r - ringPos(t), nose = rot(g.q, {1, 0, 0});
+    w.craft = 1;
+    w.craftTh = std::atan2(dot(d, x), dot(d, z));
+    w.craftC = dot(d, y);
+    const V3 f{dot(nose, x), dot(nose, y), dot(nose, z)};
+    w.craftTurn = std::atan2(f.y, dot(f, spinward(w.craftTh)));
+}
+bool craftOnDeck() { return ring.valid && !g.crashed && !g.dock.held && g.deck.onDeck != 0; }
+
 }   // namespace
 
 extern "C" {
 
+int oc_walk_refusal(int place) {
+    if (place < OC_WALK_AT_HATCH || place > OC_WALK_AT_CRAFT) return OC_WALK_NO_PLACE;
+    if (place != OC_WALK_AT_CRAFT) return OC_WALK_NO_NONE;
+    if (!craftOnDeck()) return OC_WALK_NO_CRAFT;
+    if (!ringOpen(g)) return OC_WALK_NO_AIR;
+    if (g.thr > 0) return OC_WALK_NO_DRIVE;
+    return OC_WALK_NO_NONE;
+}
+
 void oc_walk_reset(int place) {
-    if (place != OC_WALK_AT_HATCH && place != OC_WALK_AT_LIFT && place != OC_WALK_AT_FLOOR) return;
+    if (oc_walk_refusal(place) != OC_WALK_NO_NONE) return;
     plan();
+    planDeck();
     w = Walker{};
     w.started = 1;
+    w.open = ringOpen(g);
+    w.breath = 1;
+    if (w.open && craftOnDeck()) findCraft();
+    standCraft();
     for (int k = 0; k < SPOKES; ++k) park(w.car[k], OC_LIFT_AT_HUB);
     if (place == OC_WALK_AT_HATCH) stand(OC_WALK_IN_HUB, 0, 0, OC_WALK_LOBBY_C0_M + 1.2, PI / 2);
     if (place == OC_WALK_AT_LIFT) stand(OC_WALK_IN_LIFT, 0, 0, CC, PI / 2);
     if (place == OC_WALK_AT_FLOOR) {
         park(w.car[0], OC_LIFT_AT_FLOOR);
         stand(OC_WALK_ON_FLOOR, 0, 0, CC + CAR + WALL + 3, PI / 2);
+    }
+    if (place == OC_WALK_AT_CRAFT) {   // at the ladder's foot, a step out from it, looking along the band past the nose, a little off the craft
+        const double ch = std::cos(w.craftTurn), sh = std::sin(w.craftTurn), x = OC_WALK_LADDER_X_M, y = -(OC_WALK_LADDER_Y_M + 0.7);
+        const double th = w.craftTh + (x * ch - y * sh) / RF;
+        const double band = ch >= 0 ? 0 : PI;
+        stand(OC_WALK_ON_FLOOR, nearestSpoke(th), th, w.craftC + x * sh + y * ch, wrapPi(band - 0.12));
     }
     walkWriteOut();
 }
@@ -825,6 +1247,20 @@ int oc_walk_put(double s_m, double c_m) {
     if (!w.started || w.aboard || !std::isfinite(s_m) || !std::isfinite(c_m)) return 0;
     double th = wrapPi(s_m / RF), c = c_m, us = 0, uc = 0;
     const double th0 = th;
+    if (w.open) {   // free where nothing pushes it aside: on the ground, wading, or on a bridge
+        const double ground = land::heightOf(land::groundAt(th, c));
+        for (const double from : {ground, 3.0}) {
+            land::Body b{th, c, 0, 0, from, from, RAD, TALL, OC_WALK_STEP_M, 0, 0, 0, false, false};
+            if (!meetAll(b, wadeOut()) || b.th != th0 || b.c != c_m) continue;
+            if (from != ground && !b.bridged) continue;
+            stand(OC_WALK_ON_FLOOR, nearestSpoke(th), th, c, w.heading);
+            w.groundH = b.top;
+            w.p = outward(th) * (RF - b.top - CM) + along(c);
+            walkWriteOut();
+            return 1;
+        }
+        return 0;
+    }
     if (std::fabs(fromDeck(th * RF)) < SEALED + RAD) return 0;   // the flight deck, a vacuum, and its bulkheads
     if (std::fabs(c) < OC_WALK_CANAL_M && !decked((th < 0 ? th + 2 * PI : th) * RF)) return 0;   // the canal's water
     const double top = solids(OC_WALK_ON_FLOOR, th, c, 0, 0, RAD, TALL, us, uc);
@@ -849,7 +1285,7 @@ void oc_walk_controls(double fwd, double right, double heading, double pitch, in
 
 void oc_walk_ball(double height_m, double speed) {
     if (!w.started || w.aboard || !std::isfinite(height_m) || !std::isfinite(speed)) return;
-    if (height_m < 0 || height_m > 3 || speed < 0 || speed > 30) return;
+    if (height_m < 0 || height_m > OC_WALK_BALL_HIGH_M || speed < 0 || speed > 30) return;
     Ball& b = w.ball;
     const long long falls = b.falls;
     const double ds = b.ds, dc = b.dc, tFall = b.tFall;
@@ -896,8 +1332,33 @@ void oc_walk_step(int n) {
 const double* oc_walk_out(void) { return out; }
 int oc_walk_out_len(void) { return OC_WALK_COUNT; }
 
-int oc_walk_box_count(void) { plan(); return nBoxes; }
-const double* oc_walk_boxes(void) { plan(); return &boxes[0].zone; }
+// The walk's world's list: the open one's is short, the land's own things being told
+bool openList() { return w.started ? w.open != 0 : ringOpen(g); }
+int oc_walk_box_count(void) { plan(); planDeck(); return openList() ? nDeck : nBoxes; }
+const double* oc_walk_boxes(void) { plan(); planDeck(); return openList() ? &deckBoxes[0].zone : &boxes[0].zone; }
+
+int oc_walk_tile(int i, int j, const double* ground, const double* solids, int n) {
+    if (i < 0 || i >= OC_WALK_TILES_ROUND || j < 0 || j >= OC_WALK_TILES_ACROSS || n < 0 || n > OC_WALK_TILE_SOLIDS || !ground || (n > 0 && !solids)) return 0;
+    const int corners = (OC_WALK_TILE_N + 1) * (OC_WALK_TILE_N + 1);
+    for (int k = 0; k < 2 * corners; ++k) if (!std::isfinite(ground[k])) return 0;
+    for (int k = 0; k < n * OC_WALK_SOLID_FIELDS; ++k) if (!std::isfinite(solids[k])) return 0;
+    land::Tile& t = land::slot(i, j);
+    t.known = true;
+    t.i = i;
+    t.j = j;
+    t.n = n;
+    for (int x = 0, k = 0; x <= OC_WALK_TILE_N; ++x)
+        for (int y = 0; y <= OC_WALK_TILE_N; ++y, k += 2) { t.dry[x][y] = (float)ground[k]; t.wet[x][y] = (float)ground[k + 1]; }
+    for (int k = 0; k < n; ++k) {
+        const double* f = solids + k * OC_WALK_SOLID_FIELDS;
+        t.solids[k] = land::solid((int)f[OC_WALK_SOLID_SHAPE], f[OC_WALK_SOLID_S], f[OC_WALK_SOLID_C], f[OC_WALK_SOLID_TURN], f[OC_WALK_SOLID_A], f[OC_WALK_SOLID_B], f[OC_WALK_SOLID_H0], f[OC_WALK_SOLID_H1]);
+    }
+    ++land::told;
+    if (w.started && inOpen()) w.settled = 0;   // the ground under the walker may be news
+    return 1;
+}
+
+void oc_walk_breeze(double t, double s_m, double c_m, double* out2) { breezeAt(t, s_m, c_m, out2); }
 
 unsigned oc_walk_hash(void) {
     unsigned h = 2166136261u;
@@ -909,6 +1370,12 @@ unsigned oc_walk_hash(void) {
     for (int k = 0; k < SPOKES; ++k) {
         const double c[] = {(double)w.car[k].state, (double)w.car[k].phase, w.car[k].r, w.car[k].v, w.car[k].t, w.car[k].brake};
         hashDoubles(h, c, sizeof c / sizeof c[0]);
+    }
+    if (w.open) {   // under the roof nothing is folded in, so the hash there is what it was
+        const double o[] = {(double)w.craft, w.craftTh, w.craftC, w.craftTurn, (double)w.settled, (double)w.climb, w.breath, w.walked, w.fwd, w.right, (double)w.run,
+                            (double)w.jumpIn, (double)w.useIn, (double)w.jumpNow, (double)w.useNow, w.jumpTh, w.jumpC, w.jumpAt, w.jumpH, w.jumpTop,
+                            (double)w.ball.zone, (double)w.ball.spoke, (double)w.ball.fell, w.ball.th0, w.ball.c0, w.ball.t0};
+        hashDoubles(h, o, sizeof o / sizeof o[0]);
     }
     return h;
 }

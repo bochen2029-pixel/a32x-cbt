@@ -4,9 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ORDER, RET_PH, STAGES, tourStep } from '../src/tour-plan.js';
+import { AL_PH, AL_WO } from '../src/autoland-hud.js';
+import { AUTO } from '../src/core.js';
+import { CUTS, DAY, LANDING, LASTS, MORNING, ORDER, RET_PH, STAGES, TURN, landingCaption, landingView, landingWarp, lightAt, morningCome, snapshot, tourStep } from '../src/tour-plan.js';
 import { DECK_PH } from '../src/deck-hud.js';
 import { DPH } from '../src/dock-hud.js';
+import { LAND, rehearse } from './rehearsal.mjs';
 
 const header = readFileSync(new URL('../../core/orbit_return.h', import.meta.url), 'utf8');
 
@@ -20,9 +23,10 @@ test('the return\'s phases are orbit_return.h\'s', () => {
 
 const base = {
   t: 0, phase: 0, auto: 1, crashed: false, onGround: true, alt: 0, tas: 0, mach: 0, qbar: 0, g: 1, vorb: 400, apo: 0, peri: 0,
-  ringRange: 25000, docked: false, dockPhase: 0, dockRange: 25000, closing: 0, retPhase: 0, dv: 0, togo: 0, heat: 0,
+  ringRange: 25000, portRange: 25000, docked: false, dockPhase: 0, dockRange: 25000, closing: 0, retPhase: 0, dv: 0, togo: 0, heat: 0,
   heatPeak: 0, load: 0, tdAlong: 0, tdSink: 0, tdOff: 0, stopAlong: 0, walking: false, wall: 0,
   deckPhase: 0, deckHeight: 0, deckG: 0, nozzle: 0, deckAlong: 0, deckSink: 0, deckOff: 0, deckVerdict: 0,
+  alPhase: 0, alPad: -1, alToGo: 0, alHeight: 0, alSpeed: 0, alSink: 0, alPull: 0, alUsed: 0, alWaved: 0, open: true, sigma: 0, kPa: 0, noon: MORNING,
 };
 
 // A tour driven by a script of states; returns every step's output.
@@ -65,13 +69,15 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
     { ...base, docked: true, walking: true, wall: (w += 10) },                 // -> floor
     { ...base, docked: true, walking: true, wall: (w += 1) },                  // floor
     { ...base, docked: true, walking: true, wall: (w += 16) },                 // -> deck
-    at({ onGround: false, deckPhase: DECK_PH.transfer }),                      // deck: back aboard, let go, LAND DECK
-    at({ onGround: false, deckPhase: DECK_PH.wait }),
-    at({ onGround: false, deckPhase: DECK_PH.glide, deckAlong: -120, nozzle: 45, deckG: 0.4 }),
-    at({ onGround: false, deckPhase: DECK_PH.hover, deckHeight: 20 }),
-    at({ onGround: false, deckPhase: DECK_PH.descend, deckHeight: 3 }),
-    at({ deckPhase: DECK_PH.landed, deckSink: 0.3, deckOff: 0.9 }),
-    { ...base, deckPhase: DECK_PH.landed, wall: (w += 9) },                  // -> liftoff
+    at({ onGround: false, auto: AUTO.dock }),                                  // deck: back aboard, let go, to the hold point: this step's state is from before them
+    at({ onGround: false, auto: AUTO.approach, ringRange: 650, portRange: 3, noon: 10 }),   // there, and it is not yet time
+    { ...base, onGround: false, auto: AUTO.approach, ringRange: 650, portRange: 1, noon: MORNING - 2, wall: (w += 8) },   // the light right: AUTOLAND
+    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.capture, alHeight: 2400, deckAlong: -154, g: 0 }),
+    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.final, alToGo: 3100, alPull: 0.4 }),
+    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.convert, alToGo: 300, alPull: 0.75, alSpeed: 28, sigma: 0.4, kPa: 40 }),
+    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.descend, alHeight: 6, alSink: 1.6 }),
+    at({ auto: AUTO.off, alPhase: AL_PH.landed, deckPhase: DECK_PH.landed, deckSink: 0.3, deckOff: 0.9, alUsed: 1415 }),
+    { ...base, auto: AUTO.off, alPhase: AL_PH.landed, deckPhase: DECK_PH.landed, wall: (w += 12) },                  // -> liftoff
     at({ onGround: false, deckPhase: DECK_PH.lift }),                          // TAKE OFF
     at({ onGround: false, deckPhase: DECK_PH.climb }),
     at({ onGround: false, deckPhase: DECK_PH.coast }),
@@ -95,8 +101,8 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   assert.deepEqual(stages, ORDER);
   assert.equal(outs.at(-1).ended, true);
   const cmds = outs.flatMap((o) => o.commands);
-  assert.deepEqual(cmds, ['reset', 'dock', 'dock', 'deck', 'takeoff', 'return', 'return'],
-    'reset (the crew flies from the start), DOCK, P to let go and LAND DECK, TAKE OFF, RETURN, and RETURN once more to skip the wait');
+  assert.deepEqual(cmds, ['reset', 'world-open', 'dock', 'dock', 'approach', 'autoland', 'takeoff', 'return', 'return'],
+    'reset (the crew flies from the start) and the Ring opened while it is far, DOCK, P to let go, APPROACH, AUTOLAND, TAKE OFF, RETURN, and RETURN once more to skip the wait');
   const walks = outs.map((o) => o.walk).filter(Boolean);
   assert.deepEqual(walks, ['hatch', 'floor', 'stop', 'stop']);
   // time: fast far out, slow at the capture and the touchdown
@@ -106,25 +112,132 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   assert.deepEqual(dockWarps, [100, 25, 5, 2, 2]);
   assert.equal(outs[10].view, 'from the Ring', 'the last of the approach seen from the Ring');
   assert.ok(warpAt('land') >= 1);
-  assert.equal(outs[39].warp, 1, 'the touchdown at one to one');
-  // the deck: fast while coasting, slow for the glide, one to one on the pad; the glide's caption says it
-  assert.equal(outs[18].warp, 100, 'out over the deck at 100x');
-  assert.equal(outs[20].warp, 5, 'the glide at 5x');
-  assert.match(outs[20].caption.text, /inside of a wheel: 120 m\/s against the deck, the drive swivelled 45° down/);
-  assert.equal(outs[23].warp, 1, 'on the pad at one to one');
-  assert.match(outs[23].caption.text, /0\.30 m\/s at the touch, 0\.9 m from its centre/);
-  assert.equal(outs[25].warp, 2, 'off the deck at 2x');
+  assert.equal(outs[41].warp, 1, 'the touchdown at one to one');
+  // the autoland: the wait for morning, the coast fast, one to one from the fix to the pad, and each part of it told
+  assert.equal(outs[19].warp, 12, 'the wheel turning while it waits');
+  assert.match(outs[19].caption.text, /for morning on the deck/);
+  assert.equal(outs[21].warp, 5, 'the coast at 5x');
+  assert.match(outs[21].caption.text, /the floor goes by at 154 m\/s/);
+  assert.equal(outs[22].warp, 1, 'the final at one to one');
+  assert.match(outs[22].caption.text, /the pad is above you/);
+  assert.match(outs[23].caption.text, /40 % of the floor's, 40 kPa/);
+  assert.equal(outs[25].caption.title, 'On the Ring');
+  assert.match(outs[25].caption.text, /Down at 0\.30 m\/s, 0\.9 m from the middle of the pad, on 1415 kg/);
+  assert.equal(outs[27].warp, 2, 'off the deck at 2x');
   // captions say what is happening, with the numbers of the moment
   assert.match(outs[3].caption.text, /Mach 1\.05/);
   assert.match(outs[6].caption.text, /round orbit at 500 km/);
-  assert.match(outs[32].caption.text, /125 m\/s/);
-  assert.match(outs[35].caption.text, /358 kW/);
-  assert.match(outs[39].caption.text, /432 m past the threshold/);
+  assert.match(outs[34].caption.text, /125 m\/s/);
+  assert.match(outs[37].caption.text, /358 kW/);
+  assert.match(outs[41].caption.text, /432 m past the threshold/);
+});
+
+test('the autoland refused, the deck crew lands instead and the tour goes on: asked for once', () => {
+  let stage = 'deck', memory = { since: 0 };
+  const step = (s) => { const o = tourStep(stage, memory, { ...base, onGround: false, ...s }); stage = o.stage; memory = o.memory; return o; };
+  const held = { auto: AUTO.approach, ringRange: 650, portRange: 2 };
+  assert.deepEqual(step({ auto: AUTO.dock, wall: 0 }).commands, ['dock', 'approach']);
+  assert.deepEqual(step({ ...held, noon: 10, wall: 2 }).commands, [], 'at the hold point, by night');
+  assert.deepEqual(step({ ...held, noon: MORNING - 3, wall: 9 }).commands, ['autoland']);
+  assert.deepEqual(step({ ...held, wall: 10 }).commands, [], 'a moment for it to be taken');
+  assert.deepEqual(step({ ...held, wall: 11 }).commands, ['deck']);
+  assert.deepEqual(step({ ...held, wall: 12 }).commands, []);
+  const glide = step({ auto: AUTO.deck, deckPhase: DECK_PH.glide, deckAlong: -120, nozzle: 45, deckG: 0.4, wall: 60 });
+  assert.equal(glide.warp, 5);
+  assert.equal(glide.caption.title, 'The flight deck');
+  assert.match(glide.caption.text, /inside of a wheel: 120 m\/s against the deck, the drive swivelled 45° down/);
+  step({ auto: AUTO.off, deckPhase: DECK_PH.landed, deckSink: 0.3, deckOff: 0.9, wall: 90 });
+  assert.equal(step({ auto: AUTO.off, deckPhase: DECK_PH.landed, wall: 102 }).stage, 'liftoff');
+  // taken, the deck crew is never asked
+  stage = 'deck'; memory = { since: 0 };
+  step({ auto: AUTO.dock, wall: 0 });
+  assert.deepEqual(step({ ...held, noon: 10, wall: 1 }).commands, []);
+  assert.deepEqual(step({ ...held, noon: MORNING, wall: 8 }).commands, ['autoland']);
+  assert.deepEqual([9, 10, 15].flatMap((wall) => step({ auto: AUTO.autoland, alPhase: AL_PH.depart, wall }).commands), []);
+  // and should it never come to the hold point, it is asked for all the same
+  stage = 'deck'; memory = { since: 0 };
+  step({ auto: AUTO.dock, wall: 0 });
+  assert.deepEqual([20, 39, 41].flatMap((wall) => step({ auto: AUTO.approach, ringRange: 900, portRange: 400, wall }).commands), ['autoland']);
+});
+
+test('the approach is watched from behind, from the cockpit and from the pad, each long enough to read what is said of it', () => {
+  const seen = [];
+  for (let s = 3400; s > 0; s -= 10) { const v = landingView({ ...base, alPhase: s > 763 ? AL_PH.final : AL_PH.convert, alToGo: s }); if (v !== seen.at(-1)) seen.push(v); }
+  assert.deepEqual(seen, ['chase', 'cockpit', 'from the Ring', 'chase']);
+  assert.ok(CUTS.behind > 763, 'behind it again before the decision point');
+  // by the made-up flight, which goes down the path at the header's speeds: no more than 20 letters a second to read
+  let on = null, since = 0, longest = 0;
+  for (let t = 0; t < LAND.touchAt(); t += 0.1) {
+    const r = rehearse(t, { sigmaAt: (h) => Math.max(0, 1 - h / 50) }), a = r.autoland;
+    const c = landingCaption({ ...base, alPhase: a.phase, alToGo: a.toGo, alHeight: a.height, alSpeed: a.speed, alSink: a.sink, alPull: a.pull, sigma: r.ringAir.sigma, kPa: r.ringAir.pressure / 1000 });
+    if (c[0] !== on) { if (on && on !== 'The decision point') assert.ok(longest / (t - since) < 20, `${on}: ${longest} letters in ${(t - since).toFixed(1)} s`); on = c[0]; since = t; longest = 0; }
+    longest = Math.max(longest, c[1].length);
+  }
+  assert.equal(landingView({ ...base, alPhase: AL_PH.transfer }), null, 'and no view asked for on the way to the hold point');
+  for (const p of [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed]) assert.equal(landingWarp({ ...base, alPhase: p }), 1);
+});
+
+test('the tours ask for the autoland when it will come down in daylight, and never wait long for it', () => {
+  assert.ok(morningCome({ noon: MORNING }, MORNING) && morningCome({ noon: MORNING - 8 }, MORNING) && !morningCome({ noon: MORNING + 1 }, MORNING) && !morningCome({ noon: MORNING - 30 }, MORNING));
+  assert.ok(morningCome({ noon: MORNING % TURN }, MORNING), 'whichever turn of the Ring it is');
+  // a turn of the Ring goes by, at the pace each waits at, within the wait allowed; and past that it is asked for whatever the light
+  const held = { ...base, ringRange: 650, portRange: 2, noon: 100 };
+  assert.ok(TURN / STAGES.port.warp(held, { wall: 5 }) < 24 - 8, 'the short tour');
+  assert.equal(STAGES.port.next(held, { wall: 9 }), null);
+  assert.equal(STAGES.port.next(held, { wall: 25 }), 'approach');
+  assert.ok(TURN / STAGES.deck.warp(held, { wall: 5 }) < 20 - 6, 'the whole one');
+  assert.deepEqual(STAGES.deck.act(held, { wall: 12, heldAt: 4 }), []);
+  assert.deepEqual(STAGES.deck.act(held, { wall: 25, heldAt: 4 }), ['autoland']);
+  // where it would come down by day as it is, the whole tour does not wait
+  assert.equal(lightAt({ noon: LASTS - TURN }), 0, 'at noon');
+  assert.equal(lightAt({ noon: LASTS - TURN + 20 }), -20, 'in the forenoon');
+  assert.equal(lightAt({ noon: LASTS - TURN - 20 }), 20, 'in the afternoon');
+  assert.deepEqual(STAGES.deck.act({ ...held, noon: LASTS - TURN + DAY - 1 }, { wall: 3 }), ['autoland']);
+  assert.deepEqual(STAGES.deck.act({ ...held, noon: LASTS - TURN + DAY + 3 }, { wall: 3 }), []);
+});
+
+test('every part of the autoland has a title and words, whole at any moment, none longer than a caption holds', () => {
+  const titles = new Set();
+  for (const alPhase of Object.values(AL_PH)) for (const alToGo of [3400, 2000, 1000, 400, 20, 0]) for (const [alHeight, sigma] of [[4000, 0], [190, 0], [52, 0], [41, 0.3], [20, 1], [3, 1]]) for (const g of [0, 0.6]) {
+    const [title, text] = landingCaption({ ...base, alPhase, alToGo, alHeight, sigma, kPa: 101.3 * sigma, g, alPull: 0.5, alSpeed: 40, alWaved: AL_WO.line });
+    titles.add(title);
+    assert.ok(title.length > 3 && text.length > 5 && text.length < 260, `${title}: ${text.length}`);
+    assert.doesNotMatch(text, /undefined|NaN|Infinity|-0/);
+  }
+  assert.ok(titles.size >= 12, [...titles].join(', '));
+});
+
+test('the short tour: the hub, the approach, the pad, and it ends; refused, it says so', () => {
+  assert.deepEqual(LANDING, ['port', 'approach', 'refused']);
+  for (const k of LANDING) assert.equal(typeof STAGES[k].next, 'function', k);
+  const run = (script) => { let stage = 'port', memory = {}; const outs = []; for (const s of script) { const o = tourStep(stage, memory, { ...base, onGround: false, ...s }); outs.push(o); stage = o.stage; memory = o.memory; if (o.ended) break; } return outs; };
+  const outs = run([
+    { t: 900, ringRange: 7e6, wall: 0 }, { ringRange: 650, wall: 1 }, { ringRange: 650, wall: 10 },
+    { ringRange: 650, auto: AUTO.approach, wall: 10.1 }, { ringRange: 700, auto: AUTO.autoland, alPhase: AL_PH.depart, wall: 11 },
+    { auto: AUTO.autoland, alPhase: AL_PH.capture, alHeight: 3000, wall: 20 }, { auto: AUTO.autoland, alPhase: AL_PH.final, alToGo: 2000, wall: 50 },
+    { auto: AUTO.off, alPhase: AL_PH.landed, wall: 120 }, { auto: AUTO.off, alPhase: AL_PH.landed, wall: 135 },
+  ]);
+  assert.deepEqual(outs.flatMap((o) => o.commands), ['reset', 'world-open', 'scene-port', 'autoland']);
+  assert.equal(outs[6].view, 'cockpit');
+  assert.equal(outs.at(-1).ended, true);
+  // no start point at the hub: up to orbit first, by the skip, and the autoland from there
+  const far = run([{ ringRange: 7e6, wall: 0 }, { ringRange: 7e6, wall: 2 }, { ringRange: 7e6, wall: 3 }, { ringRange: 25000, phase: 6, wall: 6 }, { ringRange: 25000, phase: 6, wall: 7 }]);
+  assert.deepEqual(far.flatMap((o) => o.commands), ['reset', 'world-open', 'scene-port', 'orbit', 'autoland']);
+  const no = run([{ ringRange: 650, wall: 0 }, { ringRange: 650, wall: 10 }, { ringRange: 650, wall: 11, auto: AUTO.approach }, { ringRange: 650, wall: 15, auto: AUTO.approach }, { wall: 16 }, { wall: 26 }]);
+  assert.equal(no.at(-2).caption.title, 'The autoland was refused');
+  assert.equal(no.at(-1).ended, true);
+});
+
+test('what the tour reads of the autoland is the page\'s blocks\' own', () => {
+  const core = { s: { ...base }, autoland: { phase: 4, pad: 1, toGo: 1300, height: 88, speed: 56, sink: 2.9, pull: 0.55, propUsed: 612, waved: 0 }, ringAir: { open: 1, sigma: 0.25, pressure: 25331 } };
+  const s = snapshot(core, false, 3);
+  assert.deepEqual([s.alPhase, s.alPad, s.alToGo, s.alHeight, s.alSpeed, s.alSink, s.alPull, s.alUsed, s.open, s.sigma, s.kPa], [4, 1, 1300, 88, 56, 2.9, 0.55, 612, true, 0.25, 25.331]);
+  assert.equal(snapshot({ s: { ...base } }, false, 0).alPhase, 0, 'a core without the part');
 });
 
 test('if the start leaves no crew flying, the tour asks for it, once: CREW toggles', () => {
   const outs = drive([{ t: 0, wall: 0 }, { t: 0, auto: 0, wall: 1 }, { t: 0, auto: 0, wall: 2 }, { t: 1, auto: 1, wall: 3 }]);
-  assert.deepEqual(outs.flatMap((o) => o.commands), ['reset', 'crew']);
+  assert.deepEqual(outs.flatMap((o) => o.commands), ['reset', 'world-open', 'crew']);
 });
 
 test('the skip of the wait is asked again if it was not taken, and never while it is skipping', () => {
@@ -156,7 +269,7 @@ test('started anywhere, the tour starts on the runway: its reset first, and the 
     { t: 5, wall: 1 },
   ]);
   assert.deepEqual(outs.map((o) => o.stage), ['runway', 'runway', 'runway']);
-  assert.deepEqual(outs[0].commands, ['reset']);
+  assert.deepEqual(outs[0].commands, ['reset', 'world-open']);
   assert.equal(outs[0].warp, 1);
   for (const o of outs) assert.match(o.caption.text, /^Sixty tonnes/);
 });

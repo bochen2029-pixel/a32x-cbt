@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Core, RING } from '../src/core.js';
 import { cross, dot, length, sub } from '../src/frames.js';
-import { BALL, BOX, LIFT, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from '../src/walk-core.js';
+import { BALL, BOX, LIFT, NO, PLACE, SOLID, SOLID_FIELDS, USE, WALK, WALK_OUT, WHERE, WalkCore } from '../src/walk-core.js';
 import {
   DECK_LEN, DECK_MID, HALF, bulkheadAhead, RF, RIM_R, SEALED, S_RIM, STREET, W, WALK_TIERS, between, bearingName, decked, feltUp, floorPlace, fromDeck, outward,
   ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward, sunFor, sunReach, sunReachMarched, surfaceAt, turnAboutAxis, viewAxes,
@@ -32,19 +32,23 @@ test('the walk\'s readouts are the header\'s, in its order', () => {
 });
 
 test('the walk\'s numbers and names for things are the header\'s', () => {
-  const defs = Object.fromEntries([...header.matchAll(/#define OC_WALK_([A-Z0-9_]+?)(?:_M)?\s+([0-9.]+)/g)].map((m) => [camel(m[1]), Number(m[2])]));
+  const defs = Object.fromEntries([...header.matchAll(/#define OC_WALK_([A-Z0-9_]+?)(?:_M)?\s+(-?[0-9.]+)/g)].map((m) => [camel(m[1]), Number(m[2])]));
   assert.deepEqual(WALK, defs);
   const value = (name) => Number(header.match(new RegExp(`\\b${name}\\s*=\\s*([0-9]+)`))?.[1] ?? NaN);
   const holds = (prefix, js, names) => names.forEach((n, i) => {
     assert.equal(value(`${prefix}${n}`), i, `${prefix}${n}`);
     assert.equal(Object.values(js)[i], i, `${prefix}${n} on the page`);
   });
-  holds('OC_WALK_AT_', PLACE, ['HATCH', 'LIFT', 'FLOOR']);
+  holds('OC_WALK_AT_', PLACE, ['HATCH', 'LIFT', 'FLOOR', 'CRAFT']);
+  holds('OC_WALK_NO_', NO, ['NONE', 'PLACE', 'AIR', 'CRAFT', 'DRIVE']);
   assert.deepEqual([value('OC_WALK_IN_HUB'), value('OC_WALK_IN_LIFT'), value('OC_WALK_ON_FLOOR')], [WHERE.hub, WHERE.lift, WHERE.floor]);
   holds('OC_LIFT_', LIFT, ['AT_HUB', 'DOWN', 'AT_FLOOR', 'UP']);
-  holds('OC_USE_', USE, ['NOTHING', 'HATCH', 'CALL', 'RIDE']);
+  holds('OC_USE_', USE, ['NOTHING', 'HATCH', 'CALL', 'RIDE', 'BOARD', 'CLIMB', 'OFF', 'SCREEN']);
   holds('OC_BALL_', BALL, ['NONE', 'FLYING', 'RESTING']);
-  holds('OC_BOX_', BOX, ['BLOCK', 'PARAPET', 'PYLON', 'SHAFT', 'BULKHEAD', 'LOCK']);
+  holds('OC_BOX_', BOX, ['BLOCK', 'PARAPET', 'PYLON', 'SHAFT', 'BULKHEAD', 'LOCK', 'HANGAR', 'ROOF', 'BENCH', 'SHELF', 'CRATE', 'MAST', 'GRATE', 'RAIL', 'END']);
+  holds('OC_SOLID_', SOLID, ['BOX', 'POST', 'BRIDGE']);
+  const solid = header.slice(header.indexOf('OC_WALK_SOLID_SHAPE = 0'), header.indexOf('OC_WALK_SOLID_FIELDS\n')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual([...solid.matchAll(/\bOC_WALK_SOLID_([A-Z0-9_]+)\b/g)].map((m) => camel(m[1])), SOLID_FIELDS);
 });
 
 // A ring frame from readouts as the flight core gives them: some centre, an axis and a ref square to it.

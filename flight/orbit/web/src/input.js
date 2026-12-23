@@ -1,71 +1,131 @@
-// The pilot's hands: keyboard, a gamepad, or the screen's own stick and buttons. Every source ends in
-// one set of controls for the core and a few commands for the page. MIT.
+// The pilot's hands: the keyboard, sticks, throttles, pedals and game pads (pads.js), and the screen's own stick and
+// buttons. Every source ends in one set of controls for the core and a few commands for the page, and none fights another:
+// what springs back (the stick, the pedals, the keys held) adds up, to no more than full; the throttle is one setting that
+// whoever moved it last has, a lever's being where it stands until a key, the screen or a crew handing over sets it, and
+// again once it is moved; and what lets go, or is pulled out, asks nothing more. MIT.
 
-export const HELP = [
-  ['0, TOUR', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
-  ['Space', 'crew on / take the controls'],
-  ['W S / ↑ ↓', 'pitch down / up'],
-  ['A D / ← →', 'bank left / right'],
-  ['Q E', 'yaw (nose wheel on the ground)'],
-  ['= −', 'throttle up / down, held (+ and the keypad\'s + − too);  Z full, X cut'],
-  ['I K  J L  U M', 'small thrusters: fore/aft, left/right, up/down'],
-  ['1 2 3 4 5 6', 'attitude hold, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
-  ['G  B', 'gear;  brakes'],
-  ['T', 'in orbit: the crew flies the approach'],
-  ['P', 'the crew docks at the hub; docked: let go'],
-  ['C', 'the crew lands on the Ring\'s flight deck'],
-  ['Shift-C', 'the autoland: down a glide path into the open Ring'],
-  ['6, on the deck', 'hover: W S A D fly against the deck, let go to hold; = − climb, sink (the middle holds)'],
-  ['7', 'on the deck: the crew takes off, out through the roof\'s gap to the hold point (then R flies home)'],
-  ['R', 'the crew flies home to KDFW'],
-  ['Enter', 'docked: go aboard the Ring and walk'],
-  ['O', 'skip ahead to orbit (crew)'],
-  [', .', 'time slower / faster'],
-  ['V', 'view: chase, cockpit, from the Ring'],
-  ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N to switch)'],
-  ['F', 'the Moon through a telescope, and back'],
-  ['Y', 'sound off / on (it starts with your first key or tap)'],
-  ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
-  ['9', 'graphics: auto, low, medium, high, ultra (also GFX)'],
-  ['` (~)', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
-  ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
-  ['F2', 'the frame meter: frame rate and time, the tier, what is drawn (to measure your machine)'],
-  ['drag, wheel', 'look around the craft, zoom'],
-  ['H', 'this help'],
-  ['Backspace', 'start again, at the start point last chosen'],
+import { Pads, load } from './pads.js';
+
+// The help: pages, each what a pilot looks for at one time, their rows a key and what it does. HELP and HELP_TOUCH are the
+// rows alone.
+export const HELP_PAGES = [
+  { name: 'To begin with', rows: [
+    ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
+    ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
+    ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
+    ['F4', 'the display: thrust vectoring\'s figures over the field, and a landing; a hand on the stick takes over'],
+    ['Space', 'take the controls; give them back to the crew'],
+    ['O', 'skip ahead to orbit, the crew flying'],
+    [', .', 'time slower / faster (slower than 1× stops it)'],
+    ['Backspace', 'start again, at the start point last chosen'],
+    ['H', 'this help'],
+  ] },
+  { name: 'In your hands', rows: [
+    ['W S / ↑ ↓', 'nose down / up'],
+    ['A D / ← →', 'bank left / right'],
+    ['Q E', 'yaw left / right; on the ground, the nose wheel'],
+    ['= −', 'throttle up / down, held (+ and the keypad\'s + − too)'],
+    ['Z X', 'throttle full; shut'],
+    ['G', 'gear up / down'],
+    ['B', 'brakes on / off'],
+    ['` ~', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+  ] },
+  { name: 'The crew does it for you', rows: [
+    ['T', 'in orbit: the approach, to 300 m off the hub'],
+    ['P', 'docks at the hub; docked, lets go'],
+    ['Shift-C', 'the autoland: down a glide path into the open Ring; again: another pad, or a wave-off'],
+    ['C', 'lands on the Ring\'s flight deck'],
+    ['7', 'on the deck: takes off, out of the Ring to the hold point'],
+    ['R', 'flies home to KDFW; again, skips the wait for a pass'],
+    ['Enter', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
+  ] },
+  { name: 'In orbit, by hand', rows: [
+    ['1', 'hold the attitude'],
+    ['2 3', 'hold the nose the way it goes; the other way (prograde, retrograde)'],
+    ['4 5', 'hold the nose on the Ring; on the hub\'s port, turning with it'],
+    ['6', 'hover over the Ring\'s deck: W S A D fly against it, let go to hold; = − climb, sink'],
+    ['I K', 'small thrusters: ahead, back'],
+    ['J L', 'small thrusters: left, right'],
+    ['U M', 'small thrusters: up, down'],
+  ] },
+  { name: 'Looking about', rows: [
+    ['drag, wheel', 'look round the craft; nearer, farther'],
+    ['V', 'the view: from behind, from the cockpit, from the Ring, from the ground'],
+    ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
+    ['F', 'the Moon through a telescope, and back'],
+    ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
+  ] },
+  { name: 'A game pad, unless you change it', rows: [
+    ['left stick', 'fly; the right one yaws'],
+    ['triggers', 'throttle: right up, left down'],
+    ['A B X Y', 'crew; view; next hold; gear'],
+    ['LB RB', 'time slower; faster'],
+    ['Back Start', 'brakes; to orbit'],
+    ['the cross', 'small thrusters: ahead, back, left, right'],
+  ] },
+  { name: 'This page', rows: [
+    ['/', 'sticks, throttles and pedals: what is connected, and what does what'],
+    ['Y', 'sound off / on (it starts with your first key or tap)'],
+    ['9', 'graphics: auto, low, medium, high, ultra'],
+    ['F2', 'the frame meter: how fast this machine draws, and what'],
+  ] },
 ];
 
 // The same on a touch screen, by what is under the thumbs and the buttons' names.
-export const HELP_TOUCH = [
-  ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
-  ['START AT', 'ten places to begin, from the runway to the Ring and home'],
-  ['CREW', 'the crew on / take the controls'],
-  ['the stick', 'left thumb: pitch and bank'],
-  ['THR', 'right thumb: the throttle, slid up and down'],
-  ['TO ORBIT', 'skip ahead to orbit (the crew)'],
-  ['VIEW', 'chase, cockpit, from the Ring'],
-  ['TIME + −', 'time faster / slower'],
-  ['MORE', 'the rest of the buttons; any of them closes it'],
-  ['APPROACH', 'in orbit: the crew flies the approach'],
-  ['DOCK', 'the crew docks at the hub; docked: let go'],
-  ['LAND DECK', 'the crew lands on the Ring\'s flight deck'],
-  ['TAKE OFF', 'on the deck: the crew takes off, to the hub'],
-  ['WALK', 'docked: go aboard the Ring and walk'],
-  ['RETURN', 'the crew flies home to KDFW; again: skip the wait'],
-  ['HOLD', 'attitude hold, prograde, retrograde, the Ring, the hub\'s port, the deck (hover), in turn'],
-  ['GEAR, BRAKES', 'the gear; the brakes'],
-  ['GFX', 'graphics: auto, low, medium, high, ultra'],
-  ['MAP', 'the orbit, the Ring close up, the ground track'],
-  ['SOUND', 'sound off / on'],
-  ['drag', 'look around the craft'],
-  ['RESTART', 'start again, at the start point last chosen'],
-  ['', 'a tap on this help puts it away'],
+export const HELP_TOUCH_PAGES = [
+  { name: 'To begin with', rows: [
+    ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
+    ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
+    ['START AT', 'ten places to begin, from the runway to the Ring and home'],
+    ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
+    ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
+    ['CREW', 'take the controls; give them back to the crew'],
+    ['TO ORBIT', 'skip ahead to orbit, the crew flying'],
+    ['TIME + −', 'time faster / slower (slower than 1× stops it)'],
+    ['MORE', 'the rest of the buttons; any of them closes it'],
+    ['RESTART', 'start again, at the start point last chosen'],
+  ] },
+  { name: 'In your hands', rows: [
+    ['the stick', 'left thumb: down lifts the nose, to a side banks'],
+    ['THR', 'right thumb: the throttle, slid up and down'],
+    ['GEAR', 'gear up / down'],
+    ['BRAKES', 'brakes on / off'],
+    ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
+    ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+  ] },
+  { name: 'The crew does it for you', rows: [
+    ['APPROACH', 'in orbit: to 300 m off the hub'],
+    ['DOCK', 'docks at the hub; docked, lets go'],
+    ['AUTOLAND', 'down a glide path into the open Ring; again: another pad, or a wave-off'],
+    ['LAND DECK', 'lands on the Ring\'s flight deck'],
+    ['TAKE OFF', 'on the deck: takes off, to the hub'],
+    ['RETURN', 'flies home to KDFW; again, skips the wait for a pass'],
+    ['WALK', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
+  ] },
+  { name: 'Looking about, and this page', rows: [
+    ['drag', 'look round the craft'],
+    ['VIEW', 'from behind, from the cockpit, from the Ring'],
+    ['MAP', 'the orbit, the Ring close up, the ground track'],
+    ['SOUND', 'off / on'],
+    ['STICKS', 'a game pad or a stick: what is connected, and what does what'],
+    ['GFX', 'graphics: auto, low, medium, high, ultra'],
+  ] },
 ];
+export const HELP = HELP_PAGES.flatMap((p) => p.rows), HELP_TOUCH = HELP_TOUCH_PAGES.flatMap((p) => p.rows);
 
-// The help's rows as the panel shows them: a key, and what it does.
-export function helpHtml(rows) {
-  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return rows.map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('');
+// The help as the page shows it: under a line of its own (words), pages of keys, each key in its cap, and what they do.
+// pages: as above, or one page's rows alone (the walk's).
+const CAPS = new Set(['Space', 'Enter', 'Esc', 'Shift', 'Shift-C', 'Backspace', 'LB', 'RB', 'Back', 'Start']);
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function caps(keys) {
+  const bare = (k) => (k.length > 1 ? k.replace(/,$/, '') : k), each = keys.split(/\s+/);
+  if (each.length < 2 || !each.every((k) => bare(k).length === 1 || CAPS.has(bare(k)))) return keys ? `<kbd>${esc(keys)}</kbd>` : '';
+  return each.map((k) => (k === '/' ? '<i>or</i>' : `<kbd>${esc(bare(k))}</kbd>`)).join('');
+}
+export function helpHtml(pages, title = 'CONTROLS', words = '') {
+  const all = Array.isArray(pages[0]) ? [{ name: '', rows: pages }] : pages;
+  const page = (p) => `<section>${p.name ? `<h3>${esc(p.name)}</h3>` : ''}<dl>${p.rows.map(([k, v]) => `<dt>${caps(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>`;
+  return `<div class="top"><h2>${esc(title)}</h2><p>${esc(words)}</p></div><div class="pages${all.length === 1 ? ' one' : ''}">${all.map(page).join('')}</div>`;
 }
 
 // The command keys (key()'s map) by the physical key, for when Shift, held for + (the throttle's key with Shift on
@@ -83,7 +143,11 @@ export class Input {
     this.hands = { pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: true, brake: 1 };
     this.touch = { pitch: 0, roll: 0, active: false };
     this.look = { az: 0, el: 0.2, dist: 70, dragging: false };
-    this.pads = [];
+    this.pads = new Pads(load(() => window.localStorage));
+    this.padsRefused = false;   // the page's host may forbid it to read them
+    this.stick = { pitch: 0, roll: 0, yaw: 0, lookX: 0, lookY: 0 };   // a flight stick's own, for the walk
+    this.given = [];            // the commands the sticks' buttons gave in the last frame
+    this.glance = { x: 0, y: 0, az: 0, el: 0, way: 1 };
     window.addEventListener('keydown', (e) => this.key(e, true));
     window.addEventListener('keyup', (e) => this.key(e, false));
     window.addEventListener('blur', () => this.held.clear());
@@ -110,7 +174,7 @@ export class Input {
   }
 
   key(e, down) {
-    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
     // a button with the keyboard's focus (reached by Tab) takes Enter and Space itself, as a click; a button
     // clicked by a mouse or a finger keeps no focus (hud.js), so for them these stay the page's keys
     if (down && e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
@@ -119,14 +183,14 @@ export class Input {
       const map = {
         ' ': 'crew', g: 'gear', b: 'brake', v: 'view', h: 'help', t: 'approach', o: 'orbit', ',': 'slower', '.': 'faster',
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
-        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes',
+        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads',
       };
       const c = e.shiftKey && k === 'c' ? 'autoland' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);
     else this.held.delete(k);
-    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(k)) e.preventDefault();
+    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', '/'].includes(k)) e.preventDefault();   // / opens a browser's find
   }
 
   // The screen's controls: a stick under the left thumb, a throttle under the right, buttons.
@@ -167,34 +231,55 @@ export class Input {
     // tab whatever a page asks, and Shift alone with no Ctrl to pair it would be half a throttle (2026-11-21).
     let throttleRate = (on('=', '+') ? 0.6 : 0) - (on('-') ? 0.6 : 0);
     if (this.touch.active) { pitch += this.touch.pitch; roll += this.touch.roll; }
-    let pads = [];
-    try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch { pads = []; }   // a frame may refuse gamepads
-    for (const pad of pads) {
-      if (!pad || pad.mapping !== 'standard') continue;
-      const dz = (v) => (Math.abs(v) < 0.12 ? 0 : v);
-      roll += dz(pad.axes[0]);
-      pitch += dz(pad.axes[1]);
-      yaw += dz(pad.axes[2]);
-      throttleRate += 0.8 * ((pad.buttons[7]?.value || 0) - (pad.buttons[6]?.value || 0));
-      tx += (pad.buttons[12]?.pressed ? 1 : 0) - (pad.buttons[13]?.pressed ? 1 : 0);
-      ty += (pad.buttons[15]?.pressed ? 1 : 0) - (pad.buttons[14]?.pressed ? 1 : 0);
-      // Back (8) is the brakes: without it a pad's pilot, handed the craft parked, could never roll
-      const edges = [[0, 'crew'], [1, 'view'], [2, 'sas-next'], [3, 'gear'], [4, 'slower'], [5, 'faster'], [8, 'brake'], [9, 'orbit']];
-      const was = this.pads[pad.index] || [];
-      for (const [i, cmd] of edges) if (pad.buttons[i]?.pressed && !was[i]) this.commands.push(cmd);
-      this.pads[pad.index] = pad.buttons.map((b) => b.pressed);
-    }
+    let list = [];
+    try { list = navigator.getGamepads ? navigator.getGamepads() : []; this.padsRefused = false; } catch { this.padsRefused = true; }   // a frame may refuse gamepads
     const c = this.hands;
+    // the throttle set by another hand since the last frame, a key's (Z, X), the screen's, a crew's handing over: the lever lets go
+    if (this.throttleWas !== undefined && c.throttle !== this.throttleWas) this.pads.letGo();
+    const p = this.pads.read(list, dt);
+    pitch += p.pitch; roll += p.roll; yaw += p.yaw; tx += p.tx; ty += p.ty; tz += p.tz;
+    throttleRate += p.rate;
+    this.commands.push(...p.commands);
+    this.given = p.commands;
+    this.stick = p.stick;
     c.pitch = clamp(pitch, -1, 1);
     c.roll = clamp(roll, -1, 1);
     c.yaw = clamp(yaw, -1, 1);
     c.tx = clamp(tx, -1, 1);
     c.ty = clamp(ty, -1, 1);
     c.tz = clamp(tz, -1, 1);
-    c.throttle = clamp(c.throttle + throttleRate * dt, 0, 1);
+    // a key held on the throttle has it, whatever the lever does meanwhile; else the lever, once moved, is where it is
+    if (throttleRate !== 0) {
+      this.pads.letGo();
+      c.throttle = clamp(c.throttle + throttleRate * dt, 0, 1);
+    } else if (p.lever) {
+      c.throttle = p.lever.at;
+      if (p.took) this.commands.push('hand-throttle');
+    }
+    this.throttleWas = c.throttle;
+    if (p.moving > 0.5 && !this.flown) this.commands.push('hand-throttle');   // a hand on the stick: the tour ends, as on the keys
+    this.flown = p.moving > 0.2 && (this.flown || p.moving > 0.5);
+    // the toes brake while they press, and let the brakes go with them, the parking brake too, as an airliner's do
+    if (p.brake !== null) c.brake = p.brake;
+    else if (p.released) c.brake = 0;
+    this.lookAbout(p.lookX, p.lookY, dt);
     if (this.throttleFill) this.throttleFill.style.height = `${(c.throttle * 100).toFixed(0)}%`;
     const commands = this.commands;
     this.commands = [];
     return commands;
+  }
+
+  // The hat turns the eye while it is held, 100 degrees to a side, and lets it come back: added to where the drag has it, so
+  // both work at once. glance.way is -1 in the cockpit, whose eye turns the other way about for the same drag (main.js).
+  lookAbout(x, y, dt) {
+    const g = this.glance, look = this.look, k = 1 - Math.exp(-dt / 0.09);
+    if (g.az !== 0 && look.az === 0) g.az = 0;   // the view set straight meanwhile (VIEW, a start again)
+    const az = g.az + (x * 1.75 * g.way - g.az) * k, el = g.el + (-y * 0.6 - g.el) * k;
+    const settle = (v, to) => (to === 0 && Math.abs(v) < 1e-4 ? 0 : v);
+    const azTo = settle(az, x), elTo = settle(el, y);
+    look.az += azTo - g.az;
+    look.el += elTo - g.el;
+    g.az = azTo;
+    g.el = elTo;
   }
 }

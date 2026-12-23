@@ -53,7 +53,7 @@ test('on a desktop, by keys and clicks: one key does one thing, the tour, the wa
     await p.waitForFunction((v) => window.orbitSketch.state.view !== v, view, WAIT);
     assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.tagName), 'BODY');
     await p.keyboard.press('Enter');
-    await heard(p, /dock there first/);
+    await heard(p, /The walk starts docked at the hub/);
     assert.equal(await p.evaluate(() => window.orbitSketch.state.view), (view + 1) % 3, 'Enter left the view alone');
 
     // the controls handed back on the way home go to the crew flying home, not to the crew to orbit
@@ -106,7 +106,7 @@ test('on a desktop, by keys and clicks: one key does one thing, the tour, the wa
     // a flight's key while walking says why it waits, rather than nothing
     await forget(p);
     await p.keyboard.press('v');
-    await heard(p, /^Aboard the Ring: the flight's keys wait/);
+    await heard(p, /^Out of the craft: the flight's keys wait/);
     await p.evaluate(() => window.orbitSketch.ctx.walk.stop(null));
 
     // a start again puts the telescope away, and the camera back behind the craft
@@ -130,6 +130,8 @@ test('on a phone, by taps: MORE closes, the help is the buttons\' and on top, th
   try {
     const phone = { ...devices['iPhone 13'], deviceScaleFactor: 1 };   // its layout and its touch, a third of its pixels to draw in software
     const { p, context, errors } = await open(browser, '?q=low', phone);
+    await p.touchscreen.tap(195, 330);   // on the view, beside the title's buttons: it goes, and the instruments come
+    await p.waitForFunction(() => !document.body.classList.contains('first') && !document.querySelector('#first'), null, WAIT);
     // MAP, a feature's button, closes MORE as the page's own buttons do; MORE was left open over the map
     await p.tap('#btn-more', TAP);
     await p.waitForFunction(() => document.querySelector('#buttons').classList.contains('open'), null, WAIT);
@@ -156,9 +158,8 @@ test('on a phone, by taps: MORE closes, the help is the buttons\' and on top, th
 
     // the brakes: a phone's pilot handed the craft parked can let them go (no B key; no button before)
     await p.tap('#btn-crew', TAP);
-    await p.waitForFunction(() => /MORE, BRAKES/.test(document.querySelector('#hint').textContent), null, WAIT);
-    await p.tap('#btn-more', TAP);
-    await p.tap('#btn-brake', TAP);
+    await p.waitForFunction(() => /^BRAKES: let them go/.test(document.querySelector('#hint').textContent), null, WAIT);
+    await p.tap('#btn-brake', TAP);   // under the thumb while the craft stands
     await p.waitForFunction(() => window.orbitSketch.ctx.input.hands.brake === 0, null, WAIT);
 
     // walking: the walk's four round buttons clear of the page's, and a tap on JUMP, shorter than a frame, jumps

@@ -333,6 +333,42 @@ and published numbers only; no code or data file is taken.
 
 The wind is a sketch's: shaped like the specification's and an atmosphere's, it describes no real day.
 
+#### The sound barrier
+
+`flight/orbit/core/boom.cpp`, `boom_ray.cpp`, `boom_ray.h`, `boom_state.h`, `orbit_boom.h`, `test/test_boom.cpp`,
+`web/src/boom-*.js` and their tests are ours, MIT. Methods, formulae and published numbers only; no code, chart or
+data file is taken, and no sound or picture is anyone's: the waves are made from the formulae.
+
+| source | licence | what is taken |
+|---|---|---|
+| H. W. Carlson, *Simplified sonic-boom prediction*, NASA TP-1122 (1978) | public domain, a work of the US government | the shape factor: the area due to lift added to the craft's own, its greatest and the one half way there, and figure 2's curve, worked out here in closed form from the area law he states for it; equations (1) and (2) for the overpressure and the duration; the ground's reflection taken as 2; the effective Mach number. His charts of the atmosphere's factors (figures 7(a) to 7(e)), read off the page, and his three worked examples are the tests'; none of their numbers is in the core but the third example's exhaust (14,700 m² over 160 m at Mach 4.08 and 490 Pa), which scales this craft's |
+| G. B. Whitham, "The flow pattern of a supersonic projectile", *Communications on Pure and Applied Mathematics* 5 (1952), 301–348 | the paper's result | the F-function, the far field of a slender body, and the equal-area rule for where a shock stands and how strong it is |
+| D. I. Blokhintzev, *Acoustics of a Nonhomogeneous Moving Medium* (1946; NACA TM 1399, 1956); W. D. Hayes, R. C. Haefeli and H. E. Kulsrud, *Sonic boom propagation in a stratified atmosphere, with computer program*, NASA CR-1299 (1969) | the results, as textbooks give them; no code read or copied | the invariant that says how a sound thins along a ray tube in moving air, and the age that says how far a wave has steepened |
+| A. D. Pierce, *Acoustics: An Introduction to Its Physical Principles and Applications* (1981), §8-1 | textbook | the ray equations in a moving medium, which the test integrates by Runge and Kutta, apart from the core's own way, to time a listener's boom |
+| D. J. Maglieri, P. J. Bobbitt, K. J. Plotkin, K. P. Shepherd, P. G. Coen and D. M. Richwine, *Sonic Boom: Six Decades of Research*, NASA SP-2014-622 (2014) | a NASA publication; two facts | that a focus of a craft speeding up is "on the order of two to five" times the boom beyond it; that the strongest boom measured is 144 lb/ft², under an F-4E at Mach 1.2 and 95 ft |
+| J. B. Lonzaga, J. A. Page, R. S. Downs et al., *PCBoom Version 7 Technical Reference*, NASA/TM–20220007177 (2022), §3.3.1.3 (after K. J. Plotkin and G. I. Taylor) and §3.3.3 | a NASA publication; one formula and one fact | a shock's rise, (1 + tanh t/T) / 2 with T 1 ms at 1 lb/ft² and inversely as its strength, for the sound; and that the lower air's turbulence leaves random spikes behind the shocks, the crackle |
+| The Magnus formula for the vapour pressure of saturated air, with the World Meteorological Organization's constants (17.62, 243.12 °C, 611.2 Pa) | a formula | how much water cold air can hold, for the cloud over the wings |
+| the index of refraction of air, 1 + 2.77 × 10⁻⁴ at sea level's density; Snell's law; G. S. Settles, *Schlieren and Shadowgraph Techniques* (2001), for how such pictures look | textbook facts | how much a shock bends the light behind it, and the dark and the bright side of its line |
+| R. Bristow-Johnson, *Cookbook formulae for audio EQ biquad filter coefficients*; G. Marsaglia, "Xorshift RNGs", *Journal of Statistical Software* 8(14), 2003 | published formulae | the two filters and the noise the boom's waves are made with |
+| this project | — | the buffet's shape and strength; the water in the air (7.5 g/kg at the ground, falling by e in 2.2 km), the speed over the wings and the drops' size; the hull's low modes and what they do to an eye; how much stronger than life the light is bent (400 times) and the rims' light and shade; the crackle, the low blow, the echoes and every level; the camera's part, the words, the spectator's places and lens; how a boom's loudness follows its pressure |
+#### The open Ring's air
+
+`flight/orbit/core/ring_air.cpp`, `ring_wind.cpp`, `orbit_ring_air.h`, `ring_air_state.h` and `test/test_ring_air.cpp` are
+ours, MIT, as is the design (`flight/orbit/handoff/RING_AIR_SPEC.md`). What is taken below is taken as facts and relations; no code is
+copied.
+
+| source | licence | what is taken |
+|---|---|---|
+| a gas at rest in a turning frame, hydrostatic balance and the ideal gas | textbook | the plateau's fall of pressure with height, and that still air there moves at ω × r among the stars |
+| U.S. Standard Atmosphere, 1976 (above) | public domain, a work of the US government | the floor's density, pressure and temperature, and the gas constant |
+| R. E. Kuhn and J. Eshleman, *Ground Effects on V/STOL and STOL Aircraft: A Survey*, NASA TM-86825 (1985) | public domain, a work of the US government | why a hovering jet's suck-down goes as the inverse square of the height |
+| R. E. Kuhn, D. C. Bellavia, D. A. Wardwell and V. R. Corsiglia, *On the Anomalies in Single-Jet Hover Suckdown Data*, NASA TM-102261 (1991), which gives L. A. Wyatt's correlation (Ministry of Aviation, CP 749, 1962) | public domain, a work of the US government; the correlation is a fact | the measured suck-down of a flat plate with a jet at its middle, to say how gentle the sketch's chosen one is; none of its numbers is in the core |
+| P. Hrycak, D. T. Lee, J. W. Gauntner and J. N. B. Livingood, *Experimental Flow Characteristics of a Single Turbulent Jet Impinging on a Flat Plate*, NASA TN D-5690 (1970) | public domain, a work of the US government | the length of a turbulent jet's core, 6.0 to 6.7 of its diameters, and the fall of its wash along a plate it strikes, 1.4 (D/r)^1.12 of its speed at the nozzle |
+| the logarithmic wind profile, von Kármán's spectrum of turbulence, and a sum of random modes for it (the sources of "The wind", above) | as there | for `ring_wind.cpp`, the wind over the floor: how the breeze grows with height, and how the gusts' strength is shared among their sizes |
+| G. I. Taylor, "The spectrum of turbulence", *Proceedings of the Royal Society A* 164 (1938), 476–490 | the paper's idea | that the wind carries its eddies along with it nearly unchanged |
+| stream functions and solenoidal modes | textbook | a flow made so that as much comes to any place as leaves it |
+| this project | — | the skin and its field, every size of the layer, the suck-down's constants and its cap, the jet's effective diameter, how it fans out in vacuum, the wash that lifts dust, every number of the wind over the floor, and the yokes |
+
 #### The flight home
 
 `core/return.cpp`, `web/src/return-view.js`. Methods only: no code or data file is taken from any of
@@ -377,6 +413,25 @@ KDFW, to Horizons.
 | *Allen's Astrophysical Quantities* (4th ed., A. N. Cox, ed., 2000): the Moon's magnitude with phase angle, 0.026 \|α\| + 4 × 10⁻⁹ α⁴ | published values | how much faster the real Moon fades with phase than the law alone: the ratio, held beyond 150° |
 | the IAU's radii: the Moon's mean 1,737.4 km; the Sun's nominal 695,700 km (IAU 2015 Resolution B3) | facts | the discs' sizes |
 | this project | — | the default epoch; Terrestrial Time taken as UTC + 69.184 s and UT1 as UTC; the range of dates taken, 1900 to 2100. On the page: the plains' tones and colours, the highlands' mottling, how worn each crater is, the rays (how many, how long, and their directions, a seeded draw but for Tycho's long ray to Bessel), the dark floors and the bright young craters, Reiner Gamma's swirl and the Aristarchus plateau's dark patch, and the outlines of Mare Frigoris and Mare Insularum, where the Gazetteer gives a box and a circle; the eye's adjustments (the Moon's own exposure with no tone curve, its fall with phase at the power 0.35, earthshine lifted 250 times); the Sun's glare; the stars' sizes, brightness and tints, and the spectral classes' B−V; the telescope's 1.4° |
+
+#### The craft and its effects
+
+`flight/orbit/core/craft.cpp`, `orbit_craft.h`, `web/src/craft*.js`, `web/src/fx*.js`, the bent light in `pipeline.js`,
+`web/tools/shoot.mjs` and their tests are ours, MIT. The craft is an original design, and its lettering and its emblem are
+drawn by code: no font, image or model is used. What is taken below is taken as formulas and methods; no code is copied.
+
+| source | licence | what is taken |
+|---|---|---|
+| one-dimensional nozzle flow and Prandtl and Meyer's turn, as any text on gas dynamics has them (e.g. H. W. Liepmann and A. Roshko, *Elements of Gasdynamics*, 1957) | textbook | the Mach number of a pressure ratio, a stream's area by its Mach number, how far it turns at the lip: the exhaust's shape (`fx-math.js`, `exhaust`). The chamber's pressure and the gas's ratio of heats are chosen |
+| D. C. Pack, "A note on Prandtl's formula for the wave-length of a supersonic gas jet", *Quarterly Journal of Mechanics and Applied Mathematics* 3 (1950) | the paper's result | the length of a shock cell, 1.306 D √(M² − 1): the diamonds' spacing |
+| J. C. Lau, P. J. Morris and M. J. Fisher, "Measurements in subsonic and supersonic free jets using a laser velocimeter", *Journal of Fluid Mechanics* 93 (1979) | the paper's result | the length of a jet's core, 4.2 + 1.1 M² widths: how far the glow lasts in air |
+| G. A. Simons, "Effect of nozzle boundary layers on rocket exhaust plumes", *AIAA Journal* 10 (1972) | the paper's idea | that in a vacuum the density falls off the axis as a high power of a cosine, so that a plume's bulk keeps well inside its edge |
+| C. Kulla and M. Fajardo, "Importance sampling techniques for path tracing in participating media", *Computer Graphics Forum* 31 (2012) | the paper's method | samples along a ray spaced evenly in angle as seen from a light, here the nozzle's mouth |
+| B. E. Bayer, "An optimum method for two-level rendition of continuous-tone pictures", 1973 | the paper's method | the order in which neighbouring pixels start their steps through a volume |
+| G. Magnus's formula with D. Sonntag's constants (1990), over water and over ice | published constants | the pressure at which air is saturated: the mist over the wing (`saturation`, `condensed`) |
+| E. Schmidt (1941) and H. Appleman (1953), with U. Schumann's fit, "On conditions for contrail formation from aircraft exhausts", *Meteorologische Zeitschrift* 5 (1996) | the papers' result | the temperature under which a trail forms (`contrail`). That the drive burns as hydrogen would is chosen: it is a fiction |
+| Planck's law, in Wien's form, and Stefan and Boltzmann's | textbook | the colour and brightness of hot tiles, carbon and brakes, and how fast they cool (`hotLight`, `follow`) |
+| photographs and accounts of slender deltas at high attack and of returning spacecraft | general knowledge; no image is copied or shipped | that vortices roll up off the leading edges and burst, and that an entry glows salmon and orange. The sizes of the suctions, the humidity by height and every colour are chosen |
 
 #### Graphics
 
@@ -435,6 +490,30 @@ copy of the state. What is taken below is taken as ideas and methods; no code is
 | the ILS's geometry: ICAO Annex 10, Volume I, as in 1f; and the FAA's *Aeronautical Information Manual*, 1-1-9, Instrument Landing System: a localizer course tailored to 700 ft wide at the threshold, a glide slope's coverage | public domain (the AIM, a work of the US government); ICAO as a method | as in 1f: full scale two dots, 350 ft either side of the centreline at the threshold in angle from the antenna; a dot of the glide slope 0.12 of its angle; the localizer received within 18 NM and 35° of the course, the glide slope within 10 NM and 8°. The runway's place, heading and length are `flight/web`'s (1f); the 3° path through 50 ft is the PAPI's there (`GLIDE`) |
 | D. T. McRuer and H. R. Jex, "A review of quasi-linear pilot models", *IEEE Transactions on Human Factors in Electronics* HFE-8(3), 1967 | the paper's method | the test's person: a gain on each cue's error, limited at the stick's stops, a reaction time, 0.3 s, and lead where the craft lags (the flight home's person leads by 0.4 s); and that a gain too high for the delay and the craft's lag oscillates (here the roll in thin air). The gains are this project's |
 | this project | — | which guidance runs in the shadow and when, the margins on its phases, the readouts, the shadow's start from oc_auto's pick and returnEngage, the localizer's antenna 1,000 ft past the far end (1f's typical siting) and the glide slope judged at the wheels, the 8 key's three modes, and the person's gains |
+
+#### Thrust vectoring
+
+`flight/orbit/core/tv.cpp`, `orbit_tv.h`, `tv_state.h`, `tv_internal.h`, the display (`show.cpp`, `orbit_show.h`, `show_state.h`), their
+tests, the air past the burst in `core/orbit_core.cpp`, and the page's `web/src/tv-*.js` with their tests are ours, MIT, written fresh. Published methods and numbers only; no
+code, table or picture is taken. Figures marked "read off" were read from the report's own graphs by eye, to a degree or so.
+
+| source | licence | what is taken |
+|---|---|---|
+| W. H. Wentz Jr. and D. L. Kohlman, *Wind tunnel investigations of vortex breakdown on slender sharp-edged wings*, NASA-CR-98737 (1968), NTRS 19690005430; also *Journal of Aircraft* 8(3) (1971), 156–161 | public use permitted | where the vortices burst, by the edge's sweep, read off: at the trailing edge 33° of attack for 72.5° of sweep and 35 to 37° for 75, at the apex 50° and 51 to 55°. Between them, for this craft's 73 to 74°, we take 34 and 51. That a 72.5° wing's normal force is still 1.3 to 1.4 at 50 to 62°, from which the third more that the burst swirl gives our plate |
+| L. A. Viterna and R. D. Corrigan, *Fixed pitch rotor performance of large horizontal axis wind turbines*, NASA CP-2230 (1982), 69–85, NTRS 19830010962 | public domain, a work of the US government | a stalled plate's drag broadside, 1.11 + 0.018 of the aspect ratio: 1.149 for this wing's 2.16 |
+| X. Ortiz, D. Rival and D. Wood, "Forces and moments on flat plates of small aspect ratio with application to PV wind loads and small wind turbine blades", *Energies* 8(4) (2015), 2438–2453 | CC BY 4.0; facts only, nothing copied | the check on that number, 1.08 to 1.10 measured at aspect ratios 1.7 to 2.5; that the centre of pressure walks aft with the attack, from 0.42 of the chord at 40° to 0.50 at 90, which our arm's walk follows |
+| L. T. Nguyen, M. E. Ogburn, W. P. Gilbert, K. S. Kibler, P. W. Brown and P. L. Deal, *Simulator study of stall/post-stall characteristics of a fighter airplane with relaxed longitudinal static stability*, NASA TP-1538 (1979), NTRS 19800005879 | public domain, a work of the US government | how a fighter's controls fade past the stall, read off: its roll control to a third by 40° of attack and a fifth by 60, its rudder to a fifth by 50 and nothing by 60; ours fade alike. Its fins turning the nose from the wind past 30° is not taken (`INVARIANTS.md`, GV2) |
+| C. E. Brown, *The reversibility theorem for thin airfoils in subsonic and supersonic flow*, NACA Report 986 (1950), NTRS 19930092046 | public domain, a work of the US government | that a wing flown backward keeps its lift's slope; we take it for the attached part only, with no vortices |
+| D. S. Miller and R. M. Wood, *Lee-side flow over delta wings at supersonic speeds*, NASA TP-2430 (1985), NTRS 19850021609 | public domain, a work of the US government | that where the flow square to the edge passes Mach 1 the rolled-up vortex gives way: why the entry keeps the air it had |
+| A. H. Craven and A. J. Alexander, *An investigation of vortex breakdown at Mach 2*, College of Aeronautics Note Aero 158 (1963) | known to us by its abstract only | that a burst has been seen at Mach 2: why the fade from Mach 1 to 1.5 is called a choice |
+| J. S. Orme, R. Hathaway and M. D. Ferguson, *Initial flight test evaluation of the F-15 ACTIVE axisymmetric vectoring nozzle performance*, NASA/TM-1998-206558, NTRS 19980228162 | public domain, a work of the US government | that a nozzle turning 20° any way has flown |
+| K. W. Iliff and K.-S. C. Wang, *Flight-determined subsonic longitudinal stability and control derivatives of the F-18 High Angle of Attack Research Vehicle (HARV) with thrust vectoring*, NASA/TP-97-206539 (1997), NTRS 19980007172; J. T. Bosworth and P. C. Stoliker, *The X-31A quasi-tailless flight test results*, NASA TP-3624 (1996), NTRS 19960029101 | public domain, works of the US government | how fast such hardware moves, 80°/s and 60°/s: ours moves at 80 |
+| S. A. Snell, D. F. Enns and W. L. Garrard, "Nonlinear inversion flight control for a supermaneuverable aircraft", *Journal of Guidance, Control, and Dynamics* 15(4) (1992), 976–984 | the paper's method; cited, not read past its abstract | that dynamic inversion, which the sketch's rate loop already was, is a way to fly past the stall |
+| W. B. Herbst, "Future fighter technologies", *Journal of Aircraft* 17(8) (1980), 561–566, and "Dynamics of air combat", 20(7) (1983), 594–598 | the papers' idea; cited, not read past their abstracts | that turning past the stall on thrust buys room; the test's comparison is ours |
+| M. Goman and A. Khrabrov, "State-space representation of aerodynamic characteristics of an aircraft at high angles of attack", *Journal of Aircraft* 31(5) (1994), 1109–1115 | the paper's method | not used: the lag we say we leave out (`INVARIANTS.md`, GV1) |
+| this project | — | the share of the wing a burst leaves, x²; how the push's arm walks; the damping past the stall; the fins' shadow; the surfaces' last fifth, third and tenth; the limits, the rates and gains, the hang and the way back; the page's instrument and camera; the display's programme, its captions and the coach's words. The figures are called what they are; "cobra" and "tail slide" are common words for them, and no person's or programme's name is used |
+
+The craft is a sketch's. Nothing here is a real aircraft's data, and no claim is made for any.
 
 #### Rigour
 

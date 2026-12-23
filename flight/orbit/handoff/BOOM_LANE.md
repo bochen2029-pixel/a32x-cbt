@@ -7,7 +7,7 @@ drop it at the last merge.
 
 ## 1. State of play
 
-See section 8 (the log and the exact next step). It is the only section that changes often.
+See section 9 (the log and the exact next step). It is the section that changes with every commit.
 
 ## 2. The brief, as given (it stays in force)
 
@@ -186,45 +186,50 @@ sphere; distances measured on the ground).
 
 ## 7. Files
 
-| file | what | state |
-|---|---|---|
-| `core/orbit_boom.h`, `core/boom_state.h`, `core/exports/boom.txt` | the contract (its first ten readouts are the contracts commit's), the state, the exports | built |
-| `core/boom_ray.h`, `core/boom_ray.cpp` | rays, ray tubes, the shape, the shocks | built |
-| `core/boom.cpp` | the observer: Mach 1, the buffet, the ears, the footprint | built |
-| `test/test_boom.cpp` | 22 tests, all green native | built; each still to be shown able to fail |
-| `web/src/boom-hud.js` | the readouts' names, the ears' block | built |
-| `web/src/boom-math.js` | the way flown, the fronts, the vapour, the shake, the words; no browser | built; its tests to write |
-| `web/src/boom-draw.js` | the fronts (refraction of a copy of the frame), the ripple, the vapour, the dust, the ground line | built, being tuned by eye |
-| `web/src/boom-view.js` | the event: time held, the flank camera that lets go, the spectator, the shake, the words | built, being tuned by eye |
-| `web/src/boom-tone.js`, `web/src/boom-sound.js` | the waves as numbers; the players | built |
-| `web/test/boom-sound.test.mjs` | the waves, and the renders measured (`BOOM_WAV=<folder>` keeps the wavs) | green |
+| file | what |
+|---|---|
+| `core/orbit_boom.h`, `core/boom_state.h`, `core/exports/boom.txt` | the contract (its first ten readouts are the contracts commit's), the state, the exports |
+| `core/boom_ray.h`, `core/boom_ray.cpp` | rays, ray tubes, the shape (tables AREA and PLAN, from `craft-shape.js`), the shocks |
+| `core/boom.cpp` | the observer: Mach 1, the buffet, the ears, the footprint |
+| `test/test_boom.cpp` | 22 tests, each shown able to fail |
+| `web/src/boom-hud.js` | the readouts' names, the ears' block |
+| `web/src/boom-math.js` | the way flown, the fronts, the vapour, the craft as the cloud sees it (`sections`, `finPlates`), the shake, the words; no three.js, no browser |
+| `web/src/boom-draw.js` | the fronts (refraction of a copy of the frame), the ripple, the vapour, the dust, the ground line |
+| `web/src/boom-view.js` | the event: time held, the flank camera that lets go, the spectator, the shake, the words |
+| `web/src/boom-tone.js`, `web/src/boom-sound.js` | the waves as numbers; the players |
+| `web/test/boom.test.mjs`, `boom-sound.test.mjs`, `boom-page.test.mjs` | the sums; the sound rendered and measured (`BOOM_WAV=<folder>` keeps the wavs); the first crossing and the ground view in the real page |
+| `web/tools/boom-shoot.mjs`, `boom-pilot.mjs` | the event shot frame by frame (`--only climb,low,cockpit,cabin,ground,runway,home`); a pilot for the low pass |
+
+**A craft redrawn** (`craft-shape.js`) moves `AREA` and `PLAN` in `boom_ray.cpp`: `boom.test.mjs` fails and prints the first
+station that is off; make the tables again as that test reckons them, then measure again what the README says.
 
 **Touched outside our ownership (list them in the report)**: `core/wind.cpp` and `internal.h` (`windMean`, `boomHash`);
-`CMakeLists.txt` (one line: `boom_ray.cpp`); `test/test_invariants.cpp` (the digest folds `boomHash`); `web/src/main.js`
-and `features.js` (three hooks: `slow(ctx)`, `pose(ctx, base, ...)`, `over(ctx)`; the shown time rate); `web/src/sound.js`
-(`this.limiter`, and its own boom only where `ctx.boom` is not).
+`test/test_invariants.cpp` (the digest folds `boomHash`); `web/src/main.js` and `features.js` (three hooks: `slow(ctx)`,
+`pose(ctx, base, ...)`, `over(ctx)`; the shown time rate); `web/src/sound.js` (`this.limiter`, and its own boom only where
+`ctx.boom` is not); the README's keys table and sound section.
 
-## 8. What the flights do (measured, native, no wind)
+## 8. What the flights do (measured, native, no wind unless said)
 
 - The crew's climb goes up through Mach 1 at 98.9 s, 7,455 m, 239.8 K, 310.4 m/s, 27.0 kPa, nose 51 degrees up (not the
   110 s and 10 km of the brief). Buffet at its worst there 0.095 g rms at 92 s.
 - It climbs so steeply that nothing comes down to the ground before 199.5 s (Mach 2.1, 41.8 km up). The first ray lands
-  about 92 km down the track, 5.5 minutes after it left; the nearest at 85 km, where the two families meet, with a
-  focus (60 Pa against 30). As Apollo's (TP-1122's sample 3).
-- The flight home goes down through Mach 1 at 6,902.8 s, 23.2 km up and 78 km from the field. Its last ray to the ground
-  comes down about 43 km from the field: **the runway hears no boom on this flight**, and the brief's "people at the
-  runway hear it" is not what this trajectory does. So the spectator of the way home stands under the path, where 34 Pa
-  and 0.37 s come down (at Mach 1.5 to 2.5, 30 km up); told the integrating session in the report.
+  100 km on at 553 s; the nearest at 85 km, where the two families meet, 1.7 times as strong. As Apollo's (TP-1122's sample 3).
+- The flight home goes down through Mach 1 at 6,902.8 s, 23.2 km up and 78 km from the field. In still air the last ray grazes
+  the ground 24.6 km short of the field (left at Mach 1.05, 11 Pa): **the runway hears no boom**, which is not what the brief
+  supposed. On five of six windy days (seeds 3, 5, 33 at strength 1, 7 at 2, 11 at 3; not 21 at 2) a faint one does: 0.2 to 5.7 Pa,
+  0.32 s, from the north-west, 411 to 509 s before the touchdown. So the spectator of the way home stands under the path,
+  where 34 Pa and 0.37 s come down (at Mach 1.5 to 2.5, 30 km up).
 
 ## 9. Log and next step
 
-- 2026-12-23, 21:31: the core built; `orbit_run 10 760` still 7b2cae00. 21:40: its tests, ctest native 238 of 238.
-- 21:50: the page draws the event. First frames looked at (scratch only): the vapour cone, the two rings running out from
-  the bow and the tail as the camera lets go, the words. 22:05: the sound, rendered offline and measured.
-- **How the frames are shot** (scratch `work/shoot.cjs`, lost with the machine): Playwright, `?q=low&res=fixed&at=93`,
-  `orbitSketch.state.warp = 0`, then `orbitSketch.core.step(n)` and two animation frames for each drawn frame, a few steps at a
-  time so that the page's own history of the craft fills. A low pass: take the controls (`core.auto(0)`), full throttle, a
-  height and heading hold through `ctx.input.hands`; from 17C at 300 m it is through Mach 1 at 38 s.
-- **Next**: the ground view looked at and tuned; `web/test/boom.test.mjs` (area table against craft-shape.js, readouts'
-  names, the fronts against the core's ears, the vapour, the shake bounded, the time held); each core test shown able to
-  fail; ctest wasm; every page test; README, INVARIANTS, provenance; speed at low; the two subagents; the report.
+- 2026-12-23, 21:31: the core built. 21:50: the page draws the event. 22:05: the sound, rendered and measured.
+- 22:19: README, INVARIANTS (O24, O25, G29 to G32; ring-air has O20 to O23 and G24 to G28 on its own branch), provenance.
+  Each core test shown able to fail. ctest 271 of 271 native, 271 of 271 WebAssembly.
+- 22:30: `origin/orbit-sketch` merged (a2eb90a: the new craft, the Earth from real heights, the open Ring). It had already merged
+  this lane's bdd44b9. The core's area tables and the cloud's cut-outs made again for the new craft.
+- **WebAssembly's targets** are `orbit_core_js` and `orbit_core_plainjs` (not the files' names): a page built on a stale module
+  says "failed" in its status line.
+- Two fresh reviewers were set on it (one on the physics, one on the frames).
+- **Next**: what the reviewers find; every page test on the merged head; the low tier's frame time and the core's cost of
+  watching; the README's numbers measured again with the new craft; the first report to the integrating session. Then: spray
+  over water and dust by the new country's ground (`earth-country.js`), the event at the high tier, later crossings.

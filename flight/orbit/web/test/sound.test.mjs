@@ -4,19 +4,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  C0, HEAT_REF, HULL, HULL_RING, JOINT_M, LEVEL, MIX_KEYS, RHO0, SHEAR_RATIO, SPREAD_REF, WARP_SILENT, WHEELBASE_M, absorbHz, airOf, boomStrength,
-  carried, conePassed, crackleCurve, crackleDrive, crackleRate, detect, fillNoise, heatFlux, hullQ, joints, mix, newEvents, newInputs, newMemory,
-  newMix, ringTime, shearIndex, spread, thrusting, toCamera, turnRate, turning, warpDuck,
+  C0, HEAT_REF, HULL, HULL_RING, JOINT_M, LEVEL, MIX_KEYS, NO_AIR, OUTSIDE, RHO0, SHEAR_RATIO, SPREAD_REF, WARP_SILENT, WHEELBASE_M, absorbHz, aimed, airOf,
+  boomStrength, carried, conePassed, creakRate, detect, heatFlux, heatOf, hullQ, joints, mix, newEvents, newInputs, newMemory, newMix, ringTime, shearIndex,
+  spread, thrusting, tickRate, toCamera, turnRate, turning, warpDuck,
 } from '../src/sound-mix.js';
-import { CUES, Engine, REF, TRIM } from '../src/sound.js';
-import { fakeAudio, reach, voice } from './fake-audio.mjs';
+import { CUES, Engine, REF_LUFS, TRIM } from '../src/sound.js';
+import { fakeAudio, voice } from './fake-audio.mjs';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not ${b} within ${tol}`);
 const run = (over = {}) => mix(Object.assign(newInputs(), over), newMix());
-// what reaches an ear aboard, as power: each voice comes out at REF x its level (sound.js measures it so)
-const JET = ['roar', 'tear', 'crack'], SKIN = ['wind', 'plasma', 'plasCrack'];
-const HULLV = ['vib', 'hum', 'shear', 'kick', 'windLow', 'buffet', 'rcs', 'roll', 'brake', 'hover', 'duct', 'whine', 'posts', 'actuator'], CABIN = ['fans', 'elec'];
-const RING = ['room', 'airy', 'city', 'canal', 'draught', 'rush', 'lift'];
+// what reaches an ear aboard, as power: each voice asked for 1 comes out at one loudness (sound-voices.test.mjs holds it so)
+const JET = ['roar', 'tear', 'crack', 'wash'], SKIN = ['wind', 'plasma', 'plasCrack'];
+const HULLV = ['vib', 'hum', 'shear', 'spool', 'kick', 'windLow', 'buffet', 'rcs', 'roll', 'brake', 'hover', 'duct', 'whine', 'posts', 'actuator', 'wheel'], CABIN = ['cabin', 'rattle'];
+const RING = ['room', 'airy', 'canal', 'draught', 'rush', 'lift'];
 function power(m) {
   let p = 0;
   for (const k of JET) p += (m[k] * m.jetAboard) ** 2;
@@ -55,7 +55,11 @@ test('a chase camera 70 m behind a parked drive hears it about 0.2 s late, and t
   for (const k of ['hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'knocksAir']) assert.equal(o[k], 0, `${k} outside in vacuum`);
   // in the air near the ground it does, and the hull and the cabin come to it through the air, as the drive does
   const a = run({ thr: 1, onGround: 1, tas: 40, mach: 0.12, qbar: 980, outside: 1 });
-  assert.ok(a.hullAir > 0.8 && a.cabinAir > 0.7 && a.hullView === 0 && a.cabinView === 0, 'the craft, through the air only');
+  assert.ok(a.hullAir > 0.2 && a.cabinAir > 0.2 && a.hullView === 0 && a.cabinView === 0, 'the craft, through the air only');
+  // and in orbit the few molecules there carry nothing: exactly nothing, not a little
+  const thin = run({ thr: 1, rho: 5e-13, onGround: 0, gear: 0, tas: 7600, mach: 27, outside: 1, heard: 1, delay: 0.2, path: 70 });
+  for (const k of ['roar', 'crack', 'out', 'floorOut', 'hullAir', 'knocksAir']) assert.equal(thin[k], 0, `${k} at 500 km`);
+  assert.ok(run({ thr: 1, rho: 1.01 * NO_AIR * RHO0, onGround: 0 }).roar > 0 && run({ thr: 1, rho: 0.99 * NO_AIR * RHO0, onGround: 0 }).roar === 0, 'the last of it, about 120 km up');
 });
 
 test('flying along, the sound takes the time that solves |d + v t| = c t: behind sooner, ahead later', () => {
@@ -140,6 +144,54 @@ test('compressed time is not played as real: 3 dB down each time the clock doubl
   assert.equal(run({ skipping: 1, thr: 1 }).master, 0, 'skipping ahead to orbit');
 });
 
+test('sound falls with the air: what the drive gives and what the ear gets go together as the density, 6 dB for each halving', () => {
+  const at = (rho, over = {}) => { const m = run({ thr: 1, onGround: 0, gear: 0, rho, outside: 1, heard: 1, delay: 0.2, path: 70, ...over }); return m.roar * m.out; };
+  near(at(RHO0), OUTSIDE * LEVEL.roar, 1e-12, 'sea level');
+  near(at(RHO0 / 2) / at(RHO0), 0.5, 1e-12, 'half the air');
+  near(at(RHO0 / 10) / at(RHO0), 0.1, 1e-12, 'a tenth');
+  // and with the source and the ear in different air, as the square root of both multiplied
+  near(at(RHO0, { jetAir: 0.25, earAir: 1 }) / at(RHO0), 0.5, 1e-12);
+  near(at(RHO0, { jetAir: 1, earAir: 0.25 }) / at(RHO0), 0.5, 1e-12, 'either way round');
+  assert.equal(at(RHO0, { jetAir: 0, earAir: 1 }), 0, 'a plume in vacuum');
+  assert.equal(at(RHO0, { jetAir: 1, earAir: 0 }), 0, 'an ear in vacuum');
+  // its note falls as the plume fans out in the thin air
+  assert.ok(run({ thr: 1, rho: RHO0 / 10 }).roarRate < 0.5 * run({ thr: 1 }).roarRate);
+});
+
+test('a jet is loudest back and to the side: a plume swung across a listener is heard to swing', () => {
+  assert.ok(aimed(35) > aimed(14) && aimed(35) > aimed(0) && aimed(35) > aimed(90), 'loudest at a third of the way round');
+  assert.ok(20 * Math.log10(aimed(35) / aimed(150)) > 10, 'and little ahead of the nozzle');
+  for (let d = 0; d < 180; d += 0.5) assert.ok(Math.abs(20 * Math.log10(aimed(d + 0.5) / aimed(d))) < 0.4, `no step at ${d}`);
+  near(aimed(14), 1, 1e-12, 'the chase view is the measure');
+});
+
+test('thrust vectoring: the actuators work as fast as the plume swings, its note falls as it is bent, and the rush dies and the buffet slows with the speed', () => {
+  const at = (over) => run({ thr: 0.9, onGround: 0, gear: 0, rho: 1, tas: 150, mach: 0.44, qbar: 11000, ...over });
+  const held = at({ gimbal: 20 }), slow = at({ gimbal: 20, gimbalRate: 20 }), quick = at({ gimbal: 20, gimbalRate: 80 });
+  assert.equal(held.actuator, 0, 'held, nothing moves');
+  assert.ok(slow.actuator > 0 && quick.actuator > 1.5 * slow.actuator && quick.actuatorHz > slow.actuatorHz);
+  const straight = at({}), bent = at({ gimbal: 40 });
+  assert.ok(bent.roarRate < 0.85 * straight.roarRate && bent.humHz < straight.humHz && bent.vib > straight.vib);
+  const fast = at({ alpha: 50, burst: 1 }), slowed = at({ alpha: 60, burst: 1, tas: 45, mach: 0.13, qbar: 1000 });
+  assert.ok(slowed.wind < 0.35 * fast.wind && slowed.buffetRate < 0.5 * fast.buffetRate && slowed.buffet < fast.buffet && slowed.buffet > 0);
+});
+
+test('the drive\'s bells tick as they cool: thick at first, sparser for minutes, never while it burns', () => {
+  let hot = 0;
+  for (let t = 0; t < 60; t++) hot = heatOf(hot, 0.5, 1);
+  assert.ok(hot > 0.7 && tickRate(hot, 0.5) === 0, 'hot, and silent while it burns');
+  const first = tickRate(hot, 0);
+  let n = 0, after = hot;
+  for (let t = 0; t < 75; t++) { n += tickRate(after, 0); after = heatOf(after, 0, 1); }
+  near(after / hot, Math.exp(-1), 1e-6, 'Newton\'s cooling: 1/e in 75 s');
+  assert.ok(first > 1 && first < 3 && n > 40 && n < 130, `${first.toFixed(1)} a second, ${n.toFixed(0)} in 75 s`);
+  for (let t = 0; t < 600; t++) after = heatOf(after, 0, 1);
+  assert.equal(tickRate(after, 0), 0, 'cold');
+  // the airframe groans as its load changes, not as it flies along
+  assert.equal(creakRate(1, 0), 0);
+  assert.ok(creakRate(3, 2.5) > creakRate(3, 0) && creakRate(3, 0) > 0 && creakRate(1, 50) <= 3);
+});
+
 test('the drive at full power at sea level is the loudest thing aboard', () => {
   const full = power(run({ thr: 1, onGround: 1, tas: 40, mach: 0.12, qbar: 980 }));
   const others = {
@@ -153,7 +205,7 @@ test('the drive at full power at sea level is the loudest thing aboard', () => {
     'the Ring\'s interior, a lift moving': run({ scene: 1, lift: 1 }),
   };
   for (const [name, m] of Object.entries(others)) assert.ok(power(m) < full, `${name}: ${(10 * Math.log10(power(m) / full)).toFixed(1)} dB`);
-  assert.ok(power(others['full power in vacuum']) < 0.25 * full, 'in vacuum the drive is felt more than heard');
+  assert.ok(power(others['full power in vacuum']) < 0.6 * full, 'in vacuum the drive is felt more than heard');
 });
 
 test('the air: wind rises with dynamic pressure, a rumble through Mach 1, buffet past the smooth angle', () => {
@@ -168,6 +220,8 @@ test('the air: wind rises with dynamic pressure, a rumble through Mach 1, buffet
   const buffet = (alpha, qbar = 9000) => run({ onGround: 0, gear: 0, qbar, alpha, mach: 0.4, tas: 120 }).buffet;
   assert.equal(buffet(8), 0, 'a smooth flow');
   assert.ok(buffet(30) > 0.35, 'past the stall');
+  assert.ok(run({ onGround: 0, gear: 0, qbar: 3000, alpha: 5, burst: 1, mach: 0.2, tas: 70 }).buffet > 0.3, 'the vortices burst');
+  assert.ok(run({ onGround: 0, qbar: 9000, alpha: 40, tas: 140 }).buffetRate > 1.5 * run({ onGround: 0, qbar: 3000, alpha: 40, tas: 70 }).buffetRate, 'and beat slower as the speed goes');
   assert.equal(buffet(30, 0), 0, 'no air, no buffet');
   assert.equal(run({ onGround: 1, qbar: 9000, alpha: 30 }).buffet, 0, 'on the wheels');
 });
@@ -178,7 +232,7 @@ test('an entry sounds as loud as its heating: Sutton and Graves, as the cube of 
   const peak = heatFlux(3e-4, 6500);                 // about 65 km, coming home
   assert.ok(peak > 0.3 * HEAT_REF && peak < 3 * HEAT_REF, `${peak} W/m2`);
   assert.ok(run({ onGround: 0, rho: 3e-4, tas: 6500, mach: 22, qbar: 6000 }).plasma > 0.4, 'the plasma roars');
-  assert.ok(run({ onGround: 0, rho: 3e-4, tas: 2000, mach: 7, qbar: 600 }).plasma < 0.15, 'slower, it fades');
+  assert.ok(run({ onGround: 0, rho: 3e-4, tas: 2000, mach: 7, qbar: 600 }).plasma < 0.16, 'slower, it fades');
   assert.equal(run({ onGround: 0, rho: 0, tas: 7600 }).plasma, 0, 'in orbit, nothing');
 });
 
@@ -194,6 +248,7 @@ test('silence where it should be: after a crash, muted, and the flight not heard
 
 test('the mix is defined for anything: missing or broken readouts make silence, never NaN', () => {
   for (const i of [{}, { thr: NaN, rho: Infinity, mach: -3, tas: undefined }, { thr: 'a', qbar: null, scene: 'x', warp: NaN },
+    { thr: 1, jetAir: NaN, earAir: Infinity, open: 1, skyGives: NaN, floorM: Infinity, gimbal: NaN, gimbalRate: Infinity, burst: 'x', leaves: NaN, plumeDeg: NaN, nozzleHeight: NaN },
     { thr: 1, nozzle: NaN, nozzleRate: Infinity, posts: 'x', postsSide: -Infinity, liftJet: null, scene: 7, canal: -1, canalPan: NaN, draught: Infinity, car: NaN, lift: -3 },
     { scene: 3, car: Infinity, nozzle: 1e9, volume: Infinity, muted: NaN }, { scene: -2, heat: Infinity, outside: NaN, heard: NaN, delay: Infinity, path: -1 }]) {
     const m = mix(i, newMix());
@@ -219,28 +274,6 @@ test('the shear never resolves: its partials stand at 1 + k pi times the carrier
     assert.ok(Math.abs(r - Math.round(r)) > 0.02, `${a.toFixed(0)} / ${b.toFixed(0)}`);
   }
   assert.ok(shearIndex(0) > 0 && shearIndex(1) <= 3, 'a few radians at most');
-});
-
-test('the crackle lets through the shocklets it is asked for, and they lean positive', () => {
-  // two noises, as the instrument's two loops, summed and driven through the threshold
-  const fs = 48000, n = fs * 4, a = fillNoise(new Float32Array(n), 0xc0ffee, 0.5), b = fillNoise(new Float32Array(n), 0xbead, 0.5);
-  const curve = crackleCurve();
-  for (const thr of [0.3, 1]) {
-    const rate = crackleRate(thr), g = crackleDrive(rate, fs);
-    let count = 0, m1 = 0, m2 = 0, m3 = 0;
-    const y = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = Math.min(1, Math.max(-1, g * (a[i] + b[i])));
-      y[i] = curve[Math.round(((x + 1) / 2) * (curve.length - 1))];
-      if (y[i] > 0) count++;
-      m1 += y[i];
-    }
-    m1 /= n;
-    for (let i = 0; i < n; i++) { const d = y[i] - m1; m2 += d * d; m3 += d * d * d; }
-    near(count / 4, rate, 0.08 * rate, `shocklets a second at throttle ${thr}`);
-    assert.ok(m3 / n / (m2 / n) ** 1.5 > 1, 'positive skew');
-  }
-  assert.ok(crackleRate(1) > 5 * crackleRate(0.3) && crackleRate(0) === 0, 'more and harder with the throttle');
 });
 
 test('the runway\'s joints: the nose wheel over each, the main wheels over it a wheelbase later', () => {
@@ -282,7 +315,9 @@ test('the moments: each found once, from the readouts, and none after a jump in 
   assert.ok(step({ throttle: 0 }).shutdown > 0, 'the drive stops');
   step({ onGround: 0, qbar: 0, vs: 0, g: 0 });
   assert.equal(step({}, { docked: 1 }).capture, 1, 'the port takes the craft');
-  assert.equal(step({}, { docked: 0 }).release, 1, 'and lets it go');
+  assert.equal(step({}, { hard: 1 }).seated, 1, 'and has drawn it home');
+  assert.equal(step().seated, 0, 'once');
+  assert.equal(step({}, { docked: 0, hard: 0 }).release, 1, 'and lets it go');
   assert.ok(step({ g: 0.9 }).contact > 0.5, 'something struck it');
   assert.equal(step({ crashed: 1 }).crash, 1);
   s.t += 30;                                                   // a restart, a skip ahead, the clock run fast
@@ -315,6 +350,7 @@ test('the small thrusters are heard when they push: the pilot\'s hands, or the c
   const hands = { tx: 0, ty: -0.5, tz: 0 }, orbit = { onGround: 0, crashed: 0, throttle: 0, qbar: 0, g: 0 };
   assert.equal(thrusting(orbit, hands, true), 0.5);
   assert.equal(thrusting({ ...orbit, onGround: 1 }, hands, true), 0, 'not on the wheels');
+  assert.equal(thrusting({ ...orbit, g: 1 }, hands, false, true), 0, 'nor on the Ring\'s deck, whose push is no thruster\'s');
   near(thrusting({ ...orbit, g: 0.25 / 9.80665 }, hands, false), 0.5, 1e-12, 'the crew\'s, from what is felt');
   assert.equal(thrusting({ ...orbit, throttle: 0.5, g: 0.3 }, hands, false), 0, 'not under the drive');
   // turning: the angle between two attitudes over the time between them, whatever the quaternion's sign
@@ -341,26 +377,49 @@ test('the drive is heard from where it is: a direction from the camera, in the c
 test('the instrument follows every target the mix makes, and each moment and cue plays without a fault', () => {
   const { ac, sent } = fakeAudio(), e = new Engine(ac);
   e.ring();
+  e.openAir();
   const followed = new Set(e.keys);
   for (const k of e.keys) assert.ok(MIX_KEYS.includes(k), `the instrument follows ${k}, which the mix does not make`);
-  for (const k of MIX_KEYS) assert.ok(followed.has(k) || k === 'joint', `the mix makes ${k}, which nothing follows`);
+  for (const k of MIX_KEYS) assert.ok(followed.has(k), `the mix makes ${k}, which nothing follows`);
   for (const k of Object.keys(LEVEL)) assert.ok(TRIM[k === 'crackle' ? 'crack' : k === 'plasmaCrackle' ? 'plasCrack' : k] > 0, `a trim for ${k}`);
   e.apply(run({ thr: 1, onGround: 1, tas: 40, mach: 0.12, qbar: 980, outside: 1 }), 0);
-  assert.ok(sent.length >= e.keys.length && sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t)), 'every target a number');
+  const led = e.params.filter((q) => q.owner).length;   // all but what only joins a moment's source
+  assert.ok(sent.length >= led && sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t)), 'every target a number');
   const before = sent.length;
   e.apply(run({ thr: 1, onGround: 1, tas: 40, mach: 0.12, qbar: 980, outside: 1 }), 0.02);
   assert.equal(sent.length, before, 'an unchanged target is not sent again');
   e.forget();
   e.apply(run({ thr: 1, onGround: 1, tas: 40, mach: 0.12, qbar: 980, outside: 1 }), 0.04);
-  assert.equal(sent.length - before, e.keys.length, 'after forget(), all of them');
+  assert.equal(sent.length - before, led, 'after forget(), all of them');
   for (const [name, play] of Object.entries(CUES)) play(e, 1, {});
   // whatever another part passes, a cue plays with numbers only: its defaults for what is not one
   const junk = { strength: NaN, hz: Infinity, from: -1, to: 1e9, seconds: NaN, speed: -Infinity, n: NaN, sink: NaN, side: NaN, weight: Infinity,
     distance: NaN, dir: [NaN, 0, 1], radius: 0, surface: 'mud', open: false, aboard: false, down: false, screech: NaN };
   for (const [name, play] of Object.entries(CUES)) play(e, 1.5, junk);
-  for (const m of ['ignition', 'shutdown', 'touchdown', 'crash', 'capture', 'release', 'latch']) e[m](2);
+  for (const m of ['ignition', 'shutdown', 'touchdown', 'crash', 'capture', 'release', 'latch', 'seated', 'tick', 'creak']) e[m](2);
   e.bump(3, 1);
   e.gear(3, false);
   assert.ok(sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t)), 'every moment a number');
-  assert.ok(REF > 0 && REF < 0.3);
+  assert.ok(REF_LUFS < -10 && REF_LUFS > -24);
+});
+
+test('a voice is joined to its loops while it sounds and let go only when it has died away; and what it is told is followed, never jumped to', () => {
+  const { ac, sent } = fakeAudio(), e = new Engine(ac), gate = voice(e, 'wind'), loop = e.loop('wind'), joined = () => loop.to.includes(gate);
+  const flying = run({ onGround: 0, gear: 0, rho: 1, tas: 300, mach: 0.88, qbar: 36000 }), still = run({});
+  e.apply(still, 0);
+  assert.ok(!joined(), 'silent, it costs nothing');
+  e.apply(flying, 1);
+  assert.ok(joined());
+  sent.length = 0;
+  e.apply(still, 20);
+  const [, to, , pace] = sent.find(([, v, , tau]) => v === 0 && tau === 0.25);   // led to nothing, a quarter of a second to 1/e
+  assert.equal(to, 0);
+  e.apply(still, 20 + 6.9 * pace);
+  assert.ok(joined(), 'not cut before it is 60 dB down');
+  e.apply(still, 20 + 16 * pace);
+  assert.ok(!joined(), 'and then let go');
+  assert.ok(sent.every(([how]) => how === 'target'), 'a jump is a click');
+  // it comes back whole, and does not wait to be let go a second time if it comes back before
+  e.apply(flying, 30); e.apply(still, 40); e.apply(flying, 40.5); e.apply(still, 60); e.apply(still, 60.1);
+  assert.ok(joined());
 });

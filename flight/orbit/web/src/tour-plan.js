@@ -1,12 +1,16 @@
 // The tour's plan: the whole loop in one button, for whoever has no stick. Runway, the climb through the
-// air, the guidance above it, orbit, the crew's docking at the hub, a look inside the Ring, and the flight
-// home to a stop on 17C. Each stage says what to command on the way in, how fast time runs and from
-// where to look, what to say, and when it is done. The tour is a director, not a pilot: it flies only
-// through the crew's own modes, as a person pressing the buttons would. Pure (no page, no drawing), so a
-// test can run it on made-up states. MIT.
+// air, the guidance above it, orbit, the crew's docking at the hub, a look inside the Ring, the autoland down into
+// it, and the flight home to a stop on 17C; and a short one, of the approach and the landing alone. Each stage says
+// what to command on the way in, how fast time runs and from where to look, what to say, and when it is done. The
+// tour is a director, not a pilot: it flies only through the crew's own modes, as a person pressing the buttons
+// would. Pure (no page, no drawing), so a test can run it on made-up states. MIT.
 
+import { AL_PH, wavedText } from './autoland-hud.js';
+import { deckNoon } from './autoland-math.js';
+import { AUTO } from './core.js';
 import { DECK_PH } from './deck-hud.js';
 import { DPH } from './dock-hud.js';
+import { fmtDistance } from './hud.js';
 
 // orbit_return.h's OC_RET_PH_*, as return-view.js's RET_PH has them (that module draws, so it is not
 // imported here; tour.test.mjs holds the two equal to the header)
@@ -19,18 +23,75 @@ const restart = (s) => (s.touch ? 'RESTART' : 'Backspace');   // a phone has no 
 
 // what the tour reads, from the page's blocks, in one flat record
 export function snapshot(core, walking, wall, extra = {}) {
-  const s = core.s, d = core.dock || {}, r = core.ret || {}, k = core.deck || {};
+  const s = core.s, d = core.dock || {}, r = core.ret || {}, k = core.deck || {}, a = core.autoland || {}, o = core.ringAir || {};
   return {
     t: s.t, phase: Math.round(s.phase), auto: Math.round(s.auto), crashed: s.crashed > 0.5, onGround: s.onGround > 0.5,
-    alt: s.alt, tas: s.tas, mach: s.mach, qbar: s.qbar, g: s.g, vorb: s.vorb, apo: s.apo, peri: s.peri, ringRange: s.ringRange,
+    alt: s.alt, tas: s.tas, mach: s.mach, qbar: s.qbar, g: s.g, vorb: s.vorb, apo: s.apo, peri: s.peri, ringRange: s.ringRange, portRange: s.portRange ?? 1e9,
     docked: d.docked > 0.5, dockPhase: Math.round(d.phase || 0), dockRange: d.range ?? 1e9, closing: d.closing ?? 0,
     retPhase: Math.round(r.phase || 0), dv: r.dv ?? 0, togo: r.togo ?? 0, heat: r.heat ?? 0, heatPeak: r.heatPeak ?? 0,
     load: r.load ?? 0, tdAlong: r.tdAlong ?? 0, tdSink: r.tdSink ?? 0, tdOff: r.tdOff ?? 0, stopAlong: r.stopAlong ?? 0,
     deckPhase: Math.round(k.phase || 0), deckHeight: k.height ?? 0, deckG: k.apparentG ?? 0, nozzle: k.nozzle ?? 0,
     deckAlong: k.along ?? 0, deckSink: k.tdSink ?? 0, deckOff: k.tdOff ?? 0, deckVerdict: Math.round(k.tdVerdict || 0),
+    alPhase: Math.round(a.phase || 0), alPad: Math.round(a.pad ?? -1), alToGo: a.toGo ?? 0, alHeight: a.height ?? 0, alSpeed: a.speed ?? 0, alSink: a.sink ?? 0,
+    alPull: a.pull ?? 0, alUsed: a.propUsed ?? 0, alWaved: Math.round(a.waved || 0), open: o.open > 0.5, noon: Number.isFinite(s.sunE) && Number.isFinite(s.ringAxE) ? deckNoon(s) : 0, sigma: o.sigma ?? 0, kPa: (o.pressure ?? 0) / 1000,
     walking, wall, skipping: !!extra.skipping,   // the flight home skipping ahead to its burn (return-view.js)
     touch: !!extra.touch,                        // a touch screen: the buttons' names in the captions
   };
+}
+
+// ---- the autoland, as the tours show it ------------------------------------------------------------------------------
+// Three places to watch from, as a film is cut: behind the craft from the hub to the path and on to the bridge over it; the
+// cockpit for a third of the way, where the curve of the path is plainest; the pad, by a long lens, as the craft comes down
+// through its gates; and behind it again for the last of it, which the eye rides down to the deck.
+export const CUTS = { cockpit: 2400, pad: 1560, behind: 900 };   // m of floor to the pad where the view changes
+export function landingView(s) {
+  if (s.alPhase === AL_PH.final) return s.alToGo > CUTS.cockpit ? 'chase' : s.alToGo > CUTS.pad ? 'cockpit' : s.alToGo > CUTS.behind ? 'from the Ring' : 'chase';
+  return s.alPhase >= AL_PH.depart ? 'chase' : null;
+}
+export function landingWarp(s) {
+  switch (s.alPhase) {
+    case AL_PH.depart: return 4;
+    case AL_PH.capture: return s.alHeight > 1100 ? 5 : 2;   // the coast is long; the push onto the path is worth seeing
+    case AL_PH.transfer: return 100;
+    default: return 1;
+  }
+}
+// When to ask for it, waiting at the hold point: so that the day comes up on the deck while the craft is on the path, and the
+// touch is well inside it. From there the craft meets the path at about 126 s and touches at about 220 (flown); the deck's noon
+// is wanted MORNING seconds after the asking, so its sunrise 35 s before that. (Asked for from the port, how long the way takes
+// goes with how the wheel stands.) The tours wait with time run faster: a day and a night there are only the Ring's turn, 142 s.
+// Where the touch would be by day as it is, the whole tour goes on at once: at 2,199 s of its flight the Ring goes into the
+// Earth's shadow, and it is night all the way round.
+export const MORNING = 205, TURN = 142, WAITING = 12, LASTS = 212, DAY = 32;
+// How long after the deck's noon the touch would be, s, were the autoland asked for now; within DAY of it, it is by day.
+export const lightAt = (s) => { const r = (((LASTS - s.noon) % TURN) + TURN) % TURN; return r > TURN / 2 ? r - TURN : r; };
+const WAIT_CAPTION = ['Waiting for morning', 'The Ring, 10 km across, turning once in 142 s: that is one g at its floor, and a day there 71 s long and a night the same. The craft waits off the hub, on the axis, where nothing weighs anything, for morning on the deck.'];
+const atHold = (s) => s.portRange < 6 && s.ringRange < 2000;
+export const morningCome = (s, ahead) => { const late = (((ahead - s.noon) % TURN) + TURN) % TURN; return late < 9; };   // just past the moment
+
+// What is strange about it and why, in plain words, with the numbers of the moment: a title and a text.
+export function landingCaption(s) {
+  const pull = `${s.alPull.toFixed(2)} g`;
+  switch (s.alPhase) {
+    case AL_PH.transfer: return ['To the approach', 'First to the hold point off the hub. From there the way down is an airliner\'s: a glide path, a decision, a landing. Only the runway is the inside of a wheel.'];
+    case AL_PH.depart: return ['Out into the wheel', 'A push out from the hub, 5 km over the floor. This Ring has no roof: between the bridges at its spokes\' ends the land lies open to the sky.'];
+    case AL_PH.capture:
+      if (s.g < 0.15) return ['Weightless', `The craft drifts out, and the wheel turns past it: the floor goes by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. In orbit everything falls together, and nothing weighs anything but what the wheel carries round.`];
+      return ['Joining the turn', `One long push takes up the floor\'s speed, all but 80 m/s of it: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed toward its floor, and the craft begins to weigh something: ${pull}.`];
+    case AL_PH.final:
+      if (s.alToGo > CUTS.cockpit) return ['The glide path', 'Three degrees down, as at an airport, and yet the pad is above you: the floor curves up ahead, and the path, which keeps to the floor, curves up with it.'];
+      if (s.alToGo > CUTS.pad) return ['From the cockpit', `The craft comes in against the spin, so it goes round slower than the floor and weighs less: ${pull}. The slower it goes over the floor, the faster it goes round with it, and its weight grows to one g.`];
+      return ['From the pad', `${fmtDistance(s.alToGo)} away and not a sound: there is nothing between you and it to carry one. The Ring\'s air lies on its floor 50 m deep, and above that is space.`];
+    case AL_PH.convert:
+      if (!(s.sigma > 0)) return ['The decision point', `${Math.max(0, s.alHeight - 50).toFixed(0)} m over the air. The drive points at the floor already, and the craft slows as a jump jet does, ${s.alSpeed.toFixed(0)} m/s, to stand still over the pad.`];
+      if (s.sigma < 0.97) return ['Into the air', `The air comes up through the hull in a few seconds, ${(s.sigma * 100).toFixed(0)} % of the floor\'s, ${s.kPa.toFixed(0)} kPa, and with it the sound of the drive.`];
+      return ['Into the air', `Sea level\'s air, ${pull}, ${s.alSpeed.toFixed(0)} m/s: slower is heavier, all the way to the hover.`];
+    case AL_PH.hover: case AL_PH.descend:
+      return ['Over the pad', `Standing on the drive at ${pull}, ${Math.max(0, s.alHeight - 3).toFixed(1)} m up. Seen from the stars, the craft and the pad go round together at 221 m/s.`];
+    case AL_PH.landed: return ['On the Ring', `Down at ${s.deckSink.toFixed(2)} m/s, ${Math.abs(s.deckOff).toFixed(1)} m from the middle of the pad, on ${s.alUsed.toFixed(0)} kg of propellant. The weight in the legs is the turn, and nothing else.`];
+    case AL_PH.waveoff: return ['Waved off', `The crew breaks off: ${wavedText(s.alWaved) || 'off the approach'}. It stops over the air, and takes the pad from the hover.`];
+    default: return ['To the deck', 'Let go of the port, the crew backs off to the hold point, 300 m out along the axis. The way down starts there.'];
+  }
 }
 
 // The stages, in order. enter: commands to give, the warp, the view, the walk ('hatch' is the walk command
@@ -39,7 +100,7 @@ export function snapshot(core, walking, wall, extra = {}) {
 // m is the stage's memory: what it has seen (the highest q, where it crossed Mach 1) and when it began.
 export const STAGES = {
   runway: {
-    enter: { commands: ['reset'], warp: 1, view: 'chase' },
+    enter: { commands: ['reset', 'world-open'], warp: 1, view: 'chase' },   // the open Ring, which the autoland flies into: it opens only while the craft is far
     title: 'KDFW, runway 17C',
     act(s, m) {   // the start has the crew flying; if it does not, ask for it once (CREW toggles, so never twice)
       if (m.wall > 0.5 && s.auto !== AUTO_CREW && !m.crewAsked) { m.crewAsked = true; return ['crew']; }
@@ -110,17 +171,25 @@ export const STAGES = {
     text: () => 'One g, from the turn alone, after a lift ride of five and a half minutes (skipped). The floor rises ahead and behind, and meets itself overhead.',
     next: (s, m) => (m.wall > 15 ? 'deck' : null),
   },
-  // Back aboard and let go of the port, the crew lands on the flight deck: out over the open sector, a coast
-  // while the pad comes round, then the approach the owner pictured from Elysium, one burn down the crew's
-  // plan through the roof's gap that takes up the deck's speed, the drive swivelling down as the weight comes
-  // on, and a hover onto the pad.
+  // Back aboard and let go of the port, to the hold point; and there, when it will come down by daylight, the autoland: out into
+  // the wheel, onto the glide path and down it to a pad. Should the core refuse it, the deck crew lands, by its plan of least
+  // propellant, and the tour goes on.
   deck: {
-    enter: { walk: 'stop', view: 'chase', commands: ['dock', 'deck'], warp: 100 },
-    title: 'The flight deck',
-    warp: (s) => (s.deckPhase === DECK_PH.glide ? 5 : s.deckPhase === DECK_PH.hover || s.deckPhase === DECK_PH.descend ? 2 : s.deckPhase === DECK_PH.landed ? 1 : 100),
-    text(s) {
+    enter: { walk: 'stop', view: 'chase', commands: ['dock', 'approach'], warp: 100 },
+    title: (s, m) => (byDeckCrew(s) ? 'The flight deck' : !m.asked && atHold(s) ? WAIT_CAPTION[0] : landingCaption(s)[0]),
+    act(s, m) {
+      if (!m.asked) {
+        if (atHold(s) && m.heldAt === undefined) { m.heldAt = m.wall; m.light = Math.abs(lightAt(s)) <= DAY; }   // by day as it is: on at once
+        if (m.light || (m.heldAt !== undefined ? m.wall > m.heldAt + 6 && morningCome(s, MORNING) || m.wall > m.heldAt + 20 : m.wall > 40)) { m.asked = m.wall; return ['autoland']; }
+      } else if (m.wall > m.asked + 1.5 && !m.crew && s.auto !== AUTO.autoland && s.deckPhase !== DECK_PH.landed) { m.crew = true; return ['deck']; }
+      return [];
+    },
+    warp: (s, m) => (!m.asked ? (atHold(s) ? WAITING : 100) : !byDeckCrew(s) ? landingWarp(s) : s.deckPhase === DECK_PH.glide ? 5 : s.deckPhase === DECK_PH.hover || s.deckPhase === DECK_PH.descend ? 2 : s.deckPhase === DECK_PH.landed ? 1 : 100),
+    view: (s) => (byDeckCrew(s) ? null : landingView(s)),
+    text(s, m) {
+      if (!byDeckCrew(s)) return !m.asked && atHold(s) ? WAIT_CAPTION[1] : landingCaption(s)[1];
       switch (s.deckPhase) {
-        case DECK_PH.glide: return `The final burn, down through the roof's gap onto a runway that is the inside of a wheel: ${Math.abs(s.deckAlong).toFixed(0)} m/s against the deck, the drive swivelled ${s.nozzle.toFixed(0)}° down as the weight comes on: ${s.deckG.toFixed(2)} g.`;
+        case DECK_PH.glide: return `The final burn, down onto a runway that is the inside of a wheel: ${Math.abs(s.deckAlong).toFixed(0)} m/s against the deck, the drive swivelled ${s.nozzle.toFixed(0)}° down as the weight comes on: ${s.deckG.toFixed(2)} g.`;
         case DECK_PH.hover: return `Zero-zero over the pad, ${s.deckHeight.toFixed(0)} m up, at the Ring's one g.`;
         case DECK_PH.descend: return `Down onto the pad: ${s.deckHeight.toFixed(1)} m.`;
         case DECK_PH.landed: return `On the pad. Sinking ${s.deckSink.toFixed(2)} m/s at the touch, ${Math.abs(s.deckOff).toFixed(1)} m from its centre; held down by the spin alone.`;
@@ -128,8 +197,8 @@ export const STAGES = {
         default: return 'Letting go of the port, the crew flies out over the flight deck, the open sector of the band between two spokes.';
       }
     },
-    watch(s, m) { if (s.deckPhase === DECK_PH.landed && m.landedAt === undefined) m.landedAt = m.wall; },
-    next: (s, m) => (m.landedAt !== undefined && m.wall > m.landedAt + 8 ? 'liftoff' : null),
+    watch(s, m) { if (s.deckPhase === DECK_PH.landed && m.landedAt === undefined && m.wall > 1) m.landedAt = m.wall; },
+    next: (s, m) => (m.landedAt !== undefined && m.wall > m.landedAt + 11 ? 'liftoff' : null),
   },
   liftoff: {
     enter: { commands: ['takeoff'], warp: 2 },
@@ -137,7 +206,7 @@ export const STAGES = {
     warp: (s) => (s.deckPhase === DECK_PH.lift || s.deckPhase === DECK_PH.climb ? 2 : 50),
     text(s) {
       if (s.deckPhase === DECK_PH.lift) return 'Straight up off the pad.';
-      if (s.deckPhase === DECK_PH.climb) return 'Out through the roof\'s gap, shedding the deck\'s speed.';
+      if (s.deckPhase === DECK_PH.climb) return 'Up and out of the wheel, shedding the floor\'s speed, and its weight with it.';
       return 'Coasting in to the hold point off the hub, to fly home from there.';
     },
     watch(s, m) { if (s.deckPhase >= DECK_PH.lift) m.seen = true; },
@@ -190,7 +259,45 @@ export const STAGES = {
   },
 };
 
-export const ORDER = Object.keys(STAGES);
+// Whether it is the deck crew's landing the tour is showing, the autoland having been refused.
+function byDeckCrew(s) { return s.alPhase === AL_PH.none && (s.auto === AUTO.deck || s.deckPhase !== DECK_PH.none); }
+
+// The short tour: the approach and the landing alone. It starts at the hold point off the hub's port, where there is a start
+// point for that (scenes.js); without one it skips to orbit, and the autoland goes the long way.
+Object.assign(STAGES, {
+  port: {
+    enter: { commands: ['reset', 'world-open', 'scene-port'], view: 'chase' },
+    title: (s, m) => (s.ringRange > 10000 && m.wall > 1 ? 'To the Ring' : WAIT_CAPTION[0]),   // the first step's state is from before the start point
+    warp: (s) => (s.ringRange < 2000 ? WAITING : 1),   // the Ring's turn seen, while the deck's morning comes round
+    act(s, m) {
+      if (m.wall > 1 && s.ringRange > 10000 && s.phase < 6 && !m.skipped) { m.skipped = true; return ['orbit']; }
+      return [];
+    },
+    text: (s, m) => (s.ringRange > 10000 && m.wall > 1 ? 'On the way to the Ring.' : WAIT_CAPTION[1]),
+    next: (s, m) => (m.wall > 0 && (s.ringRange < 2000 && (m.wall > 8 && morningCome(s, MORNING) || m.wall > 24) || s.phase >= 6 && s.ringRange > 10000 && s.ringRange < 50000) ? 'approach' : null),
+  },
+  approach: {
+    enter: { commands: ['autoland'], view: 'chase' },
+    title: (s) => (s.alPhase === AL_PH.none ? WAIT_CAPTION : landingCaption(s))[0],
+    warp: landingWarp,
+    view: landingView,
+    text: (s) => (s.alPhase === AL_PH.none ? WAIT_CAPTION : landingCaption(s))[1],
+    watch(s, m) {
+      if (s.alPhase === AL_PH.landed && m.landedAt === undefined && m.wall > 1) m.landedAt = m.wall;
+      if (s.auto === AUTO.autoland) m.flown = true;
+    },
+    next: (s, m) => (m.landedAt !== undefined && m.wall > m.landedAt + 14 ? 'end' : !m.flown && m.wall > 3 ? 'refused' : null),
+  },
+  refused: {
+    enter: { warp: 1 },
+    title: 'The autoland was refused',
+    text: () => 'The core would not take it from here, and says why above. The whole tour (TOUR) goes on without it.',
+    next: (s, m) => (m.wall > 8 ? 'end' : null),
+  },
+});
+
+export const LANDING = ['port', 'approach', 'refused'];
+export const ORDER = Object.keys(STAGES).filter((k) => !LANDING.includes(k));
 
 // One step of the tour: given its stage and memory and the state, what to do this frame. Returns
 // { stage, memory, commands, warp, view, walk, caption, ended }. A crash ends the tour with the reason.
@@ -212,7 +319,7 @@ export function tourStep(stage, memory, s) {
   if (st.act) out.commands.push(...st.act(s, memory));
   if (st.warp) { const w = st.warp(s, memory); if (w) out.warp = w; }
   if (st.view) { const v = st.view(s, memory); if (v) out.view = v; }
-  out.caption = { title: st.title, text: st.text(s, memory) };
+  out.caption = { title: typeof st.title === 'function' ? st.title(s, memory) : st.title, text: st.text(s, memory) };
   const nx = st.next(s, memory);
   if (nx === 'end') return { ...out, ended: true };
   if (nx) { out.stage = nx; out.memory = { since: s.wall }; }

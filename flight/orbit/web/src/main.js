@@ -19,7 +19,7 @@ import {
   RE, add, bodyAxes, cross, dot, ecefToThree, heightOf, inSight, inertialToEcef, length, scale, siteAxes, sub, three, threeToEcef, unit,
 } from './frames.js';
 import { Hud } from './hud.js';
-import { HELP, HELP_TOUCH, Input, helpHtml } from './input.js';
+import { Input } from './input.js';
 import { Governor, TARGET } from './adapt.js';
 import { GpuTime } from './gpu-time.js';
 import { Pipeline } from './pipeline.js';
@@ -96,7 +96,6 @@ async function main() {
   // turned down draws low without it until it is loaded again.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !quality.settings.hdr, powerPreference: 'high-performance' });
   if (!renderer.capabilities.isWebGL2) throw new Error('this page needs WebGL 2');
-  const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
   renderer.autoClear = false;
   renderer.toneMapping = { aces: THREE.ACESFilmicToneMapping, neutral: THREE.NeutralToneMapping, agx: THREE.AgXToneMapping }[params.get('tm')] || THREE.AgXToneMapping;
   renderer.toneMappingExposure = Number(params.get('ex')) || EXPOSURE;
@@ -172,19 +171,8 @@ async function main() {
   const hud = new Hud(document.getElementById('hud'));
   input.bindTouch(document.getElementById('stick'), document.getElementById('knob'), document.getElementById('throttle'),
     document.getElementById('throttle-fill'), document.querySelectorAll('#buttons button'));
-  const help = document.getElementById('help');
+  const help = document.getElementById('help');   // front-view.js fills it, and stops the flight while it is read
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  help.innerHTML = helpHtml(touch ? HELP_TOUCH : HELP);
-  // On a desktop the help shows at the start where it fits beside the view: whole, and clear of the craft in the
-  // screen's middle (its wings, 70 m behind them, reach a tenth of the screen's height either side). Elsewhere
-  // the status line's hint names H. Taking the controls puts it away (flying wants the instruments it would
-  // cover); H, or HELP, brings it back. On a touch screen a tap on it puts it away.
-  if (!phone) {
-    help.classList.add('shown');
-    const r = help.getBoundingClientRect();
-    if (r.left < window.innerWidth / 2 + 0.1 * window.innerHeight || help.scrollHeight > help.clientHeight + 1) help.classList.remove('shown');
-  }
-  help.addEventListener('click', () => { if (touch) help.classList.remove('shown'); });
   const sayEl = document.getElementById('say');
   let sayUntil = 0;
   const say = (text, now) => { sayEl.textContent = text; sayUntil = now + 3500; };

@@ -11,6 +11,13 @@
 // way. Near the Ring, docked, landing on its deck or holding on the port, the director says nothing: those
 // have displays of their own (orbit_dock.h, orbit_deck.h).
 //
+// But for the way in to the open Ring (orbit_autoland.h). Taking the controls from the autoland before the fix, the
+// shadow flies its capture on, plan and all; and from the fix to the pad, whoever flew there, it is the autoland's
+// guidance by the craft's place alone, so that it waits for no one: down the path at the speed for the place, back onto
+// it, still over the pad, and down. The velocity it wants against the deck, which is what a person flies in the deck's
+// hold (OC_SAS_DECK), is orbit_autoland.h's (OC_AL_FD_*); the attitude and the throttle here are those that would give it
+// with the swivel where the autoland would have it.
+//
 // It never changes the flight: it works on a copy of the state, and with it on or off the same controls
 // give the same flight (oc_flight_hash).
 #pragma once
@@ -39,7 +46,11 @@ enum {
     OC_FD_PH_APPROACH,   /* powered, down the 3 degree path */
     OC_FD_PH_FLARE,
     OC_FD_PH_ROLLOUT,
-    OC_FD_PH_STOPPED
+    OC_FD_PH_STOPPED,
+    OC_FD_PH_AL_CAPTURE, /* the way in to the open Ring: out from the hub, the coast and the push to the fix */
+    OC_FD_PH_AL_FINAL,   /* down the path */
+    OC_FD_PH_AL_CONVERT, /* past the decision point, to the hover */
+    OC_FD_PH_AL_DESCEND  /* over the pad, and down */
 };
 
 /* Switch the director on (1) or off (0); on at oc_reset. Off, nothing runs in the shadow and OC_FD_VALID

@@ -12,8 +12,12 @@
 // carries on from the crew's memory as it stands; from anyone else, or with the director switched on, it
 // starts as the crew would if handed the craft (oc_auto, returnEngage).
 //
+// The way in to the open Ring is the autoland's: its capture is flown on from its memory, and the path from the fix to
+// the pad is guided by place (autoland.cpp, autolandByHand), with no memory at all.
+//
 // MIT.
 
+#include "autoland_internal.h"
 #include "internal.h"
 
 #include <cmath>
@@ -22,7 +26,7 @@ namespace oc {
 
 namespace {
 
-enum { SRC_NONE = 0, SRC_CREW = 1, SRC_HOME = 2 };
+enum { SRC_NONE = 0, SRC_CREW = 1, SRC_HOME = 2, SRC_LAND = 3 };
 
 // Near the Ring the docking reticle and the deck's display say what to fly (orbit_dock.h, orbit_deck.h):
 // within the deck's reach of its centre, the director says nothing.
@@ -163,6 +167,41 @@ void shadowHome(State& s, const Local& L) {
     homeCommand(F, c, L, throttle);
 }
 
+// ---- the way in to the open Ring ------------------------------------------------------------------------
+
+// The autoland's guidance, with a person flying: the capture it had begun flown on, its plan made again from wherever the
+// person has the craft, until the fix; and from there by the craft's place alone. False where there is none to give.
+bool shadowLand(State& s, const Local& L) {
+    FdState& F = s.fd;
+    double throttle = 0;
+    aim.set = 0;
+    if (F.land.phase == OC_AL_PH_DEPART || F.land.phase == OC_AL_PH_CAPTURE) {
+        State c = s;
+        c.autoMode = OC_AUTO_AUTOLAND;
+        c.autoland = F.land;
+        c.rcs = {0, 0, 0};
+        c.nozzleCmd = 0;
+        autolandCrew(c, L, &throttle);
+        F.land = c.autoland;
+        if (F.land.phase == OC_AL_PH_DEPART || F.land.phase == OC_AL_PH_CAPTURE) {
+            F.gear = c.gear;
+            command(F, L, throttle, OC_FD_PH_AL_CAPTURE);
+            return true;
+        }
+        F.land = AutolandState{};   // at the fix, or its crew gave it up
+        throttle = 0;
+        aim.set = 0;
+    }
+    State c = s;
+    c.rcs = {0, 0, 0};
+    c.nozzleCmd = 0;
+    const int ph = autolandByHand(c, L, &throttle);
+    if (ph == OC_AL_PH_NONE) return false;
+    F.gear = c.gear;
+    command(F, L, throttle, ph == OC_AL_PH_FINAL ? OC_FD_PH_AL_FINAL : ph == OC_AL_PH_CONVERT ? OC_FD_PH_AL_CONVERT : OC_FD_PH_AL_DESCEND);
+    return true;
+}
+
 }   // namespace
 
 // ---- the hooks ----------------------------------------------------------------------------------------
@@ -187,8 +226,14 @@ void fdBefore(State& s, const Local& L) {
     F.last = who;
     if (who == OC_AUTO_RETURN) F.home = 1;       // a flight home is under way
     else if (who == OC_AUTO_CREW) F.home = 0;    // the crew is flying to orbit instead
+    // the way in to the open Ring, a person flying it: the autoland's guidance, near the Ring though it is
+    if (F.on && !s.crashed && !s.dock.held && who == OC_AUTO_OFF && ringOpen(s) && nearRing(s)) {
+        if (handover) F.land = from == OC_AUTO_AUTOLAND ? s.autoland : AutolandState{};
+        if (shadowLand(s, L)) { F.source = SRC_LAND; aim.set = 0; return; }
+    }
     const bool quiet = nearRing(s) || (who == OC_AUTO_OFF && (s.sas == OC_SAS_PORT || s.sas == OC_SAS_DECK));
     if (!F.on || s.crashed || quiet) {
+        F.land = AutolandState{};
         F.source = SRC_NONE;
         F.valid = 0;
         aim.set = 0;
@@ -257,6 +302,7 @@ void fdHash(const State& s, unsigned& h) {
     State carrier;   // returnHash reads a state's ret: the shadow's own, carried in one
     carrier.ret = F.ret;
     returnHash(carrier, h);
+    if (F.land.flown) { carrier.autoland = F.land; autolandHash(carrier, h); }
 }
 
 }   // namespace oc

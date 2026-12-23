@@ -2,6 +2,7 @@
 # Breaks the core one way at a time and checks that the named test sees it. Four copies of the core work side by side;
 # the repository itself is never touched.   mutate.py <file of mutations> [scratch folder]
 # A mutation file is Python: MUTATIONS = [(name, file, old, new, "test_program test_name"), ...]; old must occur once.
+# old and new may be tuples of as many texts each, for a break in more than one place of the file.
 import os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
@@ -37,9 +38,13 @@ def one(m):
     try:
         f = os.path.join(d, path)
         src = open(f).read()
-        if src.count(old) != 1:
-            return (name, 'BAD', f'the text occurs {src.count(old)} times')
-        open(f, 'w').write(src.replace(old, new))
+        pairs = list(zip(old, new)) if isinstance(old, tuple) else [(old, new)]
+        broken = src
+        for a, b in pairs:
+            if broken.count(a) != 1:
+                return (name, 'BAD', f'the text occurs {broken.count(a)} times')
+            broken = broken.replace(a, b)
+        open(f, 'w').write(broken)
         prog, _, t = test.partition(' ')
         b = build(d, prog)
         if b.returncode:

@@ -15,7 +15,7 @@ const RATE = 48000;
 const db = (v) => (v > 0 ? 20 * Math.log10(v) : -Infinity);
 
 test('the N-wave is one: up by dp, down in a straight line to as much below, up again; its rise as asked', () => {
-  const dur = 0.2, x = nWave(RATE, dur, 0.002), at = (t) => x[Math.round((LEAD + t) * RATE)];
+  const dur = 0.2, x = nWave(RATE, dur, 0.0005), at = (t) => x[Math.round((LEAD + t) * RATE)];
   assert.ok(Math.abs(at(0.006) - (1 - (2 * 0.006) / dur)) < 0.01, `just behind the bow shock ${at(0.006)}`);
   assert.ok(Math.abs(at(dur / 2)) < 1e-3, 'nil half way');
   assert.ok(Math.abs(at(dur - 0.006) + (1 - (2 * 0.006) / dur)) < 0.01, `just ahead of the tail shock ${at(dur - 0.006)}`);
@@ -23,14 +23,18 @@ test('the N-wave is one: up by dp, down in a straight line to as much below, up 
   let sum = 0;
   for (const v of x) sum += v / RATE;
   assert.ok(Math.abs(sum) < 1e-4, `as much push as pull: ${sum}`);
-  assert.ok(riseOf(2500) < riseOf(48) && Math.abs(riseOf(48) - 0.003) < 1e-4 && riseOf(1) <= 0.008, 'a weak shock is thicker');
+  // PCBoom's rule: T 1 ms at a pound to the square foot, inversely as the strength; from 10 to 90 % that is 2.2 T
+  assert.ok(Math.abs(riseOf(47.88) - 0.001) < 1e-6 && Math.abs(riseOf(478.8) - 0.0001) < 1e-7, `${riseOf(47.88)} s`);
+  const y = nWave(RATE, 0.4, riseOf(35)), up = (v) => y.findIndex((q) => q > v) / RATE;
+  assert.ok(Math.abs(up(0.9) - up(0.1) - 2.2 * riseOf(35)) < 2e-4, `it rises in ${((up(0.9) - up(0.1)) * 1000).toFixed(2)} ms`);
 });
 
 test('the boom as it is played has its two shocks as far apart as the wave is long, and never passes full scale', () => {
   for (const [dp, dur] of [[2500, 0.143], [900, 0.16], [35, 0.37], [60, 1.3]]) {
-    const x = crack(RATE, { dp, dur, seconds: dur + 1 }), s = shocksIn(x, RATE);
+    // when a shock comes can be told to about its own thickness, 3 T: 60 microseconds of a hard one, 4 ms of a weak one
+    const x = crack(RATE, { dp, dur, seconds: dur + 1 }), thick = 3 * riseOf(dp), s = shocksIn(x, RATE, 0.42, 0.06, Math.max(0.0012, thick));
     assert.equal(s.length, 2, `${dp} Pa, ${dur} s: ${s.length} shocks`);
-    assert.ok(Math.abs(s[0] - LEAD) < 0.0015 && Math.abs(s[1] - s[0] - dur) < 0.0015, `${dp} Pa: ${(s[1] - s[0]).toFixed(4)} s apart, not ${dur}`);
+    assert.ok(Math.abs(s[0] - LEAD) < 0.0015 + thick && Math.abs(s[1] - s[0] - dur) < 0.0005 + thick, `${dp} Pa: ${(s[1] - s[0]).toFixed(4)} s apart, not ${dur}`);
     let m = 0;
     for (const v of x) { assert.ok(Number.isFinite(v)); m = Math.max(m, Math.abs(v)); }
     assert.ok(m <= 1 + 1e-6 && m > 0.99, `peak ${m}`);
@@ -132,11 +136,11 @@ test('rendered: silence, the double boom where the core says, the drive behind i
       assert.ok(mono.every(Number.isFinite), 'not a number');
       assert.ok(peak < 0.99, `${name}: clipped, ${db(peak).toFixed(1)} dBFS`);
       assert.ok(most(mono, 0, at - 0.004) < 1e-3, `${name}: heard before the shock, ${db(most(mono, 0, at - 0.004)).toFixed(0)} dBFS, with the craft overhead at ${t0} s`);
-      const s = shocksIn(mono.slice(Math.floor((at - 0.05) * RATE), Math.floor((at + wave.dur + 0.05) * RATE)), RATE, 0.42, 0.06, Math.max(0.0012, riseOf(wave.dp)));
+      const s = shocksIn(mono.slice(Math.floor((at - 0.05) * RATE), Math.floor((at + wave.dur + 0.05) * RATE)), RATE, 0.42, 0.06, Math.max(0.0012, 3 * riseOf(wave.dp)));
       assert.equal(s.length, 2, `${name}: ${s.length} shocks`);
       // the engine's limiter looks 6 ms ahead and its soft ceiling is oversampled: all it plays comes out about 10 ms late, this too
       assert.ok(s[0] - 0.05 > 0 && s[0] - 0.05 < 0.013, `${name}: it came ${((s[0] - 0.05) * 1000).toFixed(1)} ms off its hour`);
-      assert.ok(Math.abs(s[1] - s[0] - wave.dur) < 0.002, `${name}: ${(1000 * (s[1] - s[0])).toFixed(1)} ms apart, not ${1000 * wave.dur}`);
+      assert.ok(Math.abs(s[1] - s[0] - wave.dur) < 0.001 + 3 * riseOf(wave.dp), `${name}: ${(1000 * (s[1] - s[0])).toFixed(1)} ms apart, not ${1000 * wave.dur}`);
       const after = rms(mono, at + 2.5, at + 3.5);
       assert.ok(after > 2e-3, `${name}: nothing behind the boom, ${db(after).toFixed(0)} dBFS`);
       got[name] = { peak: most(mono, at, at + 0.3), loud: rms(mono, at, at + 0.4) };

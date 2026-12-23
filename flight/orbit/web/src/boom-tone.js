@@ -5,10 +5,11 @@
 
 import { draw } from './boom-math.js';
 
-// A shock is not quite sudden: a weak one is thicker, in inverse proportion to its strength (Taylor 1910), and the lower
-// air's turbulence thickens it more. 3 ms at 48 Pa, a pound to the square foot, is about what is measured on the ground
-// (chosen); a low pass's 2,500 Pa has none to speak of, and cracks like a whip.
-export const riseOf = (dp) => Math.min(0.008, Math.max(0.00006, 0.144 / Math.max(dp, 1)));   // s
+// A shock is not quite sudden: the pressure goes up as (1 + tanh(t / T)) / 2 (Taylor 1910), and T goes inversely as its strength.
+// 1 ms at a pound to the square foot, 47.9 Pa, is what NASA's PCBoom takes from the flights' measurements (its Technical
+// Reference, 2022, equation 29). So a wave from 30 km up comes with 3 ms of rise, a thud; a low pass's 2,300 Pa with 20
+// microseconds, a whip's crack.
+export const riseOf = (dp) => Math.min(0.004, 0.0479 / Math.max(dp, 1));   // s: T
 
 // How loud a wave of dp pascals is played, 0 to 1 at its peak: the ear's range is not a loudspeaker's, so 35 Pa, from 30 km up,
 // comes at an eighth and 2.4 kPa, from 300 m, at full (chosen; by the root).
@@ -26,26 +27,26 @@ const level = (x, peak = 1) => { let m = 0; for (const v of x) m = Math.max(m, M
 
 export const LEAD = 0.012;   // s: before the bow shock in every wave made here, so that its rise is whole
 
-// The N-wave itself, dp Pa and dur s, with rise its shocks' thickness: samples in units of dp, from LEAD before the bow shock.
+// The N-wave itself, dur s long, with rise its shocks' T: samples in units of its dp, from LEAD before the bow shock.
 export function nWave(rate, dur, rise, seconds = dur + 2 * LEAD) {
-  const n = Math.ceil(seconds * rate), x = new Float32Array(n), w = Math.max(rise, 1.1 / rate) / 2;
+  const n = Math.ceil(seconds * rate), x = new Float32Array(n), T = Math.max(rise, 0.3 / rate);   // no sharper than the samples can say
   for (let i = 0; i < n; i++) {
     const t = i / rate - LEAD;
-    x[i] = 0.25 * (1 + Math.tanh((2 * t) / w)) * (1 - Math.tanh((2 * (t - dur)) / w)) * (1 - (2 * t) / dur);
+    x[i] = 0.25 * (1 + Math.tanh(t / T)) * (1 - Math.tanh((t - dur) / T)) * (1 - (2 * t) / dur);
   }
   return x;
 }
 
-// The boom as it is played: that N-wave through what an ear and a loudspeaker have left of it (nothing under 16 Hz); with each
-// of its shocks a blow under the ribs, a note falling from 74 Hz to 32 and gone in a tenth of a second, standing for the infrasound
-// no loudspeaker gives; and
-// behind each the crackle, the small sharp shocks the turbulence breaks off it, thinning over a twentieth of a second.
+// The boom as it is played: that N-wave through what an ear and a loudspeaker have left of it (nothing under 16 Hz); with each of
+// its shocks a blow under the ribs, a note falling from 74 Hz to 32 and gone in a tenth of a second, standing for the
+// infrasound no loudspeaker gives; and behind each the crackle, the small sharp shocks the turbulence breaks off it, thinning
+// over a twentieth of a second.
 export function crack(rate, { dp, dur, seconds = 1.1, body = 0.6, crackle = 0.24, seed = 1, one = false } = {}) {
   const rise = riseOf(dp), n = Math.ceil(seconds * rate), x = new Float32Array(n), wave = one ? null : nWave(rate, dur, rise);
   const at = one ? [0] : [0, dur];
   if (one) {   // one shock alone: the jump, and the pressure easing off behind it
-    const w = Math.max(rise, 1.1 / rate) / 2;
-    for (let i = 0; i < n; i++) { const t = i / rate - LEAD; x[i] = 0.5 * (1 + Math.tanh((2 * t) / w)) * Math.exp(-Math.max(0, t) / 0.05); }
+    const T = Math.max(rise, 0.3 / rate);
+    for (let i = 0; i < n; i++) { const t = i / rate - LEAD; x[i] = 0.5 * (1 + Math.tanh(t / T)) * Math.exp(-Math.max(0, t) / 0.05); }
   } else x.set(wave.subarray(0, Math.min(n, wave.length)));
   pass(x, rate, 16, true);
   const hard = Math.min(1, Math.max(0, (dp - 60) / 900));   // a weak wave has no crackle left by the time it is down

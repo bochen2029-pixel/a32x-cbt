@@ -65,6 +65,7 @@ const double GATE_BOX = 4.0, GATE_DRIFT = 1.5;   // m off the gate and m/s acros
 const double V_SETTLE = 0.5;         // m/s across the deck, at most, while the descent holds its height to settle over the pad
 const double CONE_CLEAR = 40;        // m the cone's edge passes over a bulkhead's top and a rim wall's
 const double HALF_SPAN = 9;          // m: the craft's wingtip from its centre line
+const double ROLL_IN = 20;           // m/s along the open floor from which a touchdown is a roll in on the wings, nose up, and its tilt the bank's
 const double YOKE_ROOM = 60;         // m: a take-off's spot stays this far outside where its cone clears a yoke (the open world's)
 const double SPOKE_NEAR = 1500;      // m: a take-off's spot with a spoke this near antispinward of it leaves the spokes' plane at once
 const double T_SIDE = 15;            // s: a landing leaves its side of the Ring's plane in its last T_SIDE, a climb out after its first
@@ -168,10 +169,10 @@ void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double t
 
 // What the open Ring's air gives the craft, or takes, its push and the jets' suck-down, is not the drive's and the small
 // thrusters' to give: taken off the force fs asked of them, by the air's own law, which the crew knows (RING_AIR_SPEC.md,
-// 3.1), where and as fast as the navigation has the craft. The drive answers through a lag of TAU_LEAD, so it is asked for
-// what is wanted now and TAU_LEAD times how fast that is changing, which undoes the lag: the air's push a tenth of a
-// second on, the craft gone on as it is asked to and turned with the level (spin), less its push now. The small thrusters
-// make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slows through the skin left the
+// 3.1), where and as fast as the navigation has the craft, in the wind its air data find there. The drive answers through
+// a lag of TAU_LEAD, so it is asked for what is wanted now and TAU_LEAD times how fast that is changing, which undoes the
+// lag: the air's push a tenth of a second on, the craft gone on as it is asked to and turned with the level (spin), the
+// wind as it is, less its push now. The small thrusters make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slows through the skin left the
 // drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.) The force as asked in the roofed world.
 Asked lessAir(const State& s, V3 fs, V3 spin) {
     if (!ringOpen(s)) return {fs, fs};
@@ -180,8 +181,9 @@ Asked lessAir(const State& s, V3 fs, V3 spin) {
     const Frame f = frameAt(t);
     const V3 r = s.r + fromRing(f, V3{k.noise[0], k.noise[1], k.noise[2]}), v = s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]});   // as navOf
     const V3 a = fs + pull(s.r), ax = turned > 0 ? spin * (std::sin(turned / 2) / norm(spin)) : V3{0, 0, 0};
-    const V3 air = ringPush(s, t, r, v, s.q, thrust);
-    const V3 next = ringPush(s, t + on, r + v * on + a * (on * on / 2), v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust);
+    const V3 wind = ringWind(s, t, s.r);
+    const V3 air = ringPush(s, t, r, v, s.q, thrust, wind);
+    const V3 next = ringPush(s, t + on, r + v * on + a * (on * on / 2), v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust, wind);
     return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};
 }
 
@@ -657,6 +659,13 @@ int deckBand(V3 p, double r) {
 // spot is the state's (deckAfterStep), fixed through the step. A rolling friction alone would let any small
 // push roll a braked craft a little: the Earth's tide on the Ring, a hundredth of a metre a second squared
 // at its rim, would rock it by a centimetre.
+// The way a wheel rolls over the floor, whose upward normal is up, for a craft whose nose points along xb: the nose's,
+// and on the open Ring's floor, where a person may roll the craft as on a runway, the nose wheel's turned with the pedals.
+static V3 rollsAlong(const State& s, int leg, V3 xb, V3 up) {
+    const V3 fwd = unit(xb - up * dot(xb, up));
+    return leg == 0 && s.steer != 0 && ringOpen(s) && s.autoMode == OC_AUTO_OFF ? rotateAbout(fwd, up, -s.steer) : fwd;
+}
+
 GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
     GearLoad gl{{0, 0, 0}, {0, 0, 0}, 0};
     if (!s.gear || !s.deck.near || !ring.valid) return gl;
@@ -673,7 +682,7 @@ GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
         const double nrm = GEAR_K[i] * depth - GEAR_C[i] * dot(vp, up);
         if (nrm <= 0) continue;
         gl.contact = 1;
-        const V3 fwd = unit(xb - up * dot(xb, up)), left = cross(up, fwd);
+        const V3 fwd = rollsAlong(s, i, xb, up), left = cross(up, fwd);
         const double vf = dot(vp, fwd), vl = dot(vp, left);
         const bool braked = i != 0 && s.brake >= 0.5;
         double roll = (0.02 + 0.5 * s.brake * (i == 0 ? 0 : 1)) * nrm * std::tanh(vf / 0.5);
@@ -696,6 +705,15 @@ namespace {
 
 // After a step: each tyre on the deck that has come to rest against it sticks where it is; one held past what
 // friction holds slips, its spot dragged after it; one moving again, or off the deck, lets go.
+// How fast the craft moves over the floor in a way its wheels do not roll. In the roofed world, where it comes straight
+// down or not at all, any way; in the open one, where it may come in on its wings and roll, the way across its nose.
+double driftAcross(const State& s, const Frame& f, const Over& o) {
+    if (!ringOpen(s)) return std::hypot(o.us, o.u.y);
+    const V3 nose = toRing(f, rot(s.q, {1, 0, 0})), flat = nose - o.out * dot(nose, o.out);
+    const double n = norm(flat);
+    return n > 1e-6 ? std::fabs(dot(o.u, cross(o.out, flat * (1 / n)))) : std::hypot(o.us, o.u.y);
+}
+
 void tyres(State& s, const Frame& f) {
     DeckState& k = s.deck;
     const V3 spin = f.y * W, xb = rot(s.q, {1, 0, 0});
@@ -715,7 +733,7 @@ void tyres(State& s, const Frame& f) {
         }
         if (norm(vt) > 0.3) { k.stuck[i] = 0; continue; }
         const double nrm = std::fmax(0.0, GEAR_K[i] * (rho - R) - GEAR_C[i] * dot(vp, up));
-        const V3 fwd = unit(xb - up * dot(xb, up)), left = cross(up, fwd);
+        const V3 fwd = rollsAlong(s, i, xb, up), left = cross(up, fwd);
         const V3 e = fromRing(f, spot - k.anchor[i]);
         const bool braked = i != 0 && s.brake >= 0.5;
         const V3 et = left * dot(e, left) + (braked ? fwd * dot(e, fwd) : V3{0, 0, 0});
@@ -763,7 +781,7 @@ void learnDrive(State& s, const Frame& f) {
     const Over o = navOf(s, f);
     const V3 drive = driveNominal(s, f), rcs = toRing(f, rot(s.q, s.rcs)), tide = toRing(f, pull(s.r) - pull(f.c));
     V3 model = drive + rcs + tide + V3{W * W * o.p.x - 2 * W * o.u.z, 0, W * W * o.p.z + 2 * W * o.u.x};   // as deck_plan.cpp's motion
-    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX : 0));   // and the open Ring's air, which is no error of the drive's
+    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX : 0, ringWind(s, timeOf(s), s.r)));   // and the open Ring's air, which is no error of the drive's
     if (k.estValid) {
         const V3 seen = (o.u - k.uPrev) * (1 / OC_DT), expect = (model + k.aPrev) * 0.5, d = (drive + k.dPrev) * 0.5;
         const double d2 = dot(d, d);
@@ -822,15 +840,43 @@ void deckReset(State& s) {
     s.nozzleCmd = 0;
 }
 
+// Why no landing on the deck may begin from where the craft is, whichever crew would fly it and however: docked,
+// crashed, down already, not in orbit, too far from the Ring or passing it too fast. OC_DECK_NO_*.
+// Inside the Ring's reach the craft flies with it, and its own orbit says little: moving with the deck it
+// passes the Ring's centre at up to w r, 221.5 m/s, and the bottom of its own path swings hundreds of
+// kilometres as the Ring turns. The orbit is judged further out.
+int deck::landingBarred(const State& s) {
+    const double t = timeOf(s), range = ring.valid ? norm(s.r - ringPos(t)) : 1e30;
+    const bool within = range < std::hypot(R + 500, W2 + 1500);
+    if (s.dock.held == 1) return OC_DECK_NO_DOCKED;
+    if (s.crashed) return OC_DECK_NO_CRASHED;
+    if (s.deck.onDeck) return OC_DECK_NO_LANDED;
+    if (!ring.valid || (!within && orbitOf(s).peri < 150000)) return OC_DECK_NO_LOW;
+    if (range > OC_DOCK_ENGAGE_M) return OC_DECK_NO_FAR;
+    if (!within && norm(s.v - ringVel(t) - cross(ring.normal * ring.rate, s.r - ringPos(t))) > OC_DOCK_ENGAGE_SPEED) return OC_DECK_NO_FAST;
+    return OC_DECK_NO_NONE;
+}
+
+// Riding with the Ring: near its band, and nearer the floor's speed than at rest among the stars.
+bool deck::ridingWith(const Over& o) { return ring.valid && o.rho > OC_RING_RIM_M - 400 && std::fabs(o.us) < 0.5 * W * o.rho; }
+
+// Whether a crew may plan its way to the deck from where the craft is, or flies to the approach's hold point first: near
+// the axis, or inside the Ring at rest among the stars, it plans; but not from beside the hub, nearer its faces than the
+// hold point (let go from the port, say): a plan keeps to its side of the Ring's
+// plane but knows nothing of the hub, and from beside a face its first turn and burn carried the craft into it
+// (the tour's first run: the right wing struck the hub 9 s after the crew took over at the port). The transfer
+// backs straight off along the axis, as the approach's crew does.
+bool deck::planFromHere(const Over& o) {
+    const bool byHub = o.rho < OC_HUB_RADIUS_M + 150 && std::fabs(o.c) < OC_HUB_PORT_M + OC_STANDOFF_M - 50;
+    const bool nearAxis = o.rho < 1500 && std::fabs(o.c) < 1500;
+    const bool inside = std::fabs(o.c) < W2 - 40 && o.rho > OC_HUB_RADIUS_M + 60 && o.rho < OC_RING_RIM_M - 300;
+    return !byHub && (nearAxis || inside);
+}
+
 void deckEngage(State& s) {
     DeckState& k = s.deck;
-    int no = OC_DECK_NO_NONE;
     const double t = timeOf(s);
-    // Inside the Ring's reach the craft flies with it, and its own orbit says little: moving with the deck it
-    // passes the Ring's centre at up to w r, 221.5 m/s, and the bottom of its own path swings hundreds of
-    // kilometres as the Ring turns. The orbit is judged further out.
-    const double range = ring.valid ? norm(s.r - ringPos(t)) : 1e30;
-    const bool within = range < std::hypot(R + 500, W2 + 1500);
+    int no = landingBarred(s);
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
     const double off = std::fabs(wrap(o.th - A0));
@@ -841,14 +887,9 @@ void deckEngage(State& s) {
     // it does over the roof or beside the deck, and the pilot keeps the craft. (Found by the audit of 599e051:
     // chosen by where the craft was alone, a crew taking over high in the final went to the hold point on the
     // small thrusters, and the craft fell.)
-    const bool riding = ring.valid && o.rho > OC_RING_RIM_M - 400 && std::fabs(o.us) < 0.5 * W * o.rho;
+    const bool riding = ridingWith(o);
     const double descent = (std::fmax(o.h, 0.0) / V_HOVER_MAX + 30) * (M_DRY + s.prop) * W * W * o.rho / (ISP * G0);   // kg
-    if (s.dock.held == 1) no = OC_DECK_NO_DOCKED;
-    else if (s.crashed) no = OC_DECK_NO_CRASHED;
-    else if (k.onDeck) no = OC_DECK_NO_LANDED;
-    else if (!ring.valid || (!within && orbitOf(s).peri < 150000)) no = OC_DECK_NO_LOW;
-    else if (range > OC_DOCK_ENGAGE_M) no = OC_DECK_NO_FAR;
-    else if (!within && norm(s.v - ringVel(t) - cross(ring.normal * ring.rate, s.r - ringPos(t))) > OC_DOCK_ENGAGE_SPEED) no = OC_DECK_NO_FAST;
+    if (no) {}
     else if (riding && (off >= BETA || std::fabs(o.c) >= W2 - 30 || o.h <= 0)) no = OC_DECK_NO_RIDING;
     else if (riding && o.us * o.us / (2 * A_HOVER_H) >= R * (BETA - std::copysign(1.0, o.us) * wrap(o.th - A0)) - 40) no = OC_DECK_NO_STOP;
     else if (s.prop < (riding ? descent : OC_DECK_PROP_MIN)) no = OC_DECK_NO_PROP;
@@ -882,16 +923,8 @@ void deckEngage(State& s) {
         }
         return;
     }
-    // Near the axis, or inside the Ring at rest among the stars: the crew plans the landing from where the craft is.
-    // Elsewhere, and if no plan is found, it flies to the approach's hold point first. So it does from beside the
-    // hub, nearer its faces than the hold point (let go from the port, say): a plan keeps to its side of the Ring's
-    // plane but knows nothing of the hub, and from beside a face its first turn and burn carried the craft into it
-    // (the tour's first run: the right wing struck the hub 9 s after the crew took over at the port). The transfer
-    // backs straight off along the axis, as the approach's crew does.
-    const bool byHub = o.rho < OC_HUB_RADIUS_M + 150 && std::fabs(o.c) < OC_HUB_PORT_M + OC_STANDOFF_M - 50;
-    const bool nearAxis = o.rho < 1500 && std::fabs(o.c) < 1500;
-    const bool inside = std::fabs(o.c) < W2 - 40 && o.rho > OC_HUB_RADIUS_M + 60 && o.rho < OC_RING_RIM_M - 300;
-    if (!byHub && (nearAxis || inside)) { beginSearch(s, t, TF_LO, TF_HI); k.phase = OC_DECK_PH_DEPART; return; }
+    // From where the craft is, or, elsewhere and if no plan is found, by the approach's hold point (planFromHere).
+    if (planFromHere(o)) { beginSearch(s, t, TF_LO, TF_HI); k.phase = OC_DECK_PH_DEPART; return; }
     k.phase = OC_DECK_PH_TRANSFER;
 }
 
@@ -1102,7 +1135,10 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
     if (climb == 0) wh = k.holdingH ? -clampd(K_HP * (o.h - k.holdH), -3, 3) : 0;
     // near the deck the sink is eased to a touchdown's; over the roof (in the open world, a yoke), to a stop 15 m above it
     const double top = topUnder(s, o);
-    const double ease = top == 0 ? descentRate(o.h) : K_DESCENT * std::fmax(0.0, o.h - top - 15);
+    // Over the open Ring's floor, where a pilot comes down a glide path at more than the 2 m/s the ease has at any height
+    // under the roof's gap (orbit_autoland.h), it goes on up with the height, to the lever's own stop.
+    const double down = ringOpen(s) ? clampd(K_DESCENT * (o.h - H_CONTACT) + V_TOUCH, V_TOUCH, V_CLIMB) : descentRate(o.h);
+    const double ease = top == 0 ? down : K_DESCENT * std::fmax(0.0, o.h - top - 15);
     if (o.h < 1000 && wh < -ease) wh = -ease;
     k.setH = wh;
     const double sdd = clampd(K_HV_H * (ws * R / std::fmax(o.rho, 1.0) - o.sd), -A_HOVER_H, A_HOVER_H);
@@ -1127,7 +1163,8 @@ void deckAfterStep(State& s) {
         const double mass = M_DRY + s.prop;
         const V3 a = rot(s.q, thrustAxis(s.nozzle)) * (s.prop > 0 ? s.thr * T_MAX * (1 + k.dThrust) / mass : 0) + rot(s.q, s.rcs);
         k.v1 += norm(a) * OC_DT;
-    } else {
+    }
+    if (!(s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF)) {
         k.autoBefore = s.autoMode;
         if (k.phase != OC_DECK_PH_LANDED) k.phase = OC_DECK_PH_NONE;   // the crew let go
     }
@@ -1160,7 +1197,7 @@ void deckAfterStep(State& s) {
     k.sinkRate = validWas ? (-o.hd - sinkWas) / OC_DT : 0;
     k.sinkLast = -o.hd;
     k.legLast = low;
-    k.driftLast = std::hypot(o.us, o.u.y);
+    k.driftLast = driftAcross(s, f, o);
     k.lastValid = 1;
     const V3 spin = f.y * W;
     // the hard points: each along its path over the step, in pieces of half a metre
@@ -1200,10 +1237,11 @@ void deckAfterStep(State& s) {
         // as a fall at a steady pull is; never less than the end shows. The drift no less than the step before's.
         // (Found by the audit of 599e051: judged at the step's end, a 3.13 m/s touch read 2.90, firm, and a softer
         // 3.04 a crash, by where in its step the touch fell.)
-        double sink = -o.hd, drift = std::hypot(o.us, o.u.y);
+        double sink = -o.hd, drift = driftAcross(s, f, o);
         if (validWas && legWas > 0 && legWas < 3.0) sink = std::fmax(sink, std::sqrt(std::fmax(0.0, sinkWas * sinkWas + 2 * rateWas * legWas)));
         if (validWas) drift = std::fmax(drift, driftWas);
-        const double tilt = std::acos(clampd(dot(fromRing(f, o.out), rot(s.q, {0, 0, 1})), -1, 1));
+        double tilt = std::acos(clampd(dot(fromRing(f, o.out), rot(s.q, {0, 0, 1})), -1, 1));
+        if (ringOpen(s) && std::hypot(o.us, o.u.y) > ROLL_IN) tilt = std::fabs(std::asin(clampd(dot(fromRing(f, o.out), rot(s.q, {0, 1, 0})), -1, 1)));   // rolling in on its wings, nose up: the bank's
         int pad = 0;
         double offPad = 1e30;
         for (int i = 0; i < OC_DECK_PADS; ++i) {

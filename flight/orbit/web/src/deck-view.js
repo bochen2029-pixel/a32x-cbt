@@ -10,8 +10,9 @@
 // the bulkheads, the deck's surface) is the Ring's drawing's. MIT.
 
 import * as THREE from 'three';
+import { byHand } from './autoland-hud.js';
 import { AUTO, RING, SAS } from './core.js';
-import { add, cross, dot, scale, sub, three, unit } from './frames.js';
+import { add, cross, dot, scale, sub, unit } from './frames.js';
 import {
   DECK, DECK_OUT, DECK_PH, DECK_V, WITHIN_M, approachLayout, deckCommand, deckHoldMakesSense, deckLines, deckStatus, engagedText, padName, takeoffCommand,
   takeoffText, touchdownText,
@@ -358,7 +359,7 @@ export const deck = {
     if (c === 'crew') {
       // over the deck, the pilot's hands go to the deck hold and the crew's to the deck landing
       if (auto === AUTO.deck || auto === AUTO.takeoff) { this.toHold(ctx, 'Your controls: the deck hold, the throttle\'s middle holds the height'); return true; }
-      const near = s.ringRange < WITHIN_M && (sas === SAS.deck || d.onDeck > 0.5) && s.crashed === 0;
+      const near = s.ringRange < WITHIN_M && (sas === SAS.deck || d.onDeck > 0.5) && s.crashed === 0 && !(ctx.core.autoland && byHand(s, ctx.core.autoland));   // on the approach, the autoland's (autoland-view.js)
       if (auto === AUTO.off && near) {
         const act = deckCommand(s, d, dock);
         if (act.action !== 'engage') { ctx.say(act.say); return true; }
@@ -388,7 +389,7 @@ export const deck = {
     }
     if (phase !== this.seen.phase) {
       if (phase === DECK_PH.lift && auto === AUTO.takeoff) ctx.say('Lifting off: the drive straight down, the brakes off');
-      if (phase === DECK_PH.climb && auto === AUTO.takeoff) ctx.say('Climbing out through the roof\'s gap, the swivel going aft');
+      if (phase === DECK_PH.climb && auto === AUTO.takeoff) ctx.say('Climbing out of the Ring, the swivel going aft');
       if (phase === DECK_PH.landed && auto === AUTO.off) {
         ctx.input.hands.throttle = 0.5;   // the deck hold's middle: stay down until the pilot opens it
         ctx.input.hands.brake = 1;
@@ -431,16 +432,14 @@ export const deck = {
     const run = Math.floor(now * 8) % (m.lead.length + 4);
     m.lit.visible = run < m.lead.length;
     if (m.lit.visible) m.lit.position.copy(m.lead[run]);
-    this.view(ctx);
     this.display(ctx);
   },
 
   // The chase view, while the deck matters: behind the craft on its track against the deck, which is spinward of
   // it (the deck overtakes the craft, so it comes in tail first), looking past it along the deck toward the pad,
   // the camera's up the Ring's axis-ward, so that the deck runs ahead and rises like a ramp. Dragging turns the
-  // camera round the craft as ever. Main.js has placed the scene from its own eye; this moves the eye, and what
-  // main.js drew from it, by the difference.
-  view(ctx) {
+  // camera round the craft as ever. main.js asks for it before it places the scene (features.js, pose).
+  pose(ctx, base, { P }) {
     const s = ctx.s, d = this.d;
     const auto = Math.round(s.auto), sas = Math.round(s.sas);
     // the crew's landing from its first burn, its take-off until the approach's crew holds the craft at the hold point
@@ -448,27 +447,21 @@ export const deck = {
     // on the deck, and the pilot's deck hold near the Ring
     const deckOn = (auto === AUTO.deck && Math.round(d.phase) >= DECK_PH.depart) || auto === AUTO.takeoff || d.onDeck > 0.5 ||
       (auto === AUTO.off && sas === SAS.deck && s.ringRange < WITHIN_M);
-    if (ctx.VIEWS[ctx.state.view] !== 'chase' || !deckOn || s.crashed > 0) return;
-    const P = ctx.P, R = [s.ringE, s.ringN, s.ringU], axis = [s.ringAxE, s.ringAxN, s.ringAxU];
+    if (ctx.VIEWS[ctx.state.view] !== 'chase' || !deckOn || s.crashed > 0) return null;
+    const R = [s.ringE, s.ringN, s.ringU], axis = [s.ringAxE, s.ringAxN, s.ringAxU];
     const rel = sub(P, R), along = scale(axis, dot(rel, axis)), out = unit(sub(rel, along));
     const upDeck = scale(out, -1), spin = unit(cross(axis, out));   // toward the axis; spinward, the way the deck moves
     const look = ctx.input.look;
     const dir = add(scale(spin, Math.cos(look.az)), scale(axis, Math.sin(look.az)));
     const dist = Math.max(30, look.dist * 1.3);
     const eye = add(P, add(scale(dir, dist * Math.cos(look.el)), scale(upDeck, dist * Math.sin(look.el) + 6)));
-    const shift = three(sub(ctx.cam, eye));
-    for (const obj of [ctx.craft.group, ctx.ring.group, ctx.airport.group]) obj.position.add(new THREE.Vector3(...shift));
-    ctx.cam = eye;
-    ctx.rel = (p) => three(sub(p, eye));
-    ctx.camera.up.set(...three(upDeck));
-    ctx.camera.lookAt(new THREE.Vector3(...ctx.rel(add(P, scale(upDeck, 2.5)))));
-    ctx.camera.updateMatrixWorld();
+    return { eye, target: add(P, scale(upDeck, 2.5)), up: upDeck };
   },
 
   display(ctx) {
     const s = ctx.s, d = this.d;
     const auto = Math.round(s.auto), sas = Math.round(s.sas), phase = Math.round(d.phase);
-    const show = s.crashed === 0 && d.pad >= 0 &&
+    const show = !ctx.onApproach && s.crashed === 0 && d.pad >= 0 &&   // the autoland's own instrument is up (autoland-view.js)
       ((auto === AUTO.deck && phase >= DECK_PH.wait) || (auto === AUTO.off && sas === SAS.deck && s.ringRange < WITHIN_M && d.height < 1500));
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!show) {
@@ -498,8 +491,11 @@ export const deck = {
     this.drawn = true;
   },
 
-  hud(ctx) { return deckLines(ctx.s, this.d, window.innerWidth < 560, this.lastCrew); },
+  // A person flying the autoland's path has the deck's hold, and the approach's words (autoland-view.js), not the deck's.
+  approach(ctx) { return Boolean(ctx.core.autoland) && byHand(ctx.s, ctx.core.autoland); },
 
-  status(ctx) { return deckStatus(ctx.s, this.d, this.touch); },
+  hud(ctx) { return this.approach(ctx) ? [] : deckLines(ctx.s, this.d, window.innerWidth < 560, this.lastCrew); },
+
+  status(ctx) { return this.approach(ctx) ? null : deckStatus(ctx.s, this.d, this.touch); },
 };
 

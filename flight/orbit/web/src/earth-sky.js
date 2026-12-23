@@ -67,6 +67,21 @@ export const SKY_VIEW_GLSL = /* glsl */ `
   }
 `;
 
+// The natural light as a print shows it: the exposure, a little more colour than three wavelengths give, and a
+// steeper scale about a middle grey, as film and every camera's own processing have, so that the air's veil from
+// orbit lies back and white cloud stands out. Chosen by eye; what shines by itself (towns, airglow) is added after.
+export const PRINT_GLSL = /* glsl */ `
+  uniform float uGain;       // the exposure of the natural light
+  uniform vec4 uLook;        // the print's: colour, the middle grey, the scale's steepness under it and over it
+  vec3 print(vec3 c) {
+    c *= uGain;
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = max(vec3(0.0), l + uLook.x * (c - l));
+    float k = max(l, 1e-6) / uLook.y;
+    return min(c * (k < 1.0 ? pow(k, uLook.z) : min(pow(k, uLook.w), 2.2)), vec3(400.0));
+  }
+`;
+
 const VERTEX = /* glsl */ `
   void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;

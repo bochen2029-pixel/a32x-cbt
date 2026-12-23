@@ -6,6 +6,8 @@ namespace oc {
 struct RingAirState {
     int open;          // OC_WORLD_*: which world this flight is in
     double suckOff;    // the jets' suck-down as it is over what its law, which the crew knows, says, less one: a test's (oc_ring_air_disturb)
+    double wind;       // the strength of the wind over the open floor (oc_ring_wind); 0: none, and the air turns with the Ring and nothing else
+    unsigned windSeed; // which wind
 };
 
 }   // namespace oc

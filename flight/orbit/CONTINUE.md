@@ -6,30 +6,38 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 21:55 UTC.*
+*2026-12-23, 23:20 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+--oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
-- `orbit-sketch` has the contracts, the autoland's groundwork, the open Ring's solid shape and a fourth graphics tier, ultra
-  (504b9a6: high's settings and more, for the fastest cards; the lanes have been told to spend it).
-- Tried at 21:43, in a throwaway worktree: all twelve lanes that had pushed, merged one after another, no conflict. It builds
-  without a warning, the crew's flight ends with hash 7b2cae00, native 257 of 257, and the page flies (once the sonic boom's
-  new readouts are named in `web/src/boom-hud.js`, which that lane has to do). Not merged yet: work in progress.
-- The owner is waiting for a page to fly, and gets one as soon as these are in: the plume back on the new craft (craft-fx), the
-  land back under the final approach (earth: a flat brown sheet at 450 m in that trial), the start points' menu (pads-scenes).
-  Publish `build-web/index.html` with `publish_files` as `index.html`, base version 1795285200-35be, with a
-  `<meta name="claude:search">` after the title.
-- Fourteen lanes run; none has handed over its first version yet. Said to them and not to be forgotten: ring-air will put the
-  air's and the suck-down's feed-forward in the shared allocator, so the autoland must not take them off again; pads-scenes
-  makes the open world's scenes, the approach from a function of the autoland's; the walk's drawing went from walk to
-  ring-ground; the shock waves, the vapour cone and the camera's shake are sonic-boom's, not craft-fx's.
-- Seen in work in progress (21:40): the Earth's new sky and limb are a leap, its clouds still flat cut-outs, the night side
-  black; the new craft is a real design, its plume not back yet. Both lanes have the notes.
-- `tools/moments.mjs` photographs seventeen moments of the flight with the panels hidden, before beside after. The baseline is
-  made from 8acf1c7's page. To look at a lane before merging it: a worktree of its branch, flight/web's `node_modules` linked
-  in, its page built with this machine's `build-wasm`, and moments run on that page with `--before` the baseline.
-- `.lane/`, `handoff/*_LANE.md`, `web/NOTES-*.md` and `guide/CONTINUE.md` are the lanes' own notes: they come out with this
-  file at the very end, not before, so that merging back and forth does not delete them.
-- Next: read the lanes' reports as they come (`ReadNotifications`), merge what passes its gate, look at it, push; publish an
-  interim page for the owner once the start points, the new sky and the new craft are in together.
+**The owner has the first updated page** (artifact version 1798067595-a16e, 23:13, made from ae738b7) and has been told what is
+new and what is known to be wrong. Update it after every merge round that is green and has been looked at.
+
+- `orbit-sketch` at ae738b7, pushed: the contracts; ring-air 7738b2d; autoland c7937e2 and its display and tours c97f6b1;
+  thrust-vectoring d1e8590 (**its session asked not to be merged before its next message: eleven faults found by its own review,
+  among them R pressed in the middle of a figure crashing one time in three; its fixed head must follow**); sonic-boom b94794c;
+  craft-fx 70b5fc4; earth 4065d4c; ring-scenery 2150156; sound 7a88c91; walk 9f27d51; pads-scenes 9215699 (START AT, sticks, the
+  front page); the ultra tier; the open Ring as the page's default world; `alive.test.mjs` (the built page flown everywhere,
+  failing on console errors too); `shaders.test.mjs` (no texture read without its level inside a loop, for Direct3D).
+- Native ctest 343 of 343 (six minutes at `-j2`); 75 of 77 page files green; the crew's flight ends with hash 7b2cae00.
+- Known red, both with their lanes: `boom-sound.test.mjs` (Mach 1's rumble against the new sound engine), `earth-half.test.mjs`
+  (the phone tier's Earth at half size). Known wrong and not red: clouds built of small blocks at medium and high, and crumbs
+  from orbit; the Ring grey from 25 km; the floor on foot still the old paving (ring-ground is not in).
+- Not in yet: ring-ground, flight-deck, guard, manual, unreal, and what the others have pushed since.
+- `integration/wip` on GitHub is this session's backup of work not yet green.
+
+**Next**
+
+1. Merge as they come: thrust-vectoring's fixes, guard, ring-ground, flight-deck, then the rest; build, both suites, look
+   (`moments.mjs`, the `.cjs` files), push, update the page, tell the owner in a few lines.
+2. Try hard to crash the craft with the guard on, by hands of every kind, before it goes to the owner: promised to them.
+3. Tell the manual the commit for its final plates (open Ring: told).
+4. A second wave of fresh eyes on the merged build: physics audit, play-test, speed per tier, a look at every picture.
+
+Tools of the integrating session, kept in `.lane/integration/` (their paths point at a scratchpad: set `S` and `R` at their top):
+`trial.sh "<lanes>"` merges lanes in a throwaway worktree and builds; `m.sh` defines `m <lane> <words>`, which merges for good;
+`res.py <file> AB,BA,A,B` keeps both sides of conflicts in the order given; `pages.sh <orbit> <logs>` runs the page suite in
+three streams; `pick.py` sets chosen moments before beside after; the `.cjs` files photograph the menu, Mach 1, thrust vectoring
+and the open Ring. `tools/moments.mjs` is in the tree; its baseline pictures are made from the page of 8acf1c7.
 
 ## What the owner asked for (2026-12-23)
 
@@ -43,7 +51,12 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 5. A million tokens of context for every session, always, where possible (`autoCompactWindow` in each machine's
    `~/.claude/settings.json`; the lanes have been told).
 6. The walk on the Ring's floor looks bad and can be much better (said at 21:35, of the walk's baseline picture): lane 14.
-7. This file, kept current, so that nothing is lost when a session's memory is summarised or its machine goes.
+7. The dark landing deck "still pretty much looks the same" (22:00): lane 16, flight-deck.
+8. A fly-by-wire that makes it impossible to crash, by accident or on purpose, like one in a fighter game of the Pentium II days:
+   on by default, a toggle to switch it off, no learning or AI (21:54); and again on seeing thrust vectoring: "really make it a
+   robust FBW that prevents crashes" (22:38): lane 15, guard.
+9. The link to the updated page when it is ready, at the highest quality (21:47, 21:50).
+10. This file, kept current (asked four times), so that nothing is lost when a session's memory is summarised or its machine goes.
 
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
@@ -54,20 +67,22 @@ Each has its own cloud machine and pushes only to its own branch. Sessions open 
 
 | # | lane | branch | session | builds | state |
 |---|---|---|---|---|---|
-| 1 | ring-air | `lane/ring-air` | session_01E4nrbB2KEE26PEMHHnLJgg | the open Ring's shape in the core (no roof, no bulkheads, yokes), its air's forces, the jets' suck-down | running |
-| 2 | autoland | `lane/autoland` | session_01E4nrbABJgyGwqfFi4VRmtQ | the autoland's guidance in the core | running, pushed |
-| 3 | thrust-vectoring | `lane/thrust-vectoring` | session_01E4nrb6cgKRBmS38BYLKFSs | the law past the stall, the aerodynamics to 180°, its display | running |
-| 4 | ring-scenery | `lane/ring-scenery` | session_01E4nrb9jXtxspXPP985d1FG | the open Ring as a landscape: land, light, haze | running, pushed |
-| 5 | craft-fx | `lane/craft-fx` | session_01E4nrb6rdTbMdLaobe5Dcyk | the craft's model, plume, vortices, entry, lights; pipeline and tiers | running |
-| 6 | earth | `lane/earth` | session_01E4nrb8YHhHC3RePXa1nM1N | the atmosphere first, then clouds, land, sea, night | running |
-| 7 | autoland-display | `lane/autoland-display` | session_01E4nrb9JLqSwN4d6mFhN3Uo | the autoland's controls, display, gates, camera, tour, map | running |
-| 8 | pads-scenes | `lane/pads-scenes` | session_01E4nrbA6v29CCkPbjikqQbt | start points first, then stick and throttle, then the first ten seconds | running |
-| 9 | sound | `lane/sound` | session_01E4nrb9ZLjcwoCDTpYNsGpV | the Ring's air by ear, thrust vectoring, the whole flight, alerts | running |
-| 10 | walk | `lane/walk` | session_01E4nrb7xTUXuszxzTx8LkQH | stepping out on the deck and boarding, the ball, the terminal | running |
-| 11 | unreal | `lane/unreal` | session_01E4nrbAnG99q7Nr5mTBbGnU | the Unreal plugin's first slice, its engine-free part tested | running |
-| 12 | sonic-boom | `lane/sonic-boom` | session_01E4nrb97s3Tc5VtX94nDMrR | Mach 1: the physics, the sound, the shake, the waves | running |
-| 13 | manual | `lane/manual` | session_01E4nrb6jMecBbKohFskD4im | the guide redesigned; its last plates wait for the merged build | running |
-| 14 | ring-ground | `lane/ring-ground` | session_01E4nrb7GX99GQTfLy2YDb4D | the Ring at eye level: light, shadows, materials, trees, water, the town | running |
+| 1 | ring-air | `lane/ring-air` | session_01E4nrbB2KEE26PEMHHnLJgg | the open Ring's shape in the core (no roof, no bulkheads, yokes), its air's forces, the jets' suck-down | first handover 22:00; merged; its review's findings in |
+| 2 | autoland | `lane/autoland` | session_01E4nrbABJgyGwqfFi4VRmtQ | the autoland's guidance in the core | merged; flies hold point to pad, any pad, wave-off, by hand |
+| 3 | thrust-vectoring | `lane/thrust-vectoring` | session_01E4nrb6cgKRBmS38BYLKFSs | the law past the stall, the aerodynamics to 180°, its display | merged at d1e8590; its fixes to come |
+| 4 | ring-scenery | `lane/ring-scenery` | session_01E4nrb9jXtxspXPP985d1FG | the open Ring as a landscape: land, light, haze | merged |
+| 5 | craft-fx | `lane/craft-fx` | session_01E4nrb6rdTbMdLaobe5Dcyk | the craft's model, plume, vortices, entry, lights; pipeline and tiers | first handover 22:31; merged; the cockpit next |
+| 6 | earth | `lane/earth` | session_01E4nrb8YHhHC3RePXa1nM1N | the atmosphere first, then clouds, land, sea, night | merged; its handover is near |
+| 7 | autoland-display | `lane/autoland-display` | session_01E4nrb9JLqSwN4d6mFhN3Uo | the autoland's controls, display, gates, camera, tour, map | merged |
+| 8 | pads-scenes | `lane/pads-scenes` | session_01E4nrbA6v29CCkPbjikqQbt | start points first, then stick and throttle, then the first ten seconds | handovers 21:57 and since; merged |
+| 9 | sound | `lane/sound` | session_01E4nrb9ZLjcwoCDTpYNsGpV | the Ring's air by ear, thrust vectoring, the whole flight, alerts | merged; levels with sonic-boom open |
+| 10 | walk | `lane/walk` | session_01E4nrb7xTUXuszxzTx8LkQH | stepping out on the deck and boarding, the ball, the terminal | merged |
+| 11 | unreal | `lane/unreal` | session_01E4nrbAnG99q7Nr5mTBbGnU | the Unreal plugin's first slice, its engine-free part tested | running; the bridge tested, the engine side against stand-ins |
+| 12 | sonic-boom | `lane/sonic-boom` | session_01E4nrb97s3Tc5VtX94nDMrR | Mach 1: the physics, the sound, the shake, the waves | merged; a new table for the new craft and one false boom to fix |
+| 13 | manual | `lane/manual` | session_01E4nrb6jMecBbKohFskD4im | the guide redesigned; its last plates wait for the merged build | full draft sent to the owner 22:18, 65 pages; follows orbit-sketch |
+| 14 | ring-ground | `lane/ring-ground` | session_01E4nrb7GX99GQTfLy2YDb4D | the Ring at eye level: light, shadows, materials, trees, water, the town | running, pushes often |
+| 15 | guard | `lane/guard` | session_01E4nrb7gbyqMdk1kogj667y | the fly-by-wire that will not let the craft hit the ground; on by default, Shift-G | running; lands without power already |
+| 16 | flight-deck | `lane/flight-deck` | session_01E4nrbATKNBmwwGquDLXvwL | the deck as a place: light with sources, plating, pads, crew, trucks | running, pushes often |
 
 Who owns which file is in every lane's brief: ring-air has `core/ring_air.*`, `core/dock.cpp`, `deckBand()` and the gear's
 contact in `core/deck.cpp`, the air in `localOf` and `deriv`; autoland `core/autoland.*`, the rest of `core/deck.cpp`,
@@ -106,8 +121,8 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, last published version 1795285200-35be: read the live version before publishing over
-   it, and never while a key on the page answers "not built yet"), the manual's final plates and PDF,
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798067595-a16e; never while a key on the page answers
+   "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).
 

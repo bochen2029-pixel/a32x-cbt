@@ -140,9 +140,9 @@ export function dockStatus(s, d, touch = false) {
   return null;
 }
 
-// The deck landing, the crew's or a pilot's on the deck hold: the port's numbers are not what is being flown
+// The deck landing, the crew's, the autoland's or a pilot's on the deck hold: the port's numbers are not what is being flown
 // (2026-11-21's play-test: the docking's three lines and its reticle stood beside the deck's all the way in).
-export const onDeckBusiness = (s) => round(s.auto) === AUTO.deck || (round(s.auto) === AUTO.off && round(s.sas) === SAS.deck);
+export const onDeckBusiness = (s) => [AUTO.deck, AUTO.autoland].includes(round(s.auto)) || (round(s.auto) === AUTO.off && round(s.sas) === SAS.deck);
 
 // Riding with the Ring's deck: on it (deck: its readouts), or flying its business within 9 km of the Ring's
 // centre and moving past the Ring faster than docking would close, as a craft moving with the deck does (the

@@ -246,10 +246,11 @@ export const fd = {
   update(ctx) {
     this.sync(ctx);
     const s = ctx.s;
-    const shown = fdShown(s, this.mode);
+    const vectoring = ctx.core.tv && ctx.core.tv.flying > 0.5;   // its own instrument stands there, and the crew's guidance is for another law
+    const shown = fdShown(s, this.mode) && !vectoring && !ctx.onApproach;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js)
     const dev = ilsDeviation(this.geometry, ctx.P, s.alt);
     const flying = Math.round(s.auto) === AUTO.off || (Math.round(s.auto) === AUTO.return && s.alt < 8000) || this.mode === 'always';
-    const ils = this.mode !== 'off' && flying && ilsShown(s, dev, this.geometry) ? dev : null;
+    const ils = this.mode !== 'off' && flying && !vectoring && ilsShown(s, dev, this.geometry) ? dev : null;
     this.state = { shown, ils };
     // the path in the world, placed from the eye like the field (main.js)
     this.gates.visible = !!ils;

@@ -64,11 +64,11 @@ test('the approach is offered only where the core takes it, and the next step wh
 });
 
 test('a pilot handed the craft parked is told how to let the brakes go, and the readouts show them held', () => {
-  const parked = { ...s, auto: AUTO.off, onGround: 1, airLaw: 1 };
-  assert.equal(status(parked, 1, false, { brake: 1 }).hint, 'B: let the brakes go');
-  assert.equal(status(parked, 1, true, { brake: 1 }).hint, 'MORE, BRAKES: let them go');   // a phone has no B
-  assert.equal(status(parked, 1, false, { brake: 0 }).hint, '');
-  assert.equal(status({ ...parked, onGround: 0 }, 1, false, { brake: 1 }).hint, '');
+  const parked = { ...s, auto: AUTO.off, onGround: 1, airLaw: 1, tas: 0, alt: 3, vs: 0, gear: 1 };
+  assert.equal(status(parked, 1, false, { throttle: 0, brake: 1 }).hint, 'B: let the brakes go');
+  assert.equal(status(parked, 1, true, { throttle: 0, brake: 1 }).hint, 'BRAKES: let them go');   // a phone has no B: the button is under the thumb (front.js)
+  assert.equal(status(parked, 1, false, { throttle: 0, brake: 0 }).hint, 'hold = for power');     // and then the next thing (front.test.mjs flies it)
+  assert.equal(status({ ...parked, onGround: 0 }, 1, false, { throttle: 0, brake: 1 }).hint, '');
   assert.equal(status({ ...parked, auto: AUTO.crew, phase: PH.roll }, 1, false, { brake: 1 }).hint, 'Space: take the controls · .: faster');
 });
 

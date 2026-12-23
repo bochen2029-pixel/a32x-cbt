@@ -137,13 +137,14 @@ void aGustsFlutterCountsOnce() {
 }
 
 // It only looks: whatever is in its state and wherever its listeners are, the flight and its hash are the same, and the
-// copies the core flies ahead (the Ring's placing, at every reset) are not watched at all.
+// copies the core flies ahead (the Ring's placing, a flight to orbit at every reset) are not watched at all, at what it costs.
 void itOnlyLooks() {
     unsigned hash[2];
     double flown[2][OC_COUNT];
     for (int stirred = 0; stirred < 2; ++stirred) {
+        const long long before = oc::boomWatched;
         oc_reset(LAT, LON, HDG);
-        CHECK(oc::g.boom.valid == 0, "the copy flown to orbit at the reset was watched");
+        CHECK(oc::boomWatched == before && oc::g.boom.valid == 0, "%lld steps of the copy flown to orbit at the reset were watched", oc::boomWatched - before);
         for (int k = 0; k < 40; ++k) {
             oc_step(250);
             if (stirred) { oc::g.boom.machLast = k % 2 ? 3 : 0.1; oc::g.boom.crossings = 7 * k; oc::g.boom.crossT = -k; oc::g.boom.ae = 1e3 * k; oc_boom_ear(1 + k % 2, LAT + 0.1 * k, LON + 1, 2); }
@@ -370,14 +371,21 @@ void theEqualAreaRule() {
     CHECK(std::fabs(far.bow / std::sqrt(2 * b.impulse / 1e7) - 1) < 1e-3, "far off %g, not %g", far.bow, std::sqrt(2 * b.impulse / 1e7));
     CHECK(std::fabs(far.length / (2 * std::sqrt(2 * b.impulse * 1e7)) - 1) < 1e-3, "far off %g m long", far.length);
     CHECK(std::fabs(near.length - 34.3) < 0.1, "at the craft %g m long", near.length);
-    double was = 1e9, len = 0;
+    double was = 1e9, len = 0, worst = 0;
     for (double k = 0.1; k < 1e6; k *= 1.3) {
         const oc::Shocks s = oc::shocksOf(b, k, 34.3);
+        // the rule itself: the shock stands where F is s.bow, and has cut off half its age times that squared of the F-function's area
+        double lo = 1e-12, hi = b.y0, area = 0;
+        for (int i = 0; i < 80; ++i) { const double y = 0.5 * (lo + hi); if (oc::fOf(b, y) > s.bow) lo = y; else hi = y; }
+        for (int i = 0; i < 2000; ++i) { const double v = std::sqrt(lo) * (i + 0.5) / 2000; area += oc::fOf(b, v * v) * 2 * v * std::sqrt(lo) / 2000; }
+        worst = std::fmax(worst, std::fabs(area / (0.5 * k * s.bow * s.bow) - 1));
         CHECK(s.bow < was && s.length >= len, "age %g: %g and %g m", k, s.bow, s.length);
         CHECK(s.bow <= std::sqrt(2 * b.impulse / k) * (1 + 1e-9), "age %g: stronger than the far field's rule", k);
         was = s.bow;
         len = s.length;
     }
+    std::printf("  the areas balance within %.1e over seven decades of age\n", worst);
+    CHECK(worst < 1e-5, "the areas are %g apart", worst);
 }
 
 // The far field's part of what hear() gives: Carlson's charts are of it.

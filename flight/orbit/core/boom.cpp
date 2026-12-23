@@ -16,6 +16,8 @@
 
 namespace oc {
 
+long long boomWatched = 0;
+
 namespace {
 
 double out[OC_BOOM_COUNT];
@@ -195,6 +197,7 @@ void boomReset(State& s) {
 
 void boomSee(State& s, const Local& L) {
     if (&s != &g) return;   // the flight itself, not the copies the core flies ahead (placeRing's)
+    ++boomWatched;
     BoomState& b = s.boom;
     const Over o = overGround(s);
     const double t = timeOf(s);

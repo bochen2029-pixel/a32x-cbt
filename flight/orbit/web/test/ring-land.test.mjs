@@ -217,7 +217,7 @@ test('no shader of the Ring\'s leans on what GLSL leaves undefined: a smoothstep
       if (!/^(max\(|abs\(|hot,|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
     }
   };
-  for (const f of readdirSync(dir).filter((x) => /^ring-(light|ground|walls|trees|built|life|lamps)\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
+  for (const f of readdirSync(dir).filter((x) => /^ring-(light|ground|walls|trees|built|life|lamps|games)\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
   assert.deepEqual(found, []);
   check('made up', 'smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0)');
   assert.equal(found.length, 2, 'the check finds one of each');

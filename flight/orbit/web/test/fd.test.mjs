@@ -32,12 +32,13 @@ if (!noThree) {
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}, ${tol} allowed`);
 
 test('the director\'s phases are the header\'s, in its order', () => {
-  const body = header.slice(header.indexOf('OC_FD_PH_NONE = 0'), header.indexOf('OC_FD_PH_STOPPED') + 'OC_FD_PH_STOPPED'.length).replace(/\/\*[\s\S]*?\*\//g, '');
+  const body = header.slice(header.indexOf('OC_FD_PH_NONE = 0'), header.indexOf('OC_FD_PH_AL_DESCEND') + 'OC_FD_PH_AL_DESCEND'.length).replace(/\/\*[\s\S]*?\*\//g, '');
   const names = [...body.matchAll(/\bOC_FD_PH_([A-Z_]+)\b/g)].map((m) => m[1].toLowerCase()).filter((n, i, a) => a.indexOf(n) === i);
   assert.deepEqual(names, Object.keys(FD_PH));
   assert.deepEqual(Object.values(FD_PH), names.map((_, i) => i));
   assert.equal(fdLabel(FD_PH.climb), 'CLIMB');
   assert.equal(fdLabel(FD_PH.entry), 'ENTRY');
+  assert.equal(fdLabel(FD_PH.al_descend), 'DESCEND');
 });
 
 const craft = (o = {}) => ({

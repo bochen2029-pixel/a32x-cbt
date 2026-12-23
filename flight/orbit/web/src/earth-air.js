@@ -10,7 +10,7 @@
 // transmittance table is laid out as Bruneton and Neyret's (2008), and the light scattered more than once is
 // Hillaire's (2020): the second scattering worked out from each height and Sun, the rest as a geometric series.
 
-import { HM, HR, RA, RE } from './air.js';
+import { HM, HR, RA, RE, spanMode, viewSpan } from './air.js';
 
 export const TOP = RA - RE;            // m: the air's top
 export const AIR = {
@@ -254,24 +254,11 @@ export function miePhase(nu, g) {   // Cornette and Shanks
 export function vOfHeight(h) { return Math.sqrt(clamp(h, 0, TOP) / TOP); }
 export function heightOfV(v) { return v * v * TOP; }
 
-// The spans of a ray through the air, packed toward where the air is densest along it: the eye's end looking up
-// or along from low down, the ground's end looking down, and either side of the lowest point of a ray that dips
-// and climbs again. `t` each span's middle, `ds` its length. The sky's table (earth-sky.js) places its samples
-// by the same lines.
+// The spans of a ray through the air, packed toward where the air is densest along it (air.js): `t` each span's middle,
+// `ds` its length. The sky's table (earth-sky.js) places its samples by the same lines.
 export function raySpans(h, mu, L, ground, n) {
-  const out = [], low = -(RE + h) * mu;
-  const push = (from, len, m, k, far) => {
-    const s0 = k / m, s1 = (k + 1) / m, a0 = far ? 1 - (1 - s0) ** 2 : s0 * s0, a1 = far ? 1 - (1 - s1) ** 2 : s1 * s1;
-    out.push({ t: from + (len * (a0 + a1)) / 2, ds: len * (a1 - a0) });
-  };
-  if (!ground && low > 0 && low < L) {
-    const m = n >> 1;
-    for (let i = 0; i < m; i++) push(0, low, m, i, true);
-    for (let i = 0; i < n - m; i++) push(low, L - low, n - m, i, false);
-  } else {
-    const far = ground && h > HM;
-    for (let i = 0; i < n; i++) push(0, L, n, i, far);
-  }
+  const low = -(RE + h) * mu, mode = spanMode(h, ground, 0, L, low), out = [];
+  for (let i = 0; i < n; i++) out.push(viewSpan(i, n, 0, L, mode, low));
   return out;
 }
 
@@ -283,7 +270,9 @@ export function airTables() { return shared || (shared = new AirTables()); }
 // that a dusk that is a three-hundredth of noon reads as dusk and not as black. The view's brightness is the
 // weighted mean of the air's and the ground's light along a few rays fixed to the horizon round the way the eye
 // looks, each weighing less the farther it lies off that way, so it moves smoothly as the view turns. It is worked
-// out afresh from where the eye is and what it looks at, with nothing remembered: the same place looks the same.
+// out afresh from where the eye is and what it looks at, with nothing remembered: the same place looks the same. Three
+// more rays go through the air over the horizon where the Sun is or will be, so that the band of dawn along the limb,
+// too thin for the others to meet, closes the eye before it burns out.
 export const EXPOSE = { day: 0.075, power: 0.72, most: 900, least: 0.85, albedo: 0.18, width: 0.62 };
 export function exposure(tables, alt, up, sun, fwd, k = EXPOSE) {
   const h = Math.max(0.5, alt), dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -296,22 +285,23 @@ export function exposure(tables, alt, up, sun, fwd, k = EXPOSE) {
   const rises = h > 20000 ? [-1.1 * Math.min(1, 20000 / h) - 0.01, 0.02, 0.18, 0.5] : [-0.6, -0.12, -0.02, 0.05, 0.3];   // rad below the horizon
   let sum = 0, all = 0;
   const through = [1, 1, 1], T = [0, 0, 0], E = [0, 0, 0];
-  for (const az of [-0.6, 0, 0.6]) {
-    const ca = Math.cos(az), sa = Math.sin(az), lev = flat.map((x, i) => x * ca + side[i] * sa);
-    for (const rise of rises) {
-      const z = Math.min(Math.PI, Math.max(0, limb + rise)), mu = Math.cos(z), s = Math.sin(z);
-      const d = lev.map((x, i) => x * s + up[i] * mu), off = Math.acos(clamp(dot3(d, fwd), -1, 1)) / k.width, w = Math.exp(-off * off);
-      const nu = clamp(dot3(d, sun), -1, 1), L = tables.ray(h, mu, mus, Math.min(nu, 0.94), 6, through);   // the Sun's own glow does not close the eye
-      let lum = 0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2];
-      const hit = groundAt(h, mu);
-      if (hit > 0) {
-        const muG = clamp(((RE + h) * mus + hit * nu) / RE, -1, 1);
-        tables.sun(0, muG, T); tables.skyLight(muG, E);
-        lum += (through[1] * k.albedo * (T[1] * Math.max(0, muG) + E[1])) / Math.PI;
-      }
-      sum += w * lum; all += w;
+  const look = (az, rise, share) => {
+    const ca = Math.cos(az), sa = Math.sin(az), z = Math.min(Math.PI, Math.max(0, limb + rise)), mu = Math.cos(z), s = Math.sin(z);
+    const d = flat.map((x, i) => (x * ca + side[i] * sa) * s + up[i] * mu), off = Math.acos(clamp(dot3(d, fwd), -1, 1)) / k.width, w = Math.exp(-off * off);
+    const nu = clamp(dot3(d, sun), -1, 1), L = tables.ray(h, mu, mus, Math.min(nu, 0.94), 6, through);   // the Sun's own glow does not close the eye
+    let lum = 0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2];
+    const hit = groundAt(h, mu);
+    if (hit > 0) {
+      const muG = clamp(((RE + h) * mus + hit * nu) / RE, -1, 1);
+      tables.sun(0, muG, T); tables.skyLight(muG, E);
+      lum += (through[1] * k.albedo * (T[1] * Math.max(0, muG) + E[1])) / Math.PI;
     }
-  }
+    sum += share * w * lum; all += share * w;
+  };
+  for (const az of [-0.6, 0, 0.6]) for (const rise of rises) look(az, rise, 1);
+  // from orbit, through the lowest 6, 14 and 30 km; from low down, a little over the horizon
+  const sf = sun.map((x, i) => x - mus * up[i]), to = Math.atan2(dot3(side, sf), dot3(flat, sf)), lean = clamp(to, -1.3, 1.3);
+  for (const km of [6, 14, 30]) look(lean, h > 20000 ? -(km * 1000) / Math.max(4e5, (RE + h) * -mh) : -km / 110, 0.5);
   const mean = sum / Math.max(1e-9, all);
   return clamp((k.day / Math.max(1e-12, mean)) ** k.power, k.least, k.most);
 }

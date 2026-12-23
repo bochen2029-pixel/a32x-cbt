@@ -96,6 +96,12 @@ struct Pad { V3 at, up, spin; double tanS, tanA, tanC; };
 int nearestPad(const Over& o);
 Pad padOf(int k);
 
+// ---- where a landing may begin ----------------------------------------------------------------------------
+
+int landingBarred(const State& s);     // OC_DECK_NO_*: why none may, whichever crew would fly it; 0 if one may
+bool ridingWith(const Over& o);        // near the band and moving with it
+bool planFromHere(const Over& o);      // plan from here, or by way of the approach's hold point
+
 // ---- the crew's plans ----------------------------------------------------------------------------------
 
 struct Start { double t; V3 r, v; double m; V3 u; };

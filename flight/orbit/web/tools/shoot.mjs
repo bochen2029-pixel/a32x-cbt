@@ -48,7 +48,7 @@ export const SHOTS = {
   'entry-behind': home("guide.look('chase', 0, 0.2, 70);"),
   'entry-below': home("guide.look('chase', 1.9, -0.45, 55);"),
   final: home("guide.until('r.phase >= 7 && s.alt < 180', 5); guide.look('chase', 2.5, 0.08, 50);"),
-  touchdown: home(["guide.until('s.alt < 3.3', 1);", { fly: 1.1 }, "guide.look('chase', 2.2, 0.08, 50);"]),
+  touchdown: home(["guide.until('s.alt < 3.7', 1);", { fly: 1.1, step: 1 }, "guide.look('chase', 2.2, 0.08, 50);"]),
   braking: home([{ fly: 9, step: 5 }, "guide.look('chase', 1.9, 0.05, 30);"]),
   rollout: home("guide.until('r.phase === 10', 20); guide.look('chase', 0.6, 0.12, 45);"),
   'deck-burn': deck("window.orbitSketch.command('deck'); guide.until('k.phase >= 4', 250); guide.until('k.height < 220', 10); guide.look('chase', 0.5, 0.2, 60);"),
@@ -99,7 +99,12 @@ export async function shoot({ page, out, names, q = 'medium', width = 1280, heig
   mkdirSync(out, { recursive: true });
   const browser = await playwright().chromium.launch({ args: ARGS });
   const sessions = new Map(), taken = {};
-  for (const n of names) { const k = shots[n].from; if (!sessions.has(k)) sessions.set(k, []); sessions.get(k).push(n); }
+  // each session's shots in their order as far as the last one wanted: those before it are flown through, not pictured
+  for (const n of names) sessions.set(shots[n].from, []);
+  for (const [k, list] of sessions) {
+    const all = Object.keys(shots).filter((n) => shots[n].from === k), last = Math.max(...names.map((n) => all.indexOf(n)));
+    list.push(...all.slice(0, last + 1));
+  }
   try {
     for (const list of sessions.values()) {
       const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale }), errors = [];
@@ -129,6 +134,7 @@ export async function shoot({ page, out, names, q = 'medium', width = 1280, heig
             }, step);
             await p.setViewportSize({ width, height });
           }
+          if (!names.includes(n)) continue;
           await p.evaluate(() => { window.guide.quiet(); window.guide.hud(false); });
           const info = await p.evaluate((frames) => new Promise((done) => {
             let left = frames;

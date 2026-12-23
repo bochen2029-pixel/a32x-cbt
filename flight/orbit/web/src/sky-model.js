@@ -149,6 +149,33 @@ export function grazingLight(height) {
   return BR.map((b) => Math.exp(-b * path));
 }
 
+// How far the air bends a ray to the eye, rad: from height alt, looking along a cosine mu from the vertical. In an
+// exponential air of refractivity 2.9e-4 at the ground and 8 km scale height, a level ray at the ground is bent
+// 2.9e-4 sqrt(pi R / 2H), 0.59 degrees, on its way out to space, and one that dips to the ground and climbs out again
+// twice that; the ray that climbs at once, less, by Chapman's function, here in a form good to a few hundredths.
+const BEND = 2.9e-4 * Math.sqrt((Math.PI * RE) / (2 * 8000));
+export function bending(alt, mu) {
+  const u = Math.sqrt(RE / 16000) * Math.abs(mu), out = (2 * Math.sqrt(1 - mu * mu)) / (Math.sqrt(Math.PI) * (u + Math.sqrt(u * u + 4 / Math.PI))), here = Math.exp(-Math.max(0, alt) / 8000) * out;
+  if (mu >= 0) return BEND * here;
+  const low = (RE + alt) * Math.sqrt(1 - mu * mu) - RE;
+  return BEND * (2 * Math.exp(-Math.max(0, low) / 8000) - here);
+}
+
+// Where the Sun is seen, by the air's bending: a direction from the eye (both in the site frame, or any one frame whose up at
+// the eye is given), lifted from where it is. So it rises a little before it should and sets a little after, and from
+// orbit it is flattened as it does.
+export function sunSeen(alt, up, sun) {
+  const mu = dot(up, sun), flat = sub(sun, scale(up, mu)), n = length(flat);
+  if (n < 1e-6) return sun.slice();
+  const true_ = Math.asin(Math.min(1, Math.max(-1, mu)));   // its height over the level at the eye
+  const limb = -Math.acos(Math.min(1, RE / (RE + Math.max(0, alt))));
+  let lo = Math.max(true_, limb - 0.02), hi = true_ + 0.05;
+  if (hi <= lo) return sun.slice();
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (mid - bending(alt, Math.sin(mid)) > true_) hi = mid; else lo = mid; }
+  const h = Math.max(true_, hi);
+  return [0, 1, 2].map((i) => up[i] * Math.sin(h) + (flat[i] / n) * Math.cos(h));
+}
+
 // ---- the stars ----------------------------------------------------------------------------------------
 
 // A spectral class (as Wikidata writes it: K5III, A0mA1 Va+DA2, M1-M2Ia-Iab, kA2hA5mA7V) to a B-V colour

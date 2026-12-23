@@ -59,11 +59,17 @@ double ret(int i) { return oc_return_out()[i]; }
 
 const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry"};
 
-// Every scene there is; the approach into the open Ring is not built yet.
+// Every scene there is.
 std::vector<int> scenes() {
     std::vector<int> all;
-    for (int i = 0; i < OC_SCENE_COUNT; ++i) if (i != OC_SCENE_APPROACH) all.push_back(i);
+    for (int i = 0; i < OC_SCENE_COUNT; ++i) all.push_back(i);
     return all;
+}
+
+// A new flight in the roofed world: a world is kept from one flight to the next, and the approach opens it.
+void newFlight() {
+    oc_reset(LAT, LON, HDG);
+    oc_world(OC_WORLD_ROOFED);
 }
 
 // Everything the page can read, and the state's hash, as they stand.
@@ -118,7 +124,7 @@ void noSuchSceneChangesNothing() {
     oc_reset(LAT, LON, HDG);
     oc_step(5000);
     const Seen was = see();
-    for (int scene : {-1, (int)OC_SCENE_COUNT, 1000, (int)OC_SCENE_APPROACH}) {
+    for (int scene : {-1, (int)OC_SCENE_COUNT, 1000}) {
         CHECK(oc_scene(scene) == 0, "scene %d was taken", scene);
         CHECK(same(was, see()), "scene %d, refused, changed the flight", scene);
     }
@@ -130,10 +136,11 @@ void theSameEveryTime() {
     oc_reset(LAT, LON, HDG);
     const Seen start = see();
     std::vector<Seen> first;
-    for (int s : scenes()) { oc_reset(LAT, LON, HDG); CHECK(oc_scene(s) == 1, "%s: refused", NAMES[s]); first.push_back(see()); }
+    for (int s : scenes()) { newFlight(); CHECK(oc_scene(s) == 1, "%s: refused", NAMES[s]); first.push_back(see()); }
     CHECK(same(first[OC_SCENE_RUNWAY], start), "the runway is not where every flight starts");
     int k = 0;
     for (int s : scenes()) {
+        newFlight();
         flySomethingElse(k);
         oc_scene(s);
         const bool again = same(first[k], see());
@@ -142,7 +149,7 @@ void theSameEveryTime() {
     }
     for (size_t i = 0; i < first.size(); ++i)
         for (size_t j = 0; j < i; ++j) CHECK(first[i].hash != first[j].hash, "scenes %zu and %zu hash alike", i, j);
-    oc_reset(LAT, LON, HDG);
+    newFlight();
     CHECK(same(start, see()), "the scenes moved the start point, or the Ring");
 }
 
@@ -203,6 +210,16 @@ void eachIsWhereItSays() {
     CHECK(dock(OC_DOCK_ANGLE_DEG) < 0.01 && std::fabs(dock(OC_DOCK_ROLL_DEG)) < 0.01 && std::fabs(dock(OC_DOCK_ROLL_RATE_DPS)) < 0.01 && std::fabs(dock(OC_DOCK_CLOSING)) < 0.001, "not lined up");
     CHECK(get(OC_AUTO) == OC_AUTO_OFF && get(OC_SAS) == OC_SAS_PORT, "flown by %.0f, holding %.0f", get(OC_AUTO), get(OC_SAS));
 
+    oc_scene(OC_SCENE_APPROACH);
+    {
+        const double* a = oc_autoland_out();
+        std::printf("  the approach: in the open Ring, %.0f m out from pad %.0f, %.3f m up, %.2f m/s down the path, %.1e m off it, %.2f g, %.0f s to the touchdown\n", a[OC_AL_TO_GO], a[OC_AL_PAD] + 1,
+                    a[OC_AL_HEIGHT], a[OC_AL_SPEED], std::hypot(a[OC_AL_GS_M], a[OC_AL_LOC_M]), a[OC_AL_PULL], a[OC_AL_TIME]);
+        CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_OPEN && get(OC_AUTO) == OC_AUTO_AUTOLAND && a[OC_AL_PHASE] == OC_AL_PH_FINAL, "flown by %.0f, phase %.0f", get(OC_AUTO), a[OC_AL_PHASE]);
+        CHECK(std::fabs(a[OC_AL_HEIGHT] - OC_AL_FIX_M) < 1e-3 && std::hypot(a[OC_AL_GS_M], a[OC_AL_LOC_M]) < 1e-3 && std::fabs(a[OC_AL_SPEED] - OC_AL_FIX_SPEED) < 0.1, "%.3f m up, %.2f m/s", a[OC_AL_HEIGHT], a[OC_AL_SPEED]);
+        CHECK(get(OC_GEAR) == 1, "the gear is up");
+    }
+
     for (int s : {(int)OC_SCENE_HOVER, (int)OC_SCENE_DECK}) {
         oc_scene(s);
         std::printf("  %s: %.3f m over the floor, %.1e m from pad 2's centre, moving %.1e m/s against it, %.3f g, the swivel at %.0f\n", NAMES[s], deck(OC_DECK_HEIGHT),
@@ -250,6 +267,20 @@ void startsInBalance() {
     oc_step(500);
     std::printf("  off the port, 10 s hands off: %.3f m from the hold point, still lined up to %.1e degrees\n", get(OC_PORT_RANGE), dock(OC_DOCK_ANGLE_DEG));
     CHECK(get(OC_PORT_RANGE) < 0.1 && dock(OC_DOCK_ANGLE_DEG) < 0.05 && std::fabs(dock(OC_DOCK_ROLL_DEG)) < 0.05, "%.3f m off the hold point", get(OC_PORT_RANGE));
+
+    oc_scene(OC_SCENE_APPROACH);
+    {   // down the path from the first step, with no lurch; and on to the pad
+        double off = 0, lurch = 0, was = get(OC_G);
+        for (int i = 0; i < 500; ++i) {
+            oc_step(1);
+            off = std::fmax(off, std::fabs(oc_autoland_out()[OC_AL_GS_M]));
+            lurch = std::fmax(lurch, std::fabs(get(OC_G) - was));
+            was = get(OC_G);
+        }
+        while (get(OC_AUTO) == OC_AUTO_AUTOLAND && get(OC_T) < 1400) oc_step(10);
+        std::printf("  the approach, 10 s: %.1e m off the path at the most, the weight never changing by more than %.1e g in a step; down at %.0f s, verdict %.0f\n", off, lurch, get(OC_T) - 1230, deck(OC_DECK_TD_VERDICT));
+        CHECK(off < 0.05 && lurch < 0.002 && deck(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && get(OC_CRASHED) == 0, "%.3f m off, %.4f g in a step, verdict %.0f", off, lurch, deck(OC_DECK_TD_VERDICT));
+    }
 
     for (int s : {(int)OC_SCENE_HOVER, (int)OC_SCENE_DECK}) {
         oc_scene(s);

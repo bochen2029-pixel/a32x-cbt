@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Houses, OneOffs } from './ring-built.js';
+import { gamesMesh } from './ring-games.js';
 import { Ground } from './ring-ground.js';
 import { Life } from './ring-life.js';
 import { LandMaps, plant } from './ring-land-paint.js';
@@ -21,7 +22,7 @@ import { deckMesh, wallMesh } from './ring-walls.js';
 export const OPEN_TIERS = {
   low: { level: 0, map: [4096, 128], ground: [[14, 12], [6, 5], [2, 1]], groundFar: [400, 1300], trees: 1100, treeFar: 620, treeSize: 48, spacing: 12, houses: 160, houseFar: 900, lamps: 2, along: 360, round: 8, lifeFar: 1200, birds: false },
   medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 64, spacing: 9, houses: 620, houseFar: 2000, lamps: 1, along: 720, round: 16, lifeFar: 2600, birds: true },
-  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 96, spacing: 8.5, houses: 996, houseFar: 5000, lamps: 1, along: 1440, round: 24, lifeFar: 4500, birds: true },
+  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 96, spacing: 8.5, houses: 1300, houseFar: 5000, lamps: 1, along: 1440, round: 24, lifeFar: 4500, birds: true },
 };
 OPEN_TIERS.ultra = { ...OPEN_TIERS.high, ground: [[60, 52], [26, 22], [8, 6]], groundFar: [800, 2400], trees: 30000, treeFar: 2600, treeSize: 128, spacing: 8 };
 
@@ -49,13 +50,13 @@ export class OpenRing {
     this.air = airTexture(air);
     this.light.uAir.value = this.air;
     const maps = new LandMaps(...q.map).paint(), aniso = quality.anisotropy || 4;
-    this.maps = { colour: mapTexture(maps.colourBytes(), maps.w, maps.h, true, aniso), distance: mapTexture(maps.distanceBytes(), maps.w, maps.h, false, aniso), detail: mapTexture(maps.detailBytes(), maps.w, maps.h, false, aniso) };
+    this.maps = { colour: mapTexture(maps.colourBytes(), maps.w, maps.h, true, aniso), distance: mapTexture(maps.distanceBytes(), maps.w, maps.h, false, tier ? aniso : 1), detail: mapTexture(maps.detailBytes(), maps.w, maps.h, false, tier ? aniso : 1) };
     this.ground = new Ground(this.light, this.maps, q, tier);
     this.trees = new Trees(this.light, plant(maps, { spacing: q.spacing }), q, tier);
     this.houses = new Houses(this.light, q, tier);
     this.ones = new OneOffs(this.light, q, tier);
     this.life = new Life(this.light, q, tier);
-    this.still = [wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
+    this.still = [wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), gamesMesh(this.light, this.maps, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
     this.group.add(this.ground.group, this.trees.mesh, this.houses.mesh, this.ones.group, this.life.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.

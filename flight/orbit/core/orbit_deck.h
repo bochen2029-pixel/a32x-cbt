@@ -41,7 +41,9 @@
 // solid and as landable as the deck, all the way round between the rim walls: the gear's contact, the crash on
 // anything else and the pilot's hold are the same there. The crew still lands on a pad, and takes on a landing over
 // the deck only; but it takes off from anywhere on the floor: straight up from where the craft is, or from beside a
-// yoke when it is under one.
+// yoke when it is under one. And on that floor, in its air, the craft may roll as on a runway, and come in on its wings:
+// the pedals turn the nose wheel, and a touchdown's drift is then the speed across the wheels' way, its tilt, rolling in
+// faster than 20 m/s, the bank's.
 //
 // The gear meets the floor as it meets the runway: a spring, a damper and the tyres' friction, against
 // the deck's motion. A touchdown inside the tolerances below is a landing; past the crash limits, or with
@@ -141,7 +143,7 @@ enum {
     OC_DECK_TD_SINK,         /* m/s into the deck */
     OC_DECK_TD_DRIFT,        /* m/s across its face */
     OC_DECK_TD_OFF,          /* m from the nearest pad's centre */
-    OC_DECK_TD_TILT_DEG,     /* off level */
+    OC_DECK_TD_TILT_DEG,     /* off level (rolling in on the open floor, the bank) */
     OC_DECK_TD_PAD,          /* that pad */
     OC_DECK_PROP_USED,       /* kg of propellant used since the crew's landing was asked for */
     OC_DECK_REFUSED,         /* OC_DECK_NO_*: why the crew's landing was last refused */

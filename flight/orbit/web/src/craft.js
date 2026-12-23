@@ -67,10 +67,11 @@ function planTexture() {
 // to where the Sun puts it and softer the higher the craft is.
 function shadeMaterial(plan) {
   return new THREE.ShaderMaterial({
-    uniforms: { uPlan: { value: plan }, uSky: { value: 0 }, uSun: { value: 0 }, uThrow: { value: new THREE.Vector2() }, uSoft: { value: 0.3 }, uSquash: { value: 1 } },
+    uniforms: { uSheet: { value: new THREE.Vector4(-25, -15, 21, 15) }, uPlan: { value: plan }, uSky: { value: 0 }, uSun: { value: 0 }, uThrow: { value: new THREE.Vector2() }, uSoft: { value: 0.3 }, uSquash: { value: 1 } },
     vertexShader: /* glsl */ `
+      uniform vec4 uSheet;   // the sheet, no bigger than the shade on it: x and z from, x and z to
       varying vec2 vAt;
-      void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      void main() { vAt = mix(uSheet.xy, uSheet.zw, position.xz + 0.5); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x, 0.0, vAt.y, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uPlan;
       uniform float uSky, uSun, uSoft, uSquash;
@@ -146,7 +147,7 @@ export class Craft {
     const plan = planTexture(), shade = shadeMaterial(plan);
     this.textures.push(plan);
     this.materials.push(shade);
-    this.contact = new THREE.Mesh(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2), shade);
+    this.contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade);
     this.contact.renderOrder = 1;
     this.contact.frustumCulled = false;
     this.contact.visible = false;
@@ -218,6 +219,8 @@ export class Craft {
     const k = -height / Math.max(high, 0.08);
     u.uThrow.value.set(s.dot(f) * k, s.dot(side) * k);
     u.uSoft.value = 0.12 + 0.02 * height;
+    const t = u.uSun.value > 0 ? u.uThrow.value : { x: 0, y: 0 };
+    u.uSheet.value.set(PLAN.x0 + Math.min(0, t.x) - 1.5, -13 + Math.min(0, t.y), PLAN.x1 + Math.max(0, t.x) + 1.5, 13 + Math.max(0, t.y));
     const across = new THREE.Vector3(0, 0, 1).applyQuaternion(this.group.quaternion);
     u.uSquash.value = Math.max(0.12, Math.sqrt(Math.max(0, 1 - across.dot(g) ** 2)));   // banked, a narrower shade
   }

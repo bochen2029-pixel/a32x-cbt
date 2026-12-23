@@ -15,9 +15,10 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI, FT = 0.3048, NM = 1852;
 export const FD_PH = {
   none: 0, hold: 1, roll: 2, rotate: 3, climb: 4, ascent: 5, insert: 6, orbit: 7,
   depart: 8, wait: 9, burn: 10, coast: 11, entry: 12, terminal: 13, approach: 14, flare: 15, rollout: 16, stopped: 17,
+  al_capture: 18, al_final: 19, al_convert: 20, al_descend: 21,   // the way in to the open Ring (orbit_autoland.h)
 };
 const LABELS = ['', 'HOLD', 'TAKE-OFF ROLL', 'ROTATE', 'CLIMB', 'ASCENT', 'INSERTION', 'ORBIT', 'LEAVING THE RING', 'WAITING FOR THE PASS',
-  'DE-ORBIT BURN', 'FALLING TO THE AIR', 'ENTRY', 'TERMINAL AREA', 'APPROACH', 'FLARE', 'ROLLOUT', 'STOPPED'];
+  'DE-ORBIT BURN', 'FALLING TO THE AIR', 'ENTRY', 'TERMINAL AREA', 'APPROACH', 'FLARE', 'ROLLOUT', 'STOPPED', 'CAPTURE', 'FINAL', 'CONVERT', 'DESCEND'];
 export const fdLabel = (phase) => LABELS[Math.round(phase)] || '';
 
 export const wrap180 = (a) => { const r = ((a + 540) % 360 + 360) % 360; return r - 180; };

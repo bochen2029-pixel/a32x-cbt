@@ -69,11 +69,11 @@ export function exhaust(throttle, pressure) {
 }
 
 // The size the picture needs of it, m: how far down it is worth drawing and how wide its bulk grows by there. Far from
-// the air the light is spread too thin to see long before the gas stops.
-export function plumeBox(e) {
+// the air the light is spread too thin to see long before the gas stops. reach: a share of that, for a tier that draws less.
+export function plumeBox(e, reach = 1) {
   if (e.throttle === 0) return { length: 0, width: 0 };
-  const far = 1 / (1 / (1.6 * e.reach) + 1 / 170), length = (6 + far) * (0.45 + 0.55 * e.throttle);
-  return { length, width: Math.min(bulk(e, length) * 2.1 + 1, 60) };
+  const far = 1 / (1 / (1.6 * e.reach) + 1 / (170 * reach)), length = (6 + far) * (0.45 + 0.55 * e.throttle);
+  return { length, width: Math.min(bulk(e, length) * 2.1 + 1, 60 * reach) };
 }
 // The bulk's radius x m down from the mouth: from the bell's own to the column's, the way it turns at the lip.
 export function bulk(e, x) {

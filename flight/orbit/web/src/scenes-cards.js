@@ -74,7 +74,7 @@ export const CARDS = [
     press: [
       { key: 'Shift-C', touch: 'AUTOLAND', does: 'the autoland flies it down', cmd: 'autoland', auto: AUTO.autoland },
     ],
-    view: 'chase', look: { az: 0, el: 0.2, dist: 70 }, built: false,
+    view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
     say: 'On the approach into the open Ring',
   },
   {

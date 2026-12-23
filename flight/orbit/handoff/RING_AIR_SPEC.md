@@ -4,8 +4,8 @@ A spec for the Unreal version, written 2026-11-21 on the owner's word ("go ahead
 takes the owner's brainstorm, option 4 of `OPEN_RING_AIR.md`: the 5 km Ring stays, its air is a rule of
 the world, 1 atm at the floor and nothing by 50 m, and a craft lands on the flight deck by an
 Elysium-style autoland that follows the wheel's turn and curve like an airliner, then converts to a
-vertical landing. The Bishop ring, the physically true alternative, is Appendix B. Nothing here is built
-yet; §8 is the order to build it in, core first, because the C++ core is what the Unreal project links.
+vertical landing. The Bishop ring, the physically true alternative, is Appendix B. What is built of it is said
+under "As built" below; §8 is the order, core first, because the C++ core is what the Unreal project links.
 
 Every number below is either derived here or measured on the sketch at 7eccaf8:
 `tools/ring_air_estimate.mjs` makes the air's and the path's again (§5.5), and the tour's come from the
@@ -20,6 +20,27 @@ native core. What is chosen is the sketch's own, and describes no real vehicle o
 | D3 | The field acts on the air only: not on the craft, a person, a ball or anything solid. Exhaust that reaches the layer becomes part of its air. | One rule, stated once. A field that pushed solids would be a second gravity, and the Ring's 1 g would no longer be its spin. | none intended |
 | D4 | The autoland is a new crew mode, `OC_AUTO_AUTOLAND`, beside the least-propellant crew (`OC_AUTO_DECK`), which stays as it is. | The least-propellant crew is the oracle-checked baseline; the autoland is the airliner-like way, costing about 0.6 t more (§4.7). | Drop the mode; nothing else depends on it. |
 | D5 | In the web sketch the open-Ring world is a flag, off by default. With it off, the core computes exactly what it computes now: every state, hash and test. | The sketch's own world (roof, sealed band, vacuum deck behind bulkheads) is consistent and measured; the Unreal build turns the flag on. Like O16 for the wind. | Make the flag the default once the Unreal version leads. |
+
+### As built (2026-12-23)
+
+D1, and §8's A1, A2 and A4, are in the sketch's core; the README's "The open Ring, and its air" has what they measure, and
+`INVARIANTS.md` O20 to O23 what they promise. Where the core differs from this text, the core is what was built and tested:
+
+- the yokes are 40 m deep, 300 to 340 m over the floor, and 70 m along the arc (`OC_YOKE_*`), between the walls and not on
+  their tops;
+- in the layer the Ring's air stands in place of the Earth's rather than adding to it (4 parts in 10¹³ of it), so that at
+  rest there is no push at all (§3.1);
+- the pressure is p₀ σ, which is 101,325 Pa at the floor exactly; ρ R_s T is that to 2 parts in 10⁸ (§2.1);
+- the suck-down is §3.3's less its value at 30 m, so that it begins from nothing there and not with a step;
+- the crew's feed-forward is one function, `lessAir`, and is led by the drive's lag: taken off as it is, the push fading
+  through the skin left the drive 0.6 m/s² behind, and landings firm (§3.1, §4.5);
+- the damping is against the air's own turn, and the hand-flying law in the layer flies by the floor's horizon and the
+  pull there, which this text does not mention;
+- the crew takes off from anywhere on the open floor, not from the pads only.
+
+And it has two things this text does not: where the drive's jet strikes the floor and how hard, as readouts
+(`OC_RA_JET_*`), and a wind over the floor, off unless set (`oc_ring_wind`). Whatever else feels the air asks both:
+`oc_ring_air` for what air there is, `oc_ring_wind_at` for how it moves.
 
 ## 2. The air: one function
 

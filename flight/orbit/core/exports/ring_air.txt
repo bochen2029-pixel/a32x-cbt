@@ -2,3 +2,5 @@ oc_world
 oc_ring_air
 oc_ring_air_out
 oc_ring_air_out_len
+oc_ring_wind
+oc_ring_wind_at

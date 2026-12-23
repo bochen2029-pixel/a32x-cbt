@@ -1,5 +1,5 @@
 // map.js — a map to fly by: the orbit seen from above the Ring's plane, the rendezvous seen from the Ring in
-// the frame that turns with its orbit, and the ground track. A 2D canvas over the view, drawn ten times a
+// the frame that turns with its orbit (and near its deck the wheel itself, with the glide path: map-ring.js), and the ground track. A 2D canvas over the view, drawn ten times a
 // second and only while shown; N or MAP shows and hides it, shift-N or its tabs change what it shows. The
 // arithmetic is map-math.js's. It reads the core and writes nothing to it. MIT.
 
@@ -8,6 +8,7 @@ import { HUB_PORT_M, RING, START, STANDOFF_M } from './core.js';
 import { RE, WE, add, cross, dot, length, scale, sub, unit } from './frames.js';
 import { fmtClock, fmtDistance } from './hud.js';
 import { decodePoints, ringsOf } from './land.js';
+import { drawWheelMap, keepTrack, showsWheel } from './map-ring.js';
 import { closest, conicPoint, ecefToEci, elements, groundTrack, hillAxes, phaseAhead, relativePath, ringState, siteFrame, splitTrack, subPoint, toHill } from './map-math.js';
 
 const VIEWS = ['orbit', 'ring', 'ground'];
@@ -16,7 +17,7 @@ const SPANS_KM = [0.5, 1, 2, 3, 5, 7.5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 25
 const EVERY_MS = 100;            // ten drawings a second
 const PAST_EVERY_S = 5;          // the track flown, a point every 5 s of flight
 const PAST_MAX = 3000;
-const HUD_PARTS = ['top', 'readouts', 'buttons', 'stick', 'throttle', 'help', 'status', 'perf', 'tour-caption'];
+const HUD_PARTS = ['top', 'readouts', 'buttons', 'stick', 'throttle', 'help', 'status', 'perf', 'tour-caption', 'autoland-panel'];
 const ESSENTIAL = ['top', 'stick', 'throttle', 'status'];   // what the map never covers: on a small touch screen it may cover the rest
 const D2R = Math.PI / 180;
 
@@ -25,6 +26,7 @@ const st = {
   drawnAt: -1e9, laidAt: -1e9, dpr: 1, cssW: 0, cssH: 0, laidFor: '', box: null, tabs: [], close: null, small: false, touch: false,
   ptr: 0, frame: null, failed: '', colours: null, land: null, landKey: '', coast: null,
   past: { lat: [], lon: [], t: -1 },
+  wheel: [],                     // the way come over the wheel, near the Ring (map-ring.js)
 };
 
 // ---- where the panel goes: the largest free space between the page's other parts ------------------------
@@ -438,7 +440,9 @@ function draw(ctx) {
   const numW = side ? Math.min(330, inner.w * 0.34) : inner.w, numH = side ? inner.h : lines * lh + 10;
   const area = side ? { x: inner.x + numW + 8, y: inner.y, w: inner.w - numW - 8, h: inner.h } : { x: inner.x, y: inner.y, w: inner.w, h: inner.h - numH - 4 };
   const nums = { x: inner.x, y: side ? inner.y : area.y + area.h + 4, w: numW, h: numH };
-  const rows = st.view === 'ring' ? drawRing(g, area, d, c) : st.view === 'ground' ? drawGround(g, area, d, c) : drawOrbit(g, area, d, c);
+  const wheel = st.view === 'ring' && showsWheel(ctx.s, ctx.core.autoland, ctx.core.deck);   // flying to the deck, or on it: down the Ring's axis, turning with it
+  const rows = wheel ? drawWheelMap(g, area, { s: ctx.s, al: ctx.core.autoland, deck: ctx.core.deck, ra: ctx.core.ringAir, track: st.wheel }, c, { text, marker, polyline })
+    : st.view === 'ring' ? drawRing(g, area, d, c) : st.view === 'ground' ? drawGround(g, area, d, c) : drawOrbit(g, area, d, c);
   g.fillStyle = 'rgba(0,0,0,0.25)';
   g.fillRect(nums.x, nums.y, nums.w, Math.min(nums.h, rows.length * lh + 10));
   rows.forEach(([label, value], i) => {
@@ -534,6 +538,7 @@ export const map = {
   update(ctx) {
     const s = ctx.s;
     remember(s);
+    if (showsWheel(s, ctx.core.autoland, ctx.core.deck)) keepTrack(st.wheel, s); else if (st.wheel.length && s.ringRange > 12000) st.wheel.length = 0;
     if (!st.shown || ctx.now - st.drawnAt < EVERY_MS) return;
     st.drawnAt = ctx.now;
     draw(ctx);

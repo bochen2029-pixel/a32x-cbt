@@ -1,2 +1,4 @@
 oc_autoland_out
 oc_autoland_out_len
+oc_autoland_pad
+oc_autoland_waveoff

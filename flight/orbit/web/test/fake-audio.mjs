@@ -12,7 +12,8 @@ export function fakeAudio() {
     cancelScheduledValues() {},
   });
   const node = (kind, extra = {}) => {
-    const n = Object.assign({ kind, to: [], connect(d) { assert.ok(d, 'connected to nothing'); if (d.kind) this.to.push(d); return d; }, disconnect() {}, start() {}, stop() {} }, extra);
+    const n = Object.assign({ kind, to: [], connect(d) { assert.ok(d, 'connected to nothing'); if (d.kind) this.to.push(d); return d; },
+      disconnect(d) { assert.ok(d === undefined || !d.kind || this.to.includes(d), 'disconnected from what it was not connected to'); this.to = d === undefined ? [] : this.to.filter((x, k) => k !== this.to.indexOf(d)); }, start() {}, stop() {} }, extra);
     for (const v of Object.values(extra)) if (v && typeof v === 'object' && 'setTargetAtTime' in v) v.owner = n;
     nodes.push(n);
     return n;
@@ -20,9 +21,9 @@ export function fakeAudio() {
   const ac = {
     sampleRate: 48000, currentTime: 0, destination: node('destination'), nodes,
     createGain: () => node('gain', { gain: param(1) }),
-    createBiquadFilter: () => node('filter', { type: 'lowpass', frequency: param(350), Q: param(1) }),
+    createBiquadFilter: () => node('filter', { type: 'lowpass', frequency: param(350), Q: param(1), gain: param(0) }),
     createBuffer: (ch, n, fs = 48000) => { const data = Array.from({ length: ch }, () => new Float32Array(n)); return { duration: n / fs, length: n, getChannelData: (c) => data[c] }; },
-    createBufferSource: () => node('source', { buffer: null, loop: false }),
+    createBufferSource: () => node('source', { buffer: null, loop: false, playbackRate: param(1) }),
     createOscillator: () => node('source', { type: 'sine', frequency: param(440) }),
     createWaveShaper: () => node('shaper', { curve: null, oversample: 'none' }),
     createStereoPanner: () => node('pan', { pan: param(0) }),

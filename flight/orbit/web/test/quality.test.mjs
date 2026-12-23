@@ -124,7 +124,8 @@ test('every tier sets every setting, and no cost falls as the tier rises', () =>
   }
   assert.equal(SETTINGS.low.hdr, false, 'low draws straight to the screen');
   assert.equal(SETTINGS.low.msaa + SETTINGS.low.bloom + SETTINGS.low.shadowMap + SETTINGS.low.envMap, 0, 'and pays for none of the extras');
-  assert.ok(!(SETTINGS.low.ring.struts || SETTINGS.low.ring.normalMaps || SETTINGS.low.craft.detail), 'nor for relief and trusses');
+  assert.equal(SETTINGS.low.ring.struts || SETTINGS.low.ring.normalMaps, false, 'nor for relief and trusses');
+  assert.equal(SETTINGS.low.craft.detail, 0, 'nor for the craft\'s panels, tiles and relief');
   for (const t of TIERS) assert.ok(!SETTINGS[t].bloom || SETTINGS[t].hdr, `${t}: bloom needs the half-float target`);
 });
 

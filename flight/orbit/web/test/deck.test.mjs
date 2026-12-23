@@ -118,7 +118,7 @@ test('once asked, the page says what the crew does first, or why the core refuse
   assert.equal(engagedText(S, { ...D, refused: DECK_NO.landed }), 'Deck landing refused: on the deck already');
   assert.equal(engagedText(S, { ...D, refused: DECK_NO.prop }), 'Deck landing refused: too little propellant for it');
   assert.equal(engagedText(S, { ...D, refused: DECK_NO.riding }), 'Deck landing refused: turning with the Ring but not over the deck: fly over it first');
-  assert.equal(engagedText(S, { ...D, refused: DECK_NO.stop }), 'Deck landing refused: moving along the deck too fast to stop before the bulkhead');
+  assert.equal(engagedText(S, { ...D, refused: DECK_NO.stop }), 'Deck landing refused: moving along the deck too fast to stop before its end');
   assert.equal(engagedText(S, { ...D, refused: DECK_NO.plan }), 'Deck landing refused: no plan from here');
 });
 
@@ -136,8 +136,8 @@ test('TAKE OFF starts the crew\'s take-off from the deck, or low over it, and sa
   no(parked, { ...onDeck, onDeck: 0, height: 350 }, /from the deck, or hovering low over it/);
   no({ ...parked, prop: 400 }, onDeck, /400 kg of propellant: a take-off wants 500/);
   no({ ...parked, crashed: 1 }, onDeck, /Crashed/);
-  no({ ...parked, auto: AUTO.takeoff }, { ...onDeck, onDeck: 0, phase: DECK_PH.climb }, /taking off: climbing out through the roof's gap/);
-  assert.equal(takeoffText({ ...parked, auto: AUTO.takeoff }, onDeck), 'The crew takes off from pad 2: straight up, then out through the roof\'s gap to the hold point');
+  no({ ...parked, auto: AUTO.takeoff }, { ...onDeck, onDeck: 0, phase: DECK_PH.climb }, /taking off: climbing out of the Ring/);
+  assert.equal(takeoffText({ ...parked, auto: AUTO.takeoff }, onDeck), 'The crew takes off from pad 2: straight up, then out of the Ring to the hold point');
   assert.equal(takeoffText(parked, { ...onDeck, refused: DECK_NO.notDown }), 'Take-off refused: not on the deck, nor hovering low over it');
   // the status line through the take-off, and the key
   const up = { ...parked, auto: AUTO.takeoff, portRange: 2310 };

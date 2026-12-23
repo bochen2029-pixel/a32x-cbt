@@ -129,6 +129,37 @@ struct RingFrame { V3 c, vc, x, y, z; };
 RingFrame ringFrameAt(double t);
 void tideTensor(double t, double T[3][3]);
 
+// The same problem for a crew with passengers (autoland.cpp, the capture): the force is not held over each interval
+// but runs straight from its value at one node to its value at the next, so that it never steps, and what the craft
+// feels changes no faster anywhere than the jerk allows; and it begins as the force the craft has and ends as the one
+// asked for, exactly. The dynamics over an interval are still exact, the force's straight run in them (a first-order
+// hold); the mass falls by the mean of sigma at an interval's ends. It takes of the spec: the start, the length, the
+// end, thrustMax, tOrient, the cone at padAt (elastic, over the last tLast seconds), the side (elastic), jerk and
+// smooth, uStart and uEnd, zRef; the nodes' times are given, n + 1 of them from 0 to tf, so that they can be close
+// where the burns are; and from softFrom seconds on the jerk is softJerk. The result has a force and a sigma for each
+// of the n + 1 nodes.
+// And the force turns no faster than turn among the stars, since the cabin turns with it: over an interval, what of its
+// change lies square to it is at most turn times the interval times itself. Its way is not known before the plan is, so
+// it is taken from a plan made before (way, n + 1 unit vectors in the Ring's frame; nothing where that plan hardly
+// pushed, which leaves the interval free), against which the condition is a cone. A plan made without it, and then
+// again about its own ways, keeps it to within what the ways still move by.
+struct RampSpec : PlanSpec {
+    const double* nodes = nullptr;
+    double softFrom = 1e30, softJerk = 0;
+    const V3* way = nullptr;
+    double turn = 0;   // rad/s
+    double leastFrom = 1e30, least = 0;   // s, m/s2: from then on, the least push along those ways, so that it does not sag on its way to the end's
+    double inner = 0;   // m: no further from the axis than this as long as the side is kept (elastic with it): inside the open Ring's yokes; 0: none
+    double coastFrom = 0, coastTo = 0, coastMost = 0;   // s, m/s2: between them no more than the small thrusters can give, any way, with the craft as it is
+    double turningMost = 0;   // m/s2: and in the first tOrient seconds, while it turns; nothing, unless given
+};
+bool planRamped(const RampSpec& spec, PlanResult& out);
+
+// Such a plan kept as the crew flies it: n intervals and n + 1 forces, so at most PLAN_MAX - 1 intervals; and where its
+// craft is at t, and its force and that force's rate.
+bool storeRamped(const PlanResult& from, Flown& to);
+void rampedAt(const Flown& plan, double t, V3* r, V3* v, V3* u, V3* du);
+
 // The plan's nodes' times, s from its start, spec.n + 1 of them into t: the crew's grid, or with exact the oracle's
 // (above), which planLanding poses the plan on. False if the spec has no plan (under two intervals, a length not over
 // nothing, a crowding outside [0, 1), or more pieces than intervals).

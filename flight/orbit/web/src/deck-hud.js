@@ -28,11 +28,11 @@ export const DECK_V = { none: 0, landed: 1, crashed: 2, firm: 3, drifting: 4, ti
 export const DECK_NO = { none: 0, docked: 1, crashed: 2, low: 3, far: 4, fast: 5, landed: 6, prop: 7, riding: 8, stop: 9, notDown: 10, plan: 11 };
 
 const PHASE_WORDS = ['', 'to the hold point', 'out into the Ring', 'coasting while the pad comes round', 'on the final burn', 'hovering over the pad',
-  'descending', 'on the deck', 'lifting off', 'climbing out through the roof\'s gap', 'coasting in to the hold point', 'stopping at the hold point'];
+  'descending', 'on the deck', 'lifting off', 'climbing out of the Ring', 'coasting in to the hold point', 'stopping at the hold point'];
 const PHASE_LABELS = ['', 'TO HOLD POINT', 'OUT', 'COAST', 'FINAL', 'HOVER', 'DESCEND', 'ON DECK', 'LIFT', 'CLIMB', 'COAST IN', 'ARRIVE'];
 const REFUSED_WORDS = ['', 'docked at the hub', 'crashed', 'not in orbit', 'more than 50 km from the Ring', 'passing the Ring faster than 50 m/s',
   'on the deck already', 'too little propellant for it', 'turning with the Ring but not over the deck: fly over it first',
-  'moving along the deck too fast to stop before the bulkhead', 'not on the deck, nor hovering low over it', 'no plan from here'];
+  'moving along the deck too fast to stop before its end', 'not on the deck, nor hovering low over it', 'no plan from here'];
 
 const round = (v) => Math.round(v);
 const sign = (v, digits) => { const r = Number(v.toFixed(digits)); return `${r >= 0 ? '+' : '-'}${Math.abs(r).toFixed(digits)}`; };
@@ -115,7 +115,7 @@ export function takeoffCommand(s, d, dock, touch = false) {
 // What the page says once the crew's take-off has been asked for, or why the core refused it.
 export function takeoffText(s, d) {
   if (round(s.auto) !== AUTO.takeoff) return `Take-off refused: ${REFUSED_WORDS[round(d.refused)] || 'the core gave no reason'}`;
-  return `The crew takes off from ${padName(round(d.pad))}: straight up, then out through the roof's gap to the hold point`;
+  return `The crew takes off from ${padName(round(d.pad))}: straight up, then out of the Ring to the hold point`;
 }
 
 // The status line: the crew's phases, the pilot's deck hold, on the deck; null leaves the others' lines.

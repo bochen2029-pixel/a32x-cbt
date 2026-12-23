@@ -551,6 +551,26 @@ function pool(shot, at, r) {   // the light the jets throw on the pad
   if (p && q) { shot.g.save(); shot.g.translate(p[0], p[1]); shot.g.scale(1, 0.36); glow(shot.g, 0, 0, Math.abs(q[0] - p[0]), 'rgba(150,200,255,0.55)'); shot.g.restore(); }
 }
 
+// The craft as the hands have it, for the page of sticks and throttles: seen from behind over a level horizon, nosed up,
+// banked and turned as far as the stick asks, its plume as long as the throttle is open, its wheels down with the gear and
+// red with the brakes on. hands: input.js's.
+export function drawHands(g, w, h, hands) {
+  const horizon = h * 0.52 + hands.pitch * h * 0.12;
+  g.save();
+  g.clearRect(0, 0, w, h);
+  g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  sky(g, w, h, [[0, '#0d2748'], [0.7, '#33628f'], [1, '#9dbdd0']], horizon);
+  ground(g, w, h, horizon, [150, 172, 176], [62, 74, 58]);
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = h / 220;
+  g.beginPath(); g.moveTo(0, horizon); g.lineTo(w, horizon); g.stroke();
+  const shot = new Shot(g, w, h, { eye: [0, 9, 58], at: [0, 1, 0], fov: 33, sun: [-0.5, 0.75, 0.45], dark: [92, 108, 134] });
+  const put = craft(shot, [0, 0, 0], pose(hands.yaw * 26, hands.pitch * 32, hands.roll * 58), { gear: hands.gear });
+  if (hands.throttle > 0.01) plume(shot, put, 4 + 30 * hands.throttle, { strength: 0.35 + 0.65 * hands.throttle, wide: 1 + 0.5 * hands.throttle });
+  shot.paint();
+  if (hands.gear && hands.brake > 0.02) for (const [x, z] of [[-3, -3.5], [-3, 3.5]]) shot.lamp(put(x, -2.7, z), `rgba(255,70,50,${0.4 + 0.6 * hands.brake})`, h * 0.09);
+  g.restore();
+}
+
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
 const FOCUS = { runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55 };
 const WIDE = 15 / 7;

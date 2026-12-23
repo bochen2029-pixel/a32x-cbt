@@ -97,45 +97,45 @@ line 330 and its Monte Carlo (the pattern the pools follow), INVARIANTS.md, the 
 
 ## 3. Design decisions, with their numbers
 
-Those marked *flown* are measured on the core; the rest are a point mass's (34 t at the fix), to be replaced.
+Those marked *flown* are measured on the core, so far on local stand-ins for the open Ring's shape and air (§4).
 
-1. **The spec's path does not suit the craft.** Its 6° path with a constant 2.05 then 1.18 m/s² needs the thrust
-   to lean back 30.8° from the vertical at the fix, 18.8° at 20 s, a step to 10.6° at the decision point. The
-   swivel stops at straight down, so the craft would pitch 31° nose up, past the spec's own 30°, and jerk at the
-   decision point.
-2. **So the lean is what is held, not the deceleration.** The thrust leans back a constant 13°, and the slowing
-   grows by itself as the weight comes on; both are eased to nothing over the last 8 s (a smoothstep). The cabin
-   sits at a constant 15° nose up, eased off with the lean, so the swivel (about 88°) does the fine work and the
-   cabin is still: the push is always through the seat. At the fix the pad is 15° above the local horizontal, the
-   floor curving up, so the nose points at it.
-3. **3° path, the fix 3,200 m out, 188 m up.** 69.4 s, 761 kg, 81 m/s at the fix, 42.7 m/s at the air's top, jerk at
-   most 0.42 m/s³, pull 0.39 g growing to 1 g. (Lean 11°: 839 kg; 15°: 702 kg; a 6° path: 799 kg.) The fix lies
-   beyond the spoke and yoke 2,618 m spinward of the deck's centre for all three pads, so that the capture's burn is
-   wholly in the clear between yokes (2,618 to 7,854 m) and the final passes under the yoke, 136 to 178 m up under
-   its 300.
-4. **The reference is a clock, not a speed looked up by place.** The schedule is a table worked back from the hover
-   point; the craft's offset from it when the final begins is carried in the reference and eased to nothing,
-   critically damped, so that no phase starts with a step. The feedback is the deck hover's own (0.09 and 0.6 along
-   and across, 0.3 and 1.0 in height), so that the end of the path is the deck crew's hover, with nothing to hand over.
-5. **Comfort is held by construction and tested.** The feedback's acceleration is slewed at a bounded jerk; sideways
-   corrections up to about 0.35 m/s² are the small thrusters', so the wings stay level; the descent's start is ramped
-   (the deck crew's steps its sink by 2 m/s). The limits tested are chosen, and said to be.
-6. **The wave-off flies on.** Stopping where it is would leave up to 3 km to hover at 6 m/s, tonnes of propellant. It
-   levels at 60 m, or climbs to it, above the air, keeps the same slowing schedule to a hover over the pad, and takes
-   the pad from there.
-7. **The capture.** One plan, as the deck crew's, ending at the fix with the final's own force; force ramped linearly
-   between nodes (first-order hold) so that its rate is bounded where the deck crew's steps; at most about 1 g; 90 m off
-   the plane among the spokes, for RA10's 30 m; belly first, nose coming down to 15° at the fix.
-8. **Refused** with the roof on (the open world off), under the reserve, and wherever the deck crew is refused.
+1. **The spec's path does not suit the craft.** Its 6° path with a constant 2.05 then 1.18 m/s² needs the thrust to lean
+   back 30.8° from the vertical at the fix and 10.6° at the decision point, with a step there. The swivel stops at
+   straight down, so the craft would pitch 31° nose up, past the spec's own 30°, and jerk at the decision point.
+2. **So the lean is what is held, not the deceleration.** 13° back all the way down; the slowing grows by itself as the
+   weight comes on; both eased to nothing over the last 8 s (a smoothstep). The cabin sits at a constant 15° nose up, so
+   the swivel (88°) does the fine work and the push is always through the seat. At the fix the floor's curve puts the pad
+   15° above the horizontal: the nose points at it.
+3. **3° path; the fix at 200 m and 80 m/s, 3,435 m out; the decision point at 60 m and 47.6 m/s, 763 m out.** A point mass:
+   72 s, 780 kg to the hover point, 0.42 m/s³ at most, 0.38 g growing to 1 g. The contract's OC_AL_GLIDE_DEG went from 6
+   to 3 and OC_AL_DECIDE_SPEED from 30 to 47.6 (the integrating session has been told). The final passes under the yoke
+   2,618 m spinward of the deck's centre, 136 to 178 m up; the capture's burn is wholly in the clear before it.
+4. **The reference is a clock, not a speed looked up by place.** The craft's offset from the path when a phase begins is
+   carried in the reference (three equal lags, so its place, rate and acceleration all start as the craft's) and eased
+   away: no phase starts with a step. The feedback is the deck hover's own, so the end of the path is that hover.
+5. **Comfort is held by construction and tested.** The feedback slewed (0.6, 1.0, 0.4 m/s³), the cabin's turns at most
+   5°/s and 3°/s², sideways up to 0.35 m/s² by the small thrusters so the wings stay level, the descent's start eased.
+6. **The wave-off is the same approach 40 m higher**: it keeps the schedule and stops in a hover over the pad at 60 m, over
+   the air, then goes down from there. *Flown*: shoved off seventeen ways it waves off and lands every time.
+7. **The capture** is one convex plan (`planRamped`: the force runs straight from node to node, so its rate is bounded
+   everywhere), ending as the final begins, force and all; at most 9 m/s², 1 m/s³ (0.6 in its last 18 s), and a push that
+   turns no faster than 4°/s (a cone about the ways of the plan before), because the cabin turns with it. 85 m off the
+   plane among the spokes. Out from the hold point nose at the hub, the push lifting the craft away through the seats;
+   one slow turn in the coast; belly first into the burn; the nose comes down from 80° to 15° by the fix.
+8. **The crew's model of its drive includes the Ring's air** (`airPush`, in the open world only), or it learns the wing's
+   lift as thrust and flies the conversion 4 m low.
+9. **Refused** with the roof on, under the reserve, and wherever the deck crew is refused (`landingBarred`, shared).
 
 ## 4. Where it stands
 
 | | state |
 |---|---|
-| the deck's helpers in `core/deck_internal.h` (oc::deck), `vectored` split into `allocate` and `push` | done; hash 7b2cae00, `orbit_fingerprint` and all 45 deck tests' output the same bytes; 203 native tests green at 2dce3c7 |
-| contracts commit on origin/orbit-sketch | not landed at 21:22 UTC, 23 December |
-| origin/lane/ring-air (the open world, the air) | not there yet |
-| the law from the fix | being written: `core/autoland.cpp` |
+| the deck's helpers in `core/deck_internal.h` (oc::deck); `vectored` split; refusals shared | done; hash 7b2cae00 and `orbit_fingerprint` the same bytes; 203 native tests green at 2dce3c7 |
+| contracts (8acf1c7) merged | done |
+| the law from the fix | written; *flown*: 87.5 s, 971 kg, at most 0.18 m/s³ to the hover; 100 of 100 draws off the fix land |
+| the capture, mode 7 from the hold point | written; *flown*: 209 s, 1,357 kg (capture 122 s), clear of everything by 89 m, 1.07 m/s³ at most, sink 0.29 m/s |
+| the open Ring's shape and air | the ring-air lane's, not in yet: flown on **uncommitted** stand-ins in `core/dock.cpp` (`touch`) and `core/orbit_core.cpp` (`deriv`, `localOf`), each marked DEV ONLY. Drop them when lane/ring-air is merged |
+| tests, readouts of time and propellant, the director, the pools, the docs | not yet |
 
 ## 5. How to build, test and compare
 
@@ -147,9 +147,10 @@ minute with the tests run four at a time by name).
 
 ## 6. Next, in order
 
-1. FINAL, CONVERT, the hover, descent, touchdown and WAVE-OFF from a state set at the fix (RA9, RA11, RA15, comfort).
-2. The contracts and the open world merged; the hooks for mode 7.
-3. CAPTURE from the hold point and the hub's port; RA8 on the three pads, RA10, RA12, RA13; refusals, reserve, readouts.
+1. Engage from the port, from orbit, from inside the wheel, from over the deck; all three pads; the readouts in full.
+2. `test/test_autoland.cpp`: RA8 (nominal), RA9 to RA13, RA15, comfort, hash covers the state, the header's numbers are
+   the schedule's. They need the open world's shape, so they go in with lane/ring-air's merge.
+3. Merge lane/ring-air; drop the stand-ins; fly it all again.
 4. The development pool, tuned on; then one fresh held-out pool, once.
 5. The flight director's shadow, with tests.
 6. The README, INVARIANTS.md, the spec; the full gate; a fresh attack on it; the report.

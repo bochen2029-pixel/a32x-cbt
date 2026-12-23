@@ -4,7 +4,7 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-23 22:05 UTC, at 304922b.
+Last brought up to date: 2026-12-23 22:50 UTC: the review is in, its findings below.
 
 ## The task, in short
 
@@ -38,13 +38,33 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 
 ## Where it stands
 
-- [x] D1, the open world's shape: pushed at bb412a9, merged into orbit-sketch by the integrating session.
-- [x] A2 and A4, the air's force, the air data, the suck-down, the feed-forward, the hand-flying law: 225f66a.
-- [x] orbit-sketch merged back (304922b): the crews' hands live in `core/deck_internal.h`; the feed-forward is `lessAir`.
-- [ ] The whole gate on the merged tree: native (running 22:03), WebAssembly, the page's tests one file at a time.
-- [ ] README section, INVARIANTS rows (O19 onward; the gaps, G21 onward), UNREAL/spec notes where the core differs.
-- [ ] An attack by a fresh subagent; fix what it finds; report the first handover.
-- [ ] Stretch: the jet's strike on the floor (readouts); a wind and gusts in the Ring's frame; fast flight checked.
+- [x] D1, A2, A4, the jet's strike, the wind over the floor, the wheels in the open Ring (cf51eaf): committed.
+- [x] orbit-sketch a2eb90a merged (683cc20): craft-fx, earth, ring-scenery and sonic-boom are in it.
+- [ ] In the working tree of the worktree, not committed: the rim walls 30 m thick off the deck's sector and the three
+      terraces at their feet (`OC_RING_WALL_M`, `OC_TERRACES`, ...: orbit_core.h), as the page draws them; the land a craft
+      can stand on is |c| < 434 m there. Spots for tests near a wall: at most 405 m or so (a wing is 9 m, the nose 16).
+- [ ] The review's findings, below. Then the whole gate again (native, WebAssembly, the 39 page files), then the report.
+- [ ] `boomSee` counts a false boom at the skin's top (told the integrating session 22:20; still so at a2eb90a).
+
+## The review (a fresh reader, at e63320a; its programs are in `attack/`), worst first
+
+1. [ ] The hold in the Ring's air flies the craft into the floor unless it goes nose first: W+D held 25 s, or S for 50 s;
+       sideways only it sticks at 22 to 27 m/s, 6 m high. (`hold2.cpp`.) Height first; bound the stick's wind-up; test all
+       eight ways of the stick. README's "at any speed" is false until then.
+2. [ ] The push jumps in a sideslip: alpha is atan2(vz, vx) under the full dynamic pressure, so at 40 m/s sideways a change
+       of 0.1 m/s takes it from 0.4 to 1.6 of the weight. (`slip.cpp`.) In the Ring's air: the plane of symmetry's own
+       dynamic pressure for lift and drag, and a side drag. The Earth's stays as it is, bit for bit.
+3. [ ] The crew's take-off within 15 m of a wall can strike it, turning its nose. (`takeoff_wall.cpp`.)
+4. [ ] The hold lets the craft down onto a rim wall's top. (`last.cpp`; the margin in `topUnder` is in the tree now.)
+5. [ ] Past 1,500 m/s down, some wrecks lie 20 to 27 m under the floor and are called the hull's. (`fast.cpp`.) And the test
+       compares `hit()` with itself there.
+6. [ ] The hold sinks at 2 m/s at most from 1,000 m down everywhere over the open floor. (`last.cpp`.) A stopping curve.
+7. [ ] Outside the walls the two worlds part (`topUnder`, `k.near`): O21's claim is too wide. (`beside.cpp`.)
+8. [ ] `oc_world` refuses with no reason in a readout.
+9. [ ] RA14's scan misses the formula in plain numbers, exp(-(h-30.0)*(h-30.0)/98.0).
+Not done by it: re-running the README's numbers; mutations (`overFloor` 100 m past the walls, no clamp on `spotC`, no wall
+branch in `topUnder`, `rateLoop` without `airTurn`); the hold with the wind on; stop and resume in the pilot's modes; the
+other holds and crews asked for inside the layer; the autoland, scenes and thrust vectoring in the open world.
 
 ## Decisions taken
 
@@ -58,6 +78,7 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 - L.up, pitch, roll and heading stay the Earth's in the readouts; the hand-flying air law alone uses the floor's horizon
   (`ringFloor`), which turns, and the pull there.
 - The deck crew keeps its refusals at the sector's ends in the open world.
+- In a wind the crew reckons with the wind at the craft, now (its air data against its navigation), not the field ahead.
 - Take-off from off a pad: straight up where the craft is; under a yoke, from beside it on the nearer side; with a spoke
   within 1,500 m antispinward the plan keeps out of the spokes' plane from the start.
 - The context setting the integrating session asked for was made by the owner in this session itself; nothing to do.
@@ -74,7 +95,9 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 | the turning frame's energy over a 12 s glide | falls by the drag's work to 2 parts in 10^7 |
 | the hold at 80 m/s, 3.9 kPa | 20 m kept to 13 mm; braking, off by 2.7 m at most (21 without the feed-forward) |
 | on the wings, 100 m/s against the spin | 0.33 g, rides the skin at 34 to 38 m |
-| mutations | mut_shape.py 17 of 17, mut_air.py 24 of 24 caught |
+| mutations | mut_shape.py 17 of 17, mut_air.py 24 of 24, mut_wind.py 19 of 19 caught |
+| the hover's jet, 200 / 60 / 40 / 20 / 3 m up | 68 / 12 / 4.3 / 1.8 / 1.2 m to half its pressure; 17 Pa to 53 kPa; dust to 0 / 34 / 46 / 51 / 53 m |
+| 24 landings in winds to 16 m/s; the hold in the strongest | all inside every tolerance; within 3 mm for a minute (1.8 m blind to it) |
 
 ## Tools here
 

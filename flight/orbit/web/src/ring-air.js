@@ -1,9 +1,13 @@
-// ring-air.js — the open Ring on the page: which world is flown in, the air's readouts at the craft, and the air by
-// height as a table filled once from the core's own function (orbit_ring_air.h), so that the picture, the sound and the
-// walk all have the one air and none of them its formula. MIT.
+// ring-air.js — the open Ring on the page: which world is flown in and the button that changes it, the air's readouts at
+// the craft, and the air by height as a table filled once from the core's own function (orbit_ring_air.h), so that the
+// picture, the sound and the walk all have the one air and none of them its formula. MIT.
+
+import { fmtDistance } from './hud.js';
 
 // orbit_ring_air.h's, held equal to it by a test
-export const RING_AIR_OUT = ['open', 'height', 'inside', 'sigma', 'pressure', 'nozzleSigma', 'nozzlePressure', 'nozzleHeight', 'airspeed', 'qbar', 'suck'];
+export const RING_AIR_OUT = ['open', 'height', 'inside', 'sigma', 'pressure', 'nozzleSigma', 'nozzlePressure', 'nozzleHeight', 'airspeed', 'qbar', 'suck',
+  'jetOn', 'jetS', 'jetC', 'jetRange', 'jetSlant', 'jetRadius', 'jetPressure', 'jetWash', 'jetDust',
+  'wind', 'windAlong', 'windAcross', 'windUp'];
 export const AIR = { rho: 0, pressure: 1, temp: 2, sound: 3, sigma: 4 };
 export const WORLD = { roofed: 0, open: 1 };
 export const AIR_TOP_M = 50, AIR_PLATEAU_M = 30, WORLD_CLEAR_M = 8000;
@@ -31,13 +35,44 @@ export function sigmaIn(table, h) {
   return table.sigma[i] + (table.sigma[i + 1] - table.sigma[i]) * (x - i);
 }
 
+// What the page says when a world is asked for: which it is now, or why the Ring will not change. The core refuses while the
+// craft is docked, on the deck or near: the walls do not move under a craft. s: the readouts; dock, deck: docking's and the
+// deck's, where the page has them.
+export function worldText(open, done, s, dock = null, deck = null) {
+  if (done) return open ? 'The open Ring: no roof over the band, and 50 m of air on its floor' : 'The roofed Ring: glass over the town, the deck in vacuum between bulkheads';
+  const does = open ? 'opens' : 'closes';
+  if (dock && dock.docked > 0.5) return `The Ring ${does} only while nothing is docked at it: its walls do not move with a craft held to them`;
+  if (deck && deck.onDeck > 0.5) return `The Ring ${does} only while nothing is on its deck: its walls do not move with a craft among them`;
+  return `The Ring ${does} only while the craft is clear of it, ${WORLD_CLEAR_M / 1000} km from its centre or more: it is ${fmtDistance(s.ringRange)} from it now`;
+}
+
 export const ringAir = {
   name: 'ringAir',
 
   init(ctx) {
     ctx.core.addBlock('ringAir', '_oc_ring_air_out', '_oc_ring_air_out_len', RING_AIR_OUT);
+    const grid = document.getElementById('buttons');
+    if (grid) {   // OPEN RING, lit while it is open; autoland-view.js puts AUTOLAND beside it
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'btn-world';
+      b.dataset.cmd = 'world';
+      b.textContent = 'OPEN RING';
+      b.title = 'The Ring with no roof over its band, and 50 m of air on its floor: the world the autoland flies in';
+      b.addEventListener('click', (e) => { ctx.input.commands.push('world'); e.stopPropagation(); });
+      (grid.querySelector('.group') || grid).appendChild(b);
+      this.button = b;
+    }
+    // the page opens on the open Ring, which is the better place to come to; the core's own default stays the roofed one
     const asked = new URLSearchParams(location.search).get('world');
-    if (asked in WORLD) this.set(ctx, WORLD[asked]);
+    this.set(ctx, asked in WORLD ? WORLD[asked] : WORLD.open);
+    this.show(ctx);
+  },
+
+  show(ctx) {
+    const open = ctx.core.ringAir.open > 0.5;
+    if (this.button && this.shown !== open) this.button.setAttribute('aria-pressed', String(open));
+    this.shown = open;
   },
 
   // Ask the core for a world; what it says is in force. It refuses near the Ring: the walls do not move under a craft.
@@ -47,11 +82,15 @@ export const ringAir = {
     return now === world;
   },
 
+  // 'world' changes it to the other; 'world-open' and 'world-roofed' ask for the one (the tour does), saying nothing when it
+  // is that one already.
   command(c, ctx) {
-    if (c !== 'world') return false;
-    const world = ctx.core.ringAir.open > 0.5 ? WORLD.roofed : WORLD.open;
-    if (!this.set(ctx, world)) ctx.say(`The Ring changes only while the craft is clear of it, ${WORLD_CLEAR_M / 1000} km off and more`);
-    else ctx.say(world === WORLD.open ? 'The open Ring: no roof, and 50 m of air on its floor' : 'The roofed Ring');
+    if (c !== 'world' && c !== 'world-open' && c !== 'world-roofed') return false;
+    const is = ctx.core.ringAir.open > 0.5, open = c === 'world' ? !is : c === 'world-open';
+    if (c !== 'world' && open === is) return true;
+    ctx.say(worldText(open, this.set(ctx, open ? WORLD.open : WORLD.roofed), ctx.core.s, ctx.core.dock, ctx.core.deck));
     return true;
   },
+
+  update(ctx) { this.show(ctx); },
 };

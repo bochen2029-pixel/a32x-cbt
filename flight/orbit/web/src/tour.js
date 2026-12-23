@@ -1,19 +1,30 @@
 // The tour on the page: a TOUR button (and the 0 key) that flies the whole loop by tour-plan.js's stages,
-// with a caption for each, setting the time warp and the view as it goes. It gives commands the way the
-// buttons do, through the page's own dispatcher; any command from anyone else ends it, so whoever is
-// watching can take over at any moment. MIT.
+// with a caption for each, setting the time warp and the view as it goes; and THE LANDING (Shift-0), the short
+// one of the approach into the open Ring and the landing. ?tour and ?tour=landing in the address start them. It
+// gives commands the way the buttons do, through the page's own dispatcher; any command from anyone else ends it,
+// so whoever is watching can take over at any moment. MIT.
 
+import { AL_PH } from './autoland-hud.js';
 import { ret } from './return-view.js';
 import { snapshot, tourStep } from './tour-plan.js';
 import { PLACE } from './walk-core.js';
 
 const CSS = `
 #tour-caption { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 76px);
-  max-width: min(640px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 6px; background: rgba(8, 12, 18, 0.72);
+  width: max-content; box-sizing: border-box; max-width: min(640px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 6px; background: rgba(8, 12, 18, 0.72);
   color: #e8eef6; font: 14px/1.4 system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity 0.4s; z-index: 5; }
 #tour-caption.shown { opacity: 1; }
 #tour-caption b { display: block; font: 600 11px/1.6 system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #9fc4ff; }
-#buttons button[data-cmd="tour"][aria-pressed="true"] { border-color: #9fc4ff; color: #9fc4ff; }
+#buttons button[data-cmd^="tour"][aria-pressed="true"] { border-color: #9fc4ff; color: #9fc4ff; }
+/* on a phone, while a tour flies: the few buttons that have to do with it, and the thumbs' controls faint, to leave the view room */
+@media (pointer: coarse) {
+  body.touring #stick, body.touring #throttle { opacity: 0.35; }
+  body.touring #buttons:not(.open) button { display: none; }
+  body.touring #buttons:not(.open) :is(#btn-crew, #btn-view, #btn-more), body.touring:not(.landing) #buttons:not(.open) #btn-tour, body.touring.landing #buttons:not(.open) #btn-tour-landing { display: block; }
+}
+@media (pointer: coarse) and (orientation: landscape) { body.touring #buttons:not(.open) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+#btn-tour-landing { white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; }
+@media (pointer: coarse) { #btn-tour-landing { font-size: 10px !important; letter-spacing: 0.01em; } }
 `;
 
 // commands that only change what is shown: they leave the tour running
@@ -45,23 +56,29 @@ export const tour = {
     document.body.appendChild(this.box);
     const grid = document.getElementById('buttons');
     if (grid) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.id = 'btn-tour';
-      b.dataset.cmd = 'tour';
-      b.textContent = 'TOUR';
-      b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('click', (e) => { ctx.input.commands.push('tour'); e.stopPropagation(); });
-      b.className = 'quick';   // on a phone, among the few buttons shown without MORE
       const first = grid.querySelector('.group') || grid;   // first in the flight's group
-      first.insertBefore(b, first.firstChild);
-      this.button = b;
+      const button = (id, cmd, text, title) => {
+        const b = document.createElement('button');
+        Object.assign(b, { type: 'button', id, textContent: text, title });
+        b.dataset.cmd = cmd;
+        b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', (e) => { ctx.input.commands.push(cmd); e.stopPropagation(); });
+        return b;
+      };
+      this.button = button('btn-tour', 'tour', 'TOUR', 'The whole loop, flown by the crew, with words');
+      this.button.className = 'quick';   // on a phone, among the few buttons shown without MORE
+      this.landingButton = button('btn-tour-landing', 'tour-landing', 'THE LANDING', 'The approach into the open Ring and the landing, flown and told: two and a half minutes');
+      first.prepend(this.button, this.landingButton);
     }
+    const asked = new URLSearchParams(location.search).get('tour');   // started once the page's first frame is drawn (update)
+    this.asked = asked === null ? null : asked === 'landing' ? 'tour-landing' : 'tour';
     window.addEventListener('keydown', (e) => {
       if (e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (this.on && HAND_KEYS.has(k)) this.takeOver(ctx, null);
-      else if (e.key === '0' && !(e.ctrlKey || e.metaKey || e.altKey)) ctx.input.commands.push('tour');
+      else if (e.ctrlKey || e.metaKey || e.altKey) return;
+      else if (e.shiftKey && e.code === 'Digit0') ctx.input.commands.push('tour-landing');
+      else if (e.key === '0') ctx.input.commands.push('tour');
     });
     // the screen's stick, under a thumb, is a hand on the controls too
     const stick = document.getElementById('stick');
@@ -81,8 +98,8 @@ export const tour = {
 
   // The tour keeps its own frame clock: the page's update hooks are not every frame's (the walk skips them
   // where the sky cannot be seen, in the hub's lobby), and the tour must not stop for that.
-  start(ctx) {
-    Object.assign(this, { on: true, stage: 'runway', memory: {}, wall: 0, userView: false, last: null, intro: true });
+  start(ctx, landing = false) {
+    Object.assign(this, { on: true, landing, stage: landing ? 'port' : 'runway', memory: {}, wall: 0, userView: false, last: null, intro: true });
     const loop = (now) => {
       if (!this.on) return;
       const dt = this.last === null ? 0 : Math.min(0.25, (now - this.last) / 1000);
@@ -91,8 +108,10 @@ export const tour = {
       if (this.on) this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
-    if (ctx.walk && ctx.walk.v.on) ctx.walk.stop('The tour starts on the runway');
-    this.button?.setAttribute('aria-pressed', 'true');
+    if (ctx.walk && ctx.walk.v.on) ctx.walk.stop(landing ? 'The tour starts at the hub' : 'The tour starts on the runway');
+    (landing ? this.landingButton : this.button)?.setAttribute('aria-pressed', 'true');
+    document.body.classList.add('touring');
+    document.body.classList.toggle('landing', landing);
     document.getElementById('help')?.classList.remove('shown');   // the view is the tour's; H shows the help again
     // what the tour is, said once its first commands (the start on the runway) have said theirs (tick)
   },
@@ -100,7 +119,8 @@ export const tour = {
   stop(ctx, why) {
     this.on = false;
     if (this.raf) cancelAnimationFrame(this.raf);
-    this.button?.setAttribute('aria-pressed', 'false');
+    for (const b of [this.button, this.landingButton]) b?.setAttribute('aria-pressed', 'false');
+    document.body.classList.remove('touring', 'landing');
     this.box.classList.remove('shown');
     delete this.box.dataset.title;
     if (why) ctx.say(why);
@@ -109,9 +129,10 @@ export const tour = {
   // Every command passes here first (FEATURES puts the tour first): TOUR toggles it; anyone else's command,
   // other than one that only changes what is shown, ends it and then goes on to do what it does.
   command(c, ctx) {
-    if (c === 'tour') {
+    if (c === 'tour' || c === 'tour-landing') {   // the one that is on, pressed again, ends; the other takes its place
+      const landing = c === 'tour-landing', again = this.on && this.landing === landing;
       if (this.on) this.takeOver(ctx, c);
-      else this.start(ctx);
+      if (!again) this.start(ctx, landing);
       return true;
     }
     if (this.on && !this.issuing) {
@@ -126,6 +147,11 @@ export const tour = {
     try { ctx.command(c); } finally { this.issuing = false; }
   },
 
+  // Asked for in the address (?tour, ?tour=landing): with the page's first frame, once every part is there to be told.
+  update(ctx) {
+    if (this.asked) { const c = this.asked; this.asked = null; this.command(c, ctx); }
+  },
+
   tick(ctx, dt) {
     if (!this.on) return;
     this.wall += dt;
@@ -136,7 +162,8 @@ export const tour = {
     for (const c of out.commands) this.give(ctx, c);
     if (this.intro) {
       this.intro = false;
-      ctx.say(`The tour: the whole loop, flown by the crew. Any key or button takes over${this.touch ? '' : '; 0 ends it'}`);
+      ctx.say(this.landing ? `The way down into the Ring, flown by the crew. Any key or button takes over${this.touch ? '' : '; Shift-0 ends it'}`
+        : `The tour: the whole loop, flown by the crew. Any key or button takes over${this.touch ? '' : '; 0 ends it'}`);
     }
     if (out.walk === 'hatch') this.give(ctx, 'walk');
     else if (out.walk === 'floor' && ctx.walk) ctx.walk.start(PLACE.floor);
@@ -157,6 +184,10 @@ export const tour = {
     }
     this.stage = out.stage;
     this.memory = out.memory;
-    if (out.ended) this.stop(ctx, out.caption && out.stage !== 'done' ? out.caption.text : 'The tour is over');
+    if (out.ended) {
+      const landed = this.landing && Math.round(ctx.core.autoland?.phase || 0) === AL_PH.landed;
+      this.stop(ctx, landed ? `The deck is yours: ${this.touch ? 'THR up lifts off, TAKE OFF is the crew\'s' : '= lifts off, 7 and the crew takes off; Shift-0 shows it again'}`
+        : out.caption && out.stage !== 'done' ? out.caption.text : 'The tour is over');
+    }
   },
 };

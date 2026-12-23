@@ -78,3 +78,36 @@ See the end of this file for the newest entry.
   rivers and lakes from Natural Earth 1:10m at `ca96624`. Downloads are not committed.
 
 ## Log
+
+Newest last. Each entry: what is in, what is known to be wrong, what comes next.
+
+- **21:23** The air from tables, the exposure, the print. The dusk and the limb are right; land and clouds still old.
+- **21:55** Real land (heights, cover, greenness, bare ground), the world's weather from a seed, relief, sea colour,
+  glint by patches. North Texas in four nested maps that follow the eye. Cumulus with a body, at half size.
+- **22:50** The night: 440,000 town lights at full share with the roads between them, the metroplex's street grid and
+  traffic, towers, aurora, lightning, airglow, the city's glow. *A group's `renderOrder` counts before its children's:
+  what is drawn with the globe must sit in a group with order 10, or the globe paints over it.*
+
+### To do, in order
+
+1. Sky: Milky Way, planets, the Sun flattened at the limb, moonlight on the night side.
+2. The pure function for the sonic-boom lane (`earth-below.js`: sea or land, height, cloud top), tested.
+3. The near things' haze and light from the same air (`near.fog`; fog when the craft is inside a heap).
+4. Low tier: at or under its old cost everywhere (the runway is about 1.15 times it); medium runway under 1.33.
+5. Trees and houses standing round the airfield; the airfield's flat meshes hidden past 15 km (its lights kept).
+6. Tests for every new part, each shown able to fail; `air.test`, `earth-half`, `quality`, `land` still hold.
+7. README, INVARIANTS, provenance (ETOPO 2022, MODIS land cover and NDVI, Blue Marble's bare ground, Natural Earth
+   1:10m, the papers), the before and after table, a cold review of the pictures, merge, report.
+
+### What goes where
+
+| file | what |
+|---|---|
+| `earth.js` | the globe's shader put together, its class, the half-size pass and the limb's band |
+| `earth-air.js`, `earth-sky.js` | the air's fixed tables, the exposure; the sky's table each frame, the print |
+| `earth-pack.js`, `data/earth.js`, `tools/earth.mjs` | the packed maps, their coder and their maker |
+| `earth-map.js`, `earth-ground.js` | the land painted on the processor; its grain, relief and the sea in the shader |
+| `earth-weather.js`, `earth-cloud.js`, `earth-cumulus.js` | the day's weather; both flat layers; the heaps near a low eye |
+| `earth-country.js`, `data/country.js`, `tools/country.mjs` | north Texas |
+| `earth-lights.js`, `earth-night.js` | the lamps laid out; lamps, towers, aurora and lightning drawn |
+| `earth-noise.js` | the two noise blocks everything takes its grain from |

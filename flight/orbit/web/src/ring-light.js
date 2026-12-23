@@ -154,7 +154,7 @@ export const RING_LIGHT = /* glsl */ `
   // the eye is itself in the air, and its last. vis: the Sun's reach at p, for where the line is too short to sample.
   const float AIR_R = ${f(RING.floor - AIR_TOP)};
   const vec3 AIR_B = vec3(0.00014, 0.00019, 0.00028);     // per metre of air as thick as the floor's (chosen: a hazy morning)
-  float airAt(float h) { return texture2D(uAir, vec2(clamp(h / ${f(AIR_TOP)}, 0.004, 0.996), 0.5)).r; }
+  float airAt(float h) { return textureLod(uAir, vec2(clamp(h / ${f(AIR_TOP)}, 0.004, 0.996), 0.5), 0.0).r; }
   vec4 airLight(vec3 p, float vis) {
     vec3 d = p - uEye;
     float L = length(d), A = max(dot(d.xz, d.xz), 1e-4), B = dot(uEye.xz, d.xz), C = dot(uEye.xz, uEye.xz) - AIR_R * AIR_R;

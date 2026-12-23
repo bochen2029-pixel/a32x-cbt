@@ -10,11 +10,11 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RING } from '../src/core.js';
+import { mix, newInputs, newMix } from '../src/sound-mix.js';
+import { C_RING, OCTAVES, ROOMS, SHARE, absorptionArea, airAbsorption, bandpass, echoesOf, reverbShare, reverbTime, roomIR } from '../src/sound-rooms.js';
 import {
-  C_RING, CANAL_EAR_M, LIFT_CRUISE, OCTAVES, ROOMS, SHARE, absorptionArea, airAbsorption, bandpass, cadence, canalHeard, detectWalk, doorDistance,
-  draughtAt, echoesOf, footfall, liftHeard, mix, newInputs, newMix, newWalkEvents, newWalkMemory, reverbShare, reverbTime, roomIR, stride, toListener,
-  underfoot,
-} from '../src/sound-mix.js';
+  CANAL_EAR_M, LIFT_CRUISE, cadence, canalHeard, detectWalk, doorDistance, draughtAt, footfall, liftHeard, newWalkEvents, newWalkMemory, stride, toListener, underfoot,
+} from '../src/sound-walk.js';
 import { CUES, Engine } from '../src/sound.js';
 import { LIFT, PLACE, WALK, WHERE, WalkCore } from '../src/walk-core.js';
 import { STREET, viewAxes } from '../src/walk-math.js';
@@ -218,7 +218,7 @@ test('in the Ring the walker hears the band, the lobby or a car; each place lead
   const band = run({ scene: 1 }), hub = run({ scene: 2 }), car = run({ scene: 3, car: 1, lift: 1 });
   assert.ok(band.verbBand > 0 && band.verbHub === 0 && band.verbCar === 0);
   assert.ok(hub.verbHub > 0 && hub.verbBand === 0 && car.verbCar > 0 && car.verbHub === 0);
-  assert.ok(hub.room < 0.5 * band.room && hub.airy < band.airy && hub.city === 0, 'the hub\'s near-silence: its vents, and no town');
+  assert.ok(hub.room < 0.5 * band.room && hub.airy < band.airy && hub.canal === 0, 'the hub\'s near-silence: its vents, and no water');
   assert.ok(car.rush > 0 && car.lift > 0 && band.rush === 0, 'a car rushes only when the ear rides it');
   for (const m of [band, hub, car]) for (const k of ['hullView', 'cabinView', 'jetAboard', 'out', 'hullAir']) assert.equal(m[k], 0, `the flight's ${k} inside the Ring`);
   // the instrument: a footstep in the band reaches the speakers dry and through the band's room only

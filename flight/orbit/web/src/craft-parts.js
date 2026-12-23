@@ -24,7 +24,7 @@ const ORANGE = [0.86, 0.17, 0.02], SUIT = [0.62, 0.63, 0.64];
 // How finely each tier's craft is made: the stations kept along the body, lines across the body and the wing,
 // segments round a turned part, and whether the small parts and the cockpit's inside are made at all.
 export const DETAIL = [
-  { every: 3, body: 9, wing: 3, round: 12, edge: 4, fine: 0 },
+  { every: 3, body: 8, wing: 2, round: 12, edge: 4, fine: 0 },
   { every: 2, body: 16, wing: 5, round: 20, edge: 6, fine: 1 },
   { every: 1, body: 22, wing: 7, round: 32, edge: 8, fine: 2 },
 ];
@@ -226,25 +226,26 @@ function tint(t) {
 }
 
 function drive(out, D) {
-  const n = D.round + 8, aftward = [-1, 0, 0], L = BELL.length;
+  const n = D.fine ? D.round + 8 : 14, aftward = [-1, 0, 0], L = BELL.length;
   for (const [i, S] of [[0, 'L'], [1, 'R']]) {
     const e = ENGINES[i];
     for (let k = 0; k < DUCT.joints; k++) {
       // a ring of a ball about each joint, so that the elbow stays shut however it is bent
       const at = [DUCT.at - k * DUCT.step, e.y, e.z], r = DUCT.ball - 0.012 * (DUCT.joints - k), prof = [];
       const a0 = k === 0 ? -0.2 : -0.38, a1 = 0.38;
-      for (let j = 0; j <= 4; j++) { const a = lerp(a0, a1, j / 4); prof.push([r * Math.sin(a), r * Math.cos(a)]); }
+      const rows = D.fine ? 4 : 2;
+      for (let j = 0; j <= rows; j++) { const a = lerp(a0, a1, j / rows); prof.push([r * Math.sin(a), r * Math.cos(a)]); }
       lathe(out, at, aftward, prof, look([0.115, 0.108, 0.105], ZONE.nozzle, 0.48, 0.85), { n, bone: BONE[`duct${S}${k}`] });
     }
     // the nozzle: sixteen petals, waisted and opening again, dark rings where the petals hinge, and the bell within
     const bone = BONE[`duct${S}${DUCT.joints - 1}`], at = [BELL.at, e.y, e.z];
     lathe(out, at, aftward, [[0.30, 0.93], [0.36, 0.985], [0.46, 0.985], [0.50, 0.93]], look([0.10, 0.10, 0.105], ZONE.plain, 0.4, 0.8), { n, bone, flat: true });
     lathe(out, at, aftward, [[0.34, 0.92], [0.55, 0.885], [0.8, 0.90], [1.05, 0.95], [L, BELL.exit + 0.045]], null, {
-      n: D.fine ? 48 : 24, bone, waves: { n: 16, depth: 0.028 }, lookAt: (a) => look(tint((a - 0.34) / (L - 0.34)), ZONE.nozzle, 0.34, 0.9),
+      n: D.fine ? 48 : n, bone, waves: D.fine ? { n: 16, depth: 0.028 } : null, lookAt: (a) => look(tint((a - 0.34) / (L - 0.34)), ZONE.nozzle, 0.34, 0.9),
     });
     lathe(out, at, aftward, [[L, BELL.exit + 0.045], [L + 0.005, BELL.exit]], look([0.13, 0.12, 0.12], ZONE.plain, 0.5, 0.8), { n, bone, flat: true });
     const bell = [];
-    for (let j = 0; j <= 8; j++) { const t = j / 8; bell.push([lerp(-0.45, L, t), BELL.throat + (BELL.exit - BELL.throat) * Math.pow(t, 0.6)]); }
+    for (let j = 0, m = D.fine ? 8 : 4; j <= m; j++) { const t = j / m; bell.push([lerp(-0.45, L, t), BELL.throat + (BELL.exit - BELL.throat) * Math.pow(t, 0.6)]); }
     lathe(out, at, aftward, bell, null, { n, bone, inside: true, lookAt: (a) => { const t = (a + 0.45) / (L + 0.45); return look([0.16, 0.15, 0.15], ZONE.nozzle, 0.55, 0.7, GLOW.bell + 0.95 * Math.pow(1 - t, 1.3) + 0.03); } });
     lathe(out, at, aftward, [[-0.44, BELL.throat], [-0.45, 0]], look([0.2, 0.18, 0.17], ZONE.plain, 0.6, 0.5, GLOW.bell + 0.99), { n, bone, flat: true });
   }
@@ -253,7 +254,7 @@ function drive(out, D) {
 // ---- the gear -------------------------------------------------------------------------------------------
 
 function gear(out, D) {
-  const paint = look([0.72, 0.73, 0.72], ZONE.plain, 0.35, 0.25), n = Math.max(8, Math.round(D.round * 0.6)), wn = Math.max(14, D.round);
+  const paint = look([0.72, 0.73, 0.72], ZONE.plain, 0.35, 0.25), n = D.fine ? Math.round(D.round * 0.6) : 6, wn = Math.max(12, D.round);
   GEAR.forEach((g, i) => {
     const S = 'NLR'[i], leg = BONE[`leg${S}`], piston = BONE[`piston${S}`], wheel = BONE[`wheel${S}`];
     const axle = GROUND + g.wheel, mid = lerp(g.trunnion, axle, 0.52), r = i ? 0.15 : 0.11, p = (x, y, z) => [g.x + x, y, g.z + z];
@@ -272,12 +273,14 @@ function gear(out, D) {
     const w = g.wheel, tw = i ? 0.17 : 0.125;
     for (const dz of i ? [-0.29, 0.29] : [-0.21, 0.21]) {
       const c = p(0, axle, dz), hub = w * 0.56, t = Math.sign(dz);
-      lathe(out, add3(c, [0, 0, -tw]), [0, 0, 1], [[0.02, hub], [0, hub + 0.03], [0.0, w * 0.80], [0.05, w * 0.955], [tw * 0.7, w], [tw * 1.3, w], [2 * tw - 0.05, w * 0.955], [2 * tw, w * 0.80], [2 * tw, hub + 0.03], [2 * tw - 0.02, hub]],
+      const tyre = D.fine ? [[0.02, hub], [0, hub + 0.03], [0.0, w * 0.80], [0.05, w * 0.955], [tw * 0.7, w], [tw * 1.3, w], [2 * tw - 0.05, w * 0.955], [2 * tw, w * 0.80], [2 * tw, hub + 0.03], [2 * tw - 0.02, hub]]
+        : [[0, hub], [0.02, w * 0.93], [tw * 0.6, w], [tw * 1.4, w], [2 * tw - 0.02, w * 0.93], [2 * tw, hub]];
+      lathe(out, add3(c, [0, 0, -tw]), [0, 0, 1], tyre,
         look(RUBBER, ZONE.rubber, 0.88, 0), { n: wn, bone: wheel });
       // the rim, dished, its spokes, and the brake's glow inside it
       for (const f of [-1, 1]) {
-        lathe(out, add3(c, [0, 0, f * (tw - 0.02)]), [0, 0, f], [[-0.07, 0.06], [-0.05, hub * 0.45], [-0.09, hub * 0.7], [0, hub]], look([0.60, 0.61, 0.62], ZONE.plain, 0.35, 0.75, i ? GLOW.brakes + 0.55 : 0), { n: wn, bone: wheel, flat: true, up: [1, 0, 0] });
-        rod(out, add3(c, [0, 0, f * (tw - 0.09)]), add3(c, [0, 0, f * (tw + 0.02)]), 0.07, steel, { n: 8, bone: wheel });
+        lathe(out, add3(c, [0, 0, f * (tw - 0.02)]), [0, 0, f], D.fine ? [[-0.07, 0.06], [-0.05, hub * 0.45], [-0.09, hub * 0.7], [0, hub]] : [[-0.07, 0], [0, hub]], look([0.60, 0.61, 0.62], ZONE.plain, 0.35, 0.75, i ? GLOW.brakes + 0.55 : 0), { n: wn, bone: wheel, flat: true, up: [1, 0, 0] });
+        if (D.fine) rod(out, add3(c, [0, 0, f * (tw - 0.09)]), add3(c, [0, 0, f * (tw + 0.02)]), 0.07, steel, { n: 8, bone: wheel });
         if (D.fine) for (let k = 0; k < 5; k++) {
           const a = (k / 5) * Math.PI * 2 + (t > 0 ? 0.3 : 0);
           box(out, add3(c, [Math.cos(a) * hub * 0.58, Math.sin(a) * hub * 0.58, f * (tw - 0.075)]), [hub * 0.30, 0.035, 0.03], look([0.10, 0.10, 0.11], ZONE.plain, 0.5, 0.6), { bone: wheel, axes: [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]] });
@@ -296,10 +299,11 @@ function gear(out, D) {
 // ---- the cockpit ------------------------------------------------------------------------------------------
 
 function person(out, x, y, z, D) {
-  const suit = look(SUIT, ZONE.plain, 0.8), helmet = look([0.82, 0.82, 0.8], ZONE.plain, 0.25), n = D.fine > 1 ? 14 : 10;
+  const suit = look(SUIT, ZONE.plain, 0.8), helmet = look([0.82, 0.82, 0.8], ZONE.plain, 0.25), n = [7, 10, 14][D.fine];
   ball(out, [x, y + 0.60, z], 0.175, helmet, { n, squash: [1.05, 1.08, 0.95] });
   ball(out, [x + 0.045, y + 0.605, z], 0.158, look([0.24, 0.13, 0.03], ZONE.plain, 0.08, 0.85), { n, squash: [1.05, 0.72, 0.86] });
   ball(out, [x - 0.02, y + 0.18, z], 0.25, suit, { n, squash: [0.72, 1.12, 1] });
+  if (!D.fine) return;
   for (const s of [-1, 1]) {
     rod(out, [x + 0.02, y + 0.33, z + s * 0.24], [x + 0.26, y + 0.10, z + s * 0.27], 0.07, suit, { n: 7 });
     rod(out, [x + 0.26, y + 0.10, z + s * 0.27], [x + 0.52, y + 0.16, z + s * 0.20], 0.055, suit, { n: 7 });
@@ -345,7 +349,8 @@ function port(out, t, n) {
     const q = add3(add3(t.p, mul3(flat, (Math.cos(th) * r) / lean)), mul3(b, Math.sin(th) * r));
     return add3(up ? [q[0], topY(q[0], q[2]), q[2]] : q, mul3(normal, lift));
   };
-  const rings = [[0, 0.004, [0.006, 0.006, 0.007]], [0.085, 0.004, [0.02, 0.02, 0.022]], [0.105, 0.010, [0.30, 0.29, 0.28]], [0.135, 0.004, [0.20, 0.19, 0.18]]];
+  const all = [[0, 0.004, [0.006, 0.006, 0.007]], [0.085, 0.004, [0.02, 0.02, 0.022]], [0.105, 0.010, [0.30, 0.29, 0.28]], [0.135, 0.004, [0.20, 0.19, 0.18]]];
+  const rings = n > 6 ? all : [all[0], all[3]];
   let was = null;
   for (const [r, lift, c] of rings) {
     const l = look(c, ZONE.plain, 0.45, 0.6), k = [];
@@ -358,7 +363,7 @@ function port(out, t, n) {
 // ---- the rest: ports, probe, lamps, strips, small things ------------------------------------------------------
 
 function fittings(out, D) {
-  const n = D.fine > 1 ? 12 : 8;
+  const n = [6, 8, 12][D.fine];
   // the thrusters' ports, cut off flush with the skin as a hot craft's are: a worn metal rim round a dark throat
   for (const t of thrusters()) port(out, t, n);
   // the probe: a boom, a head with three guide petals, and the port it comes out of, with its lid
@@ -386,7 +391,7 @@ function fittings(out, D) {
   // the lamps' housings: a red and a green lens in the tips, the strobes' in the fins' caps
   for (const [i, l] of navLights().entries()) {
     const c = i === 0 ? [0.5, 0.02, 0.01] : i === 1 ? [0.01, 0.35, 0.08] : i < 5 ? [0.7, 0.7, 0.7] : [0.5, 0.03, 0.01];
-    ball(out, i > 4 ? add3(l.p, [0, i === 5 ? -0.12 : 0.1, 0]) : l.p, i > 4 ? 0.1 : 0.075, look(c, ZONE.plain, 0.12), { n: 10, squash: i < 2 ? [2.4, 0.8, 0.6] : [1.5, 0.9, 1] });
+    ball(out, i > 4 ? add3(l.p, [0, i === 5 ? -0.12 : 0.1, 0]) : l.p, i > 4 ? 0.1 : 0.075, look(c, ZONE.plain, 0.12), { n: D.fine ? 10 : 6, squash: i < 2 ? [2.4, 0.8, 0.6] : [1.5, 0.9, 1] });
   }
   if (!D.fine) return;
   // formation strips, which glow a little when it is dark: along each flank and across each fin

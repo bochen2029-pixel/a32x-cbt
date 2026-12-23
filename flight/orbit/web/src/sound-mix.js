@@ -1,4 +1,4 @@
-// sound-mix.js — what the flight sounds like, as numbers. The pure half of sound.js: no browser, no audio,
+// sound-mix.js — what the flight sounds like, as numbers. The pure half of the sound: no browser, no audio,
 // nothing kept between calls but what the caller hands back in. The sound is an observer of the core's
 // readouts and of nothing else, and it writes nothing back. MIT.
 //
@@ -8,24 +8,24 @@
 //                           is in a vacuum, and it is felt more than heard.
 //   through the air         the drive's roar and crackle, the wind over the skin, the plasma of an entry.
 //                           Each is as strong as the air is dense, so it fades with height to nothing.
-//   in the cabin            fans and a faint electrical hum.
+//   in the cabin            fans and a faint electrical hum, and what the shaking sets rattling.
 // A camera outside the craft hears only what the air carries to it, late by the time the sound takes to
 // get there, and nothing at all where there is no air: the drive, and the hull and the cabin as they
-// sound through their skin, all the same way.
+// sound through their skin, all the same way, and once more off the ground.
 //
-// Over the Ring's flight deck the craft is in vacuum (the deck's roof is open): the swivelled drive, the
-// hover's load, the nose's lift jet, the roll posts and the gear on the plating are all the structure's.
-// Inside the Ring the air is the sea level's, turning with the Ring, so in its frame it stands still and
-// sound crosses it at 343 m/s: the band's distant hum, its air handling, the canal, the lifts, footsteps
-// and a ball, each heard from where it is, in a room of its own (the band, the hub's lobby, a lift's car)
-// whose answer is worked out from its size and its surfaces.
+// Over the roofed Ring's flight deck the craft is in vacuum (the deck's roof is open): the swivelled drive, the
+// hover's load, the nose's lift jet, the roll posts and the gear on the plating are all the structure's. Over the
+// open Ring's it is in vacuum until the last fifty metres and in air for them (sound-ring.js): then the roar
+// arrives, and when the drive stops, the place it stopped in is heard (sound-land.js).
+// Inside the Ring's rooms the walk's own readouts say what is heard (sound-walk.js, sound-rooms.js).
 //
-// Every level is a share of the drive's roar at full power at sea level, which is 1: the loudest thing.
+// Every level is a share of the drive's roar at full power at sea level, heard from the chase view, which is 1: the
+// loudest thing. The instrument makes a voice asked for 1 come out at one loudness whatever the voice is (sound.js,
+// REF_LUFS), so a level here is a loudness, not a voltage.
 // docs/provenance.md, 1h, "The map and the sound", names where the ideas come from.
 
-import { RING } from './core.js';
-import { WALK } from './walk-core.js';
-import { surfaceAt } from './walk-math.js';
+import { plumeNote, washAt } from './sound-ring.js';
+import { SHARE } from './sound-rooms.js';
 
 export const RHO0 = 1.225;      // kg/m3, the standard's air at sea level
 export const C0 = 340.294;      // m/s, its speed of sound
@@ -40,33 +40,39 @@ export const smooth = (a, b, x) => { const t = sat((x - a) / (b - a)); return t 
 // ---- levels: each voice at its loudest, as a share of the full-power roar ------------------------
 
 export const LEVEL = {
-  roar: 1.0,           // the drive through the air: full power, sea level, in the cabin
-  tear: 0.22,          // its bright edge
+  roar: 1.0,           // the drive through the air: full power, sea level, 70 m behind it
+  tear: 0.3,           // its edge: the small eddies at the plume's lip, heard from the side
   crackle: 0.5,        // its shocklets
-  vib: 0.34,           // the drive through the structure: rumble
+  wash: 0.75,          // its flow striking a deck, in air
+  vib: 0.42,           // the drive through the structure: rumble
   hum: 0.2,            // and its machinery's hum
-  shear: 0.03,         // and its metallic shear
+  shear: 0.04,         // and its metallic shear
+  spool: 0.022,        // and its pumps, which run down slowly when it stops
   kick: 0.3,           // the throttle moving: the hull is struck by the change
   wind: 0.5,           // the air over the skin at the highest dynamic pressure of the ascent
-  windLow: 0.3,        // the same, through the skin
-  buffet: 0.4,         // a wing past its smooth angle
-  plasma: 0.6,         // an entry at its hottest
-  plasmaCrackle: 0.3,
-  rcs: 0.2,            // the small thrusters, full on
-  roll: 0.3,           // the tyres at take-off speed
+  windLow: 0.34,       // the same, through the skin
+  eyeWind: 0.3,        // the air going by the ear itself, where the ear is a camera flying along outside
+  buffet: 0.64,        // a wing past its smooth angle
+  plasma: 0.66,        // an entry at its hottest
+  plasmaCrackle: 0.25,
+  rcs: 0.16,           // the small thrusters, full on
+  roll: 0.4,           // the tyres at take-off speed
   joint: 1.0,          // the runway's joints, each a knock: its strength at speed
   brake: 0.2,
-  fans: 0.12,          // the cabin: heard, never noticed
-  elec: 0.02,
-  hover: 0.14,         // the flight deck, through the structure: the hover's loaded thrum, all the thrust through the swivel
-  duct: 0.12,          // the drive's flow turned down in the swivel's duct, full power, straight down
+  cabin: 0.07,         // the cabin: heard, never noticed
+  rattle: 0.06,        // a loose panel, when everything shakes
+  hover: 0.16,         // the flight deck, through the structure: the hover's loaded thrum, all the thrust through the swivel
+  duct: 0.16,          // the drive's flow turned down in the swivel's duct, full power, straight down
   whine: 0.05,         // the nose's lift jet, under the cockpit
-  posts: 0.07,         // the roll posts, working hard
-  actuator: 0.04,      // the swivel's actuators at their full rate
+  posts: 0.08,         // the roll posts, working hard
+  actuator: 0.09,      // the swivel's actuators at their full rate, or the gimbal's
   room: 0.12,          // the Ring's interior: the band's air, all its far sounds together
   airy: 0.05,          // its air handling
-  city: 0.06,          // the town's hum, far off, swelling and falling
-  canal: 0.07,         // the canal's water, at its bank
+  leaves: 0.1,         // the open Ring: among trees, in its breeze
+  water: 0.13,         // at the water's edge
+  falls: 0.3,          // at the foot of a fall
+  town: 0.12,          // in a street
+  wheel: 0.055,        // the wheel's own turning, through whatever stands on it
   draught: 0.06,       // the wind where a lift's doors stand open
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
@@ -78,7 +84,7 @@ export const NOSE_RADIUS = 1.0;    // m, for the heating
 export const RCS_ACC = 0.5;        // m/s2 an axis: the core's small thrusters
 export const SPREAD_REF = 70;      // m: the chase view's own distance, where the outside roar is 1
 export const WARP_SILENT = 50;     // from this clock rate up there is no sound
-export const NOZZLE_AFT = 14;      // m behind the craft's origin, where the drive's sound comes from
+export const NOZZLE_AFT = 17.8;    // m behind the craft's origin with the swivel aft: its bells (ring_air.cpp, nozzleAt), where the drive's sound comes from
 export const MAX_DELAY = 4;        // s: the longest wait the outside path keeps; past it the sound is lost
 
 // ---- the air at the craft, from the readouts alone ----------------------------------------------
@@ -104,36 +110,6 @@ export function heatFlux(rho, tas) {
   return 1.7415e-4 * Math.sqrt(Math.max(0, rho) / NOSE_RADIUS) * tas * tas * tas;
 }
 
-// ---- the drive's crackle ------------------------------------------------------------------------
-// A rocket's roar is not smooth noise: it carries shocklets, steep fronts with a slow fall behind, arriving
-// at random (a Poisson process) and more often the harder the engine runs, so that the pressure trace
-// leans positive. Here each is one sample let through a threshold and then shaped by two filters. The
-// noise ahead of the threshold is the sum of two loops of different lengths, each uniform on -1/2..1/2:
-// a triangular law on -1..1, of which the share above x is (1 - x)^2 / 2.
-
-export const CRACKLE = { rate: 900, theta: 0.5, power: 1.3 };
-
-export function crackleRate(throttle) {   // shocklets a second
-  const t = sat(num(throttle));
-  return CRACKLE.rate * t * Math.sqrt(t);
-}
-
-// The gain ahead of the threshold that lets `rate` shocklets a second through at this sample rate.
-export function crackleDrive(rate, sampleRate) {
-  const p = clamp(num(rate) / sampleRate, 0, 0.125);
-  return CRACKLE.theta / (1 - Math.sqrt(2 * p));
-}
-
-// The threshold as a WaveShaper's curve over -1..1: nothing below theta, then rising to 1.
-export function crackleCurve(n = 4097) {
-  const curve = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = (2 * i) / (n - 1) - 1;
-    curve[i] = x > CRACKLE.theta ? Math.pow((x - CRACKLE.theta) / (1 - CRACKLE.theta), CRACKLE.power) : 0;
-  }
-  return curve;
-}
-
 // ---- the hull -----------------------------------------------------------------------------------
 // The structure's modes, made up for a 28 m hull: a stretched, inharmonic series. Driven by noise each is
 // a narrow band that swells and falls slowly, which is the hum; struck, each rings and dies away in
@@ -141,9 +117,9 @@ export function crackleCurve(n = 4097) {
 // hullQ(throttle), which falls back slowly when the drive stops, so the hull rings down (after ASTRA-7's
 // hull modes, whose damping falls as the drive rises; docs/provenance.md).
 export const HULL = [
-  { hz: 37.0, q: 24, gain: 1.0, pan: -0.25 },
-  { hz: 58.6, q: 30, gain: 0.9, pan: 0.25 },
-  { hz: 92.1, q: 38, gain: 0.75, pan: -0.25 },
+  { hz: 37.0, q: 13, gain: 0.75, pan: -0.25 },
+  { hz: 58.6, q: 18, gain: 0.75, pan: 0.25 },
+  { hz: 92.1, q: 28, gain: 0.7, pan: -0.25 },
   { hz: 149, q: 46, gain: 0.6, pan: 0.25 },
   { hz: 241, q: 52, gain: 0.46, pan: -0.25 },
   { hz: 388, q: 56, gain: 0.34, pan: 0.25 },
@@ -246,6 +222,21 @@ export function toCamera(e, n, u, view, out) {
   return out;
 }
 
+// ---- which way a jet is loudest -------------------------------------------------------------------
+// Its big eddies throw their noise back and to the sides, most of it a third to two thirds of the way from the plume's
+// axis to square with it; straight down the axis its own hot flow bends the sound away, and ahead of the nozzle there is
+// little. So a drive that swings its plume across a listener gets louder and duller by turns. The shape is the measured
+// one of jets and rockets, its numbers rounded; 0 dB is the chase view's place, 14 degrees off the axis. The small
+// eddies' share, the tear, is most to the side.
+const AIM = [[0, -2.5], [14, 0], [35, 3], [55, 2], [75, -1.5], [90, -4], [120, -8.5], [150, -11], [180, -12]];
+export function aimed(deg) {
+  const d = clamp(Math.abs(num(deg)), 0, 180);
+  let k = 1;
+  while (AIM[k][0] < d) k++;
+  const [d0, a0] = AIM[k - 1], [d1, a1] = AIM[k];
+  return Math.pow(10, (a0 + ((a1 - a0) * (d - d0)) / (d1 - d0)) / 20);
+}
+
 // ---- the mix ------------------------------------------------------------------------------------
 
 // What the mix reads. sound.js fills one of these each frame from the readouts and the page.
@@ -253,7 +244,9 @@ export function newInputs() {
   return {
     thr: 0,          // 0..1, what the drive gives
     thrRate: 0,      // 1/s, how fast that changes
-    rho: RHO0,       // kg/m3, the air at the craft
+    rho: RHO0,       // kg/m3, the air at the craft: the Earth's, or the open Ring's
+    jetAir: NaN,     // the air at the plume, its density over sea level's; NaN: the craft's own
+    earAir: NaN,     // and at the ear, for a camera outside
     sound: C0,       // m/s
     tas: 0, mach: 0, qbar: 0, alpha: 0,   // m/s, -, Pa, degrees
     onGround: 1, gear: 1, crashed: 0, docked: 0,
@@ -262,39 +255,53 @@ export function newInputs() {
     rcsSide: 0,      // -1 left .. 1 right, where that is heard from
     att: 0,          // 0..1, the small thrusters turning
     heat: NaN,       // 0..1 to stand for the entry's heating; NaN: derived from the air and the speed
+    barrier: 1,      // 1 while the mix makes the rumble round Mach 1 itself; 0 when a joined voice does (sound-bus.js)
     outside: 0,      // 1 when the camera is outside the craft
+    earSpeed: 0,     // m/s, how fast that camera itself goes through the air
     range: 70,       // m, the camera from the drive
     dirX: 0, dirY: 0, dirZ: -1,   // the drive from the camera, a unit vector in the camera's axes (toCamera)
+    plumeDeg: 14,    // degrees between the way the plume goes and the way to the camera
     delay: 0,        // s, from carried(): the camera's wait for the drive's sound
     path: 0,         // m, how far that sound travels through the air
     heard: 1,        // 0..1, whether it arrives at all
+    floorM: 0, floorGives: 0,   // the way by the ground or the deck: m further, and the share that comes by it (mirrors)
+    skyM: 0, skyGives: 0,       // and, in the open Ring, by the top of its air
     nozzle: 0,       // degrees, the drive's swivel: 0 aft, 90 down (the deck's readouts)
     nozzleRate: 0,   // degrees a second it turns
+    nozzleHeight: 1e9,   // m, the nozzle over the open Ring's deck
+    gimbal: 0,       // degrees the plume is swung off the craft's own line, thrust vectoring
+    gimbalRate: 0,   // degrees a second
+    burst: 0,        // 0..1, how much of the wing's vortex lift has burst away
+    drawing: 0,      // 1 while the port's latches draw the craft in
     posts: 0,        // 0..1, the roll posts working (jetWork)
     postsSide: 0,    // -1 the left post, 1 the right
     liftJet: 0,      // 0..1, the nose's lift jet working
     scene: 0,        // 0 the flight, 1 the Ring's band, 2 its hub's lobby, 3 a lift's car
-    walk: 0,         // m/s, the walker's speed
+    open: 0,         // 1 in the open Ring's air, flying or walking: its echo, and its place
+    onRing: 0,       // 1 while the craft stands on the Ring: the wheel's own turning is felt through its legs
+    leaves: 0, leavesPan: 0, water: 0, waterPan: 0, falls: 0, fallsPan: 0, town: 0, townPan: 0,   // 0..1 each, as near as the ear is (sound-land.js)
+    breeze: 0,       // m/s, the air moving over the floor where the ear is
     lift: 0,         // 0..1, a lift's motor under load, as near it as the ear is
     car: 0,          // 0..1, the speed of the car the ear rides in, of its cruise
-    canal: 0,        // 0..1, the canal's water, as heard from here (canalHeard)
+    canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
     canalPan: 0,     // -1..1, from which side
     draught: 0,      // 0..1, the wind at an open lift door, as near it as the ear is
     warp: 1,         // the clock's rate
     skipping: 0,
     volume: 0.7,     // the master
     muted: 0,
-    sampleRate: 48000,
   };
 }
 
 export const MIX_KEYS = [
-  'roar', 'roarHz', 'lowHz', 'tear', 'crackDrive', 'crack', 'vib', 'hum', 'humHz', 'shear', 'shearHz', 'shearDev', 'hullQ', 'kick',
-  'wind', 'windHz', 'windLow', 'buffet', 'plasma', 'plasmaHz', 'plasCrackDrive', 'plasCrack',
-  'rcs', 'rcsPan', 'roll', 'rollHz', 'joint', 'brake', 'fans', 'elec',
+  'roar', 'roarRate', 'tear', 'tearRate', 'crack', 'crackRate', 'wash', 'vib', 'hum', 'humHz', 'shear', 'shearHz', 'shearDev', 'spool', 'spoolHz', 'hullQ', 'kick',
+  'wind', 'windRate', 'windLow', 'eyeWind', 'eyeWindRate', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
+  'rcs', 'rcsPan', 'roll', 'rollRate', 'joint', 'brake', 'cabin', 'rattle',
   'hover', 'hoverHz', 'duct', 'whine', 'whineHz', 'posts', 'postsPan', 'actuator', 'actuatorHz',
-  'room', 'airy', 'city', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar',
+  'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar', 'verbOpen',
+  'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'wheel', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
+  'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
   'ring', 'life', 'master', 'ui',
 ];
 
@@ -304,48 +311,79 @@ export function newMix() {
   return m;
 }
 
-// The whole mix, as targets for the graph's gains and corners. Defined for every input: anything that is
+// What the cabin's wall lets in of what the air brings to it, the high notes gone (sound.js's `wall`): the drive's, and the
+// place's when the craft stands in one.
+export const WALL = { jet: 0.5, place: 0.4 };
+export const FAR = 0.45;
+export const OUTSIDE = 0.75;       // what a camera outside is given of it all: the ground sends the drive's sound to it twice
+
+// The air as a carrier of sound, its density over sea level's: none under NO_AIR, about 120 km up, where a molecule flies
+// further between two knocks than a sound's wave is long and there is no wave. Above that nothing is heard, exactly.
+export const NO_AIR = 2e-8;
+const carries = (sigma) => (num(sigma) > NO_AIR ? Math.min(1.2, sigma) : 0);
+
+// The whole mix, as targets for the graph's gains, notes and corners. Defined for every input: anything that is
 // not a number counts as nothing. Allocates nothing.
 export function mix(i, out) {
   const thr = sat(num(i.thr)), rho = Math.max(0, num(i.rho));
-  const air = sat(rho / RHO0);                       // how much sound the air carries
+  // The air, as densities over sea level's: at the craft's skin, at its plume and at an ear outside. A source gives as the
+  // square root of its own and an ear hears as the square root of its (sound-ring.js, carry): in one air the two together
+  // are the density itself, as it always was here.
+  const skin = carries(rho / RHO0), jetAir = Number.isFinite(i.jetAir) ? carries(i.jetAir) : skin, earAir = Number.isFinite(i.earAir) ? carries(i.earAir) : skin;
+  const rSkin = Math.sqrt(skin), rJet = Math.sqrt(jetAir), rEar = Math.sqrt(earAir);
   const mach = Math.max(0, num(i.mach)), tas = Math.max(0, num(i.tas)), q = Math.max(0, num(i.qbar));
-  const grounded = num(i.onGround) > 0.5, flight = num(i.scene) < 0.5;
+  const grounded = num(i.onGround) > 0.5, flight = num(i.scene) < 0.5, outside = num(i.outside) > 0.5, open = num(i.open) > 0.5;
   const alive = num(i.crashed) > 0.5 ? 0 : 1;
-  const fs = num(i.sampleRate) > 8000 ? i.sampleRate : 48000;
 
-  // the drive, through the air
-  out.roar = LEVEL.roar * Math.pow(thr, 0.8) * air;
-  out.roarHz = 170 + 420 * thr;
-  out.lowHz = 80 + 80 * thr;
-  out.tear = LEVEL.tear * thr * thr * air;
-  out.crackDrive = crackleDrive(crackleRate(thr), fs);
-  out.crack = LEVEL.crackle * Math.sqrt(thr) * air;   // it thins faster than this: fewer shocklets and weaker ones
+  // the drive, through the air. Its note is its plume's: lower the wider it fans in thin air, higher the harder it is
+  // driven, lower as the gimbal swings it and its flow bends
+  const swing = Math.sin(clamp(Math.abs(num(i.gimbal)), 0, 90) * D2R), sw = clamp(num(i.nozzle), 0, 90) * D2R;
+  const note = plumeNote(jetAir) * (1 - 0.35 * swing), wash = open ? washAt(num(i.nozzleHeight)) * Math.sin(sw) : 0;
+  const side = clamp(Math.abs(num(i.plumeDeg)), 0, 180);   // struck on a deck, the plume's noise goes every way alike
+  const aim = outside ? aimed(side) * (1 - wash) + wash : 1, across = outside ? Math.sin(side * D2R) : 0.3;
+  out.roar = LEVEL.roar * Math.pow(thr, 0.8) * rJet * aim;
+  out.roarRate = (0.68 + 0.32 * thr) * note;
+  out.tear = LEVEL.tear * thr * thr * rJet * (0.35 + 0.65 * across);
+  out.tearRate = 1.5 * (0.7 + 0.3 * thr) * Math.sqrt(note);
+  out.crack = LEVEL.crackle * Math.pow(thr, 1.3) * rJet * aim;   // it thins faster than the roar: fewer shocklets and weaker ones
+  out.crackRate = (0.75 + 0.25 * thr) * Math.sqrt(note);
+  out.wash = LEVEL.wash * Math.pow(thr, 0.8) * rJet * wash;
   // the drive, through the structure: there with or without air
-  out.vib = LEVEL.vib * Math.pow(thr, 0.8);
+  out.vib = LEVEL.vib * Math.pow(thr, 0.8) * (1 + 0.35 * swing);
   out.hum = LEVEL.hum * Math.pow(thr, 0.6);
-  out.humHz = 29 + 19 * thr;
+  out.humHz = (29 + 19 * thr) * (1 - 0.12 * swing);
   out.shear = LEVEL.shear * Math.sqrt(thr);
   out.shearHz = shearHz(thr);
   out.shearDev = shearIndex(thr) * SHEAR_RATIO * out.shearHz;
+  out.spool = LEVEL.spool * Math.pow(thr, 0.35);
+  out.spoolHz = 190 + 900 * Math.sqrt(thr);
   out.hullQ = hullQ(thr);
   out.kick = LEVEL.kick * sat(Math.abs(num(i.thrRate)) / 2.5);
 
-  // the air over the skin
-  const qn = Math.min(1.3, q / Q_REF);
-  const transonic = Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000);
+  // the air over the skin. Past the smooth angle the flow lets go of the wing: the rush is torn and drops, and the burst
+  // vortices beat on it, faster the faster the air goes by
+  const qn = Math.min(1.3, q / Q_REF), stall = grounded ? 0 : Math.max(smooth(14, 28, Math.abs(num(i.alpha))), sat(num(i.burst)));
+  const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
   const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
-  out.wind = LEVEL.wind * Math.min(1, Math.pow(qn, 0.6) + 0.25 * gearOut);
-  out.windHz = 280 + 520 * Math.min(1, mach) + 240 * Math.min(1, mach / 4);
-  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * Math.pow(qn, 0.6) + 0.8 * transonic + 0.5 * gearOut);
-  out.buffet = grounded ? 0 : LEVEL.buffet * smooth(14, 28, Math.abs(num(i.alpha))) * Math.min(1, q / 8000);
+  out.wind = LEVEL.wind * Math.min(1.1, Math.pow(qn, 0.72) * (1 - 0.35 * stall) + 0.16 * gearOut);
+  out.windRate = 0.5 + 0.85 * Math.min(1, tas / 330) + 0.25 * Math.min(1, mach / 4);
+  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * Math.pow(qn, 0.72) + 0.8 * transonic + 0.4 * gearOut);
+  out.buffet = LEVEL.buffet * stall * Math.min(1, Math.pow(q / 8000, 0.45));
+  out.buffetRate = clamp(tas / 100, 0.35, 2.2);
+
+  // A camera that keeps up with the craft goes through the air as fast, and has a rush of its own: the one thing it still
+  // hears past the speed of sound, when it is out of the drive's cone, and it thins with the air to nothing
+  const own = Math.max(0, num(i.earSpeed)), ownQ = 0.5 * RHO0 * earAir * own * own;
+  // (and in the open Ring, standing still, the breeze on the ear)
+  const breath = open && (outside || !flight) ? 0.05 * rEar * Math.pow(Math.max(0, num(i.breeze)) / 1.1, 1.5) : 0;
+  out.eyeWind = Math.max(flight && outside ? LEVEL.eyeWind * Math.min(1.1, Math.pow(ownQ / Q_REF, 0.6)) : 0, Math.min(0.1, breath));
+  out.eyeWindRate = 0.4 + 0.5 * Math.min(1.3, own / 330);
 
   // an entry: the shock's hot gas over the skin, as loud as the heating
   const heat = Number.isFinite(i.heat) ? sat(i.heat) : Math.min(1.2, heatFlux(rho, tas) / HEAT_REF);
   out.plasma = LEVEL.plasma * Math.min(1, Math.pow(heat, 0.7));
-  out.plasmaHz = 140 + 280 * Math.min(1, heat);
-  out.plasCrackDrive = crackleDrive(500 * Math.min(1, heat), fs);
-  out.plasCrack = LEVEL.plasmaCrackle * Math.min(1, Math.sqrt(heat));
+  out.plasmaRate = 0.6 + 0.7 * Math.min(1, heat);
+  out.plasCrack = LEVEL.plasmaCrackle * Math.min(1, heat);
 
   // the small thrusters
   out.rcs = LEVEL.rcs * Math.max(sat(num(i.rcs)), 0.6 * sat(num(i.att)));
@@ -354,19 +392,20 @@ export function mix(i, out) {
   // the gear on the runway
   const rolling = grounded ? Math.min(1, tas / 95) : 0;
   out.roll = LEVEL.roll * Math.pow(rolling, 0.7);
-  out.rollHz = 90 + 3 * Math.min(tas, 120);
+  out.rollRate = 0.5 + 0.7 * Math.min(1.3, tas / 95);
   out.joint = grounded && num(i.gear) > 0.5 ? LEVEL.joint * Math.pow(Math.min(1, tas / 30), 0.7) : 0;   // a knock at each (joints)
   out.brake = grounded ? LEVEL.brake * sat((num(i.decel) - 1.2) / 3) * Math.min(1, tas / 8) : 0;
 
-  // the cabin
-  out.fans = LEVEL.fans;
-  out.elec = LEVEL.elec;
+  // the cabin; and what is loose in it, once everything shakes
+  out.cabin = LEVEL.cabin;
+  const shaking = 0.6 * Math.pow(thr, 0.8) + 0.55 * Math.pow(rolling, 0.7) + 1.1 * (out.buffet / LEVEL.buffet) + 0.5 * (out.windLow / LEVEL.windLow) + 0.5 * (out.plasma / LEVEL.plasma);
+  out.rattle = LEVEL.rattle * smooth(0.45, 1.5, shaking);
 
   // the flight deck: the drive turned down through its swivel and the jets that bleed it, all felt through
   // the structure. The hover's load goes into the airframe at the swivel's bearing, amidships, and rings a
   // mode of its own; the flow turned in the duct roars as much as it is turned; the lift jet whines under
   // the cockpit as its share of the flow rises; the roll posts hiss with their trim flow and more as they work.
-  const sw = clamp(num(i.nozzle), 0, 90) * D2R, jet = thr * Math.sin(sw);
+  const jet = thr * Math.sin(sw);
   out.hover = LEVEL.hover * Math.pow(jet, 0.8);
   out.hoverHz = 38 + 8 * jet;
   out.duct = LEVEL.duct * Math.pow(thr, 0.8) * (1 - Math.cos(sw));
@@ -375,17 +414,18 @@ export function mix(i, out) {
   out.whineHz = 2100 + 900 * jet + 250 * liftJet;
   out.posts = LEVEL.posts * Math.min(1, jet * (0.3 + 0.7 * posts));
   out.postsPan = 0.6 * clamp(num(i.postsSide), -1, 1);
-  const turn = sat(Math.abs(num(i.nozzleRate)) / SWIVEL_DPS);
-  out.actuator = LEVEL.actuator * turn;
-  out.actuatorHz = 150 + 90 * turn;
+  // the actuators: the swivel's, slow and heavy, or the gimbal's, quick and higher; whichever works harder
+  const turn = sat(Math.abs(num(i.nozzleRate)) / SWIVEL_DPS), flick = sat(Math.abs(num(i.gimbalRate)) / GIMBAL_DPS);
+  const winch = num(i.drawing) > 0.5 ? 0.45 : 0;
+  out.actuator = LEVEL.actuator * Math.max(turn, Math.sqrt(flick), winch);
+  out.actuatorHz = flick > turn ? 560 + 640 * flick : winch > turn ? 96 : 150 + 90 * turn;
 
-  // inside the Ring: the band's air and its far sounds, the canal, the lifts; quieter in the hub's lobby, and
-  // in a car its own sounds. Each place answers what is played in it with its own reverb (ROOMS).
-  const place = Math.round(clamp(num(i.scene), 0, 3)), band = place === 1, hub = place === 2, car = place === 3, inRing = place > 0;
+  // inside the Ring: the roofed band's air and its far sounds, the canal, the lifts; quieter in the hub's lobby, and
+  // in a car its own sounds. Each place answers what is played in it with its own reverb (sound-rooms.js, ROOMS).
+  const where = Math.round(clamp(num(i.scene), 0, 3)), band = where === 1 && !open, land = where === 1 && open, hub = where === 2, car = where === 3, inRing = where > 0;
   out.room = LEVEL.room * (band ? 1 : hub ? 0.3 : car ? 0.25 : 0);
   out.airy = LEVEL.airy * (band ? 1 : hub ? 0.6 : car ? 0.3 : 0);
-  out.city = band ? LEVEL.city : 0;
-  out.canal = band ? LEVEL.canal * sat(num(i.canal)) : 0;
+  out.canal = band ? 0.55 * LEVEL.water * sat(num(i.canal)) : 0;
   out.canalPan = clamp(num(i.canalPan), -1, 1);
   out.draught = inRing ? LEVEL.draught * sat(num(i.draught)) : 0;
   const carV = sat(num(i.car));
@@ -396,28 +436,54 @@ export function mix(i, out) {
   out.verbBand = band ? SHARE.band : 0;
   out.verbHub = hub ? SHARE.hub : 0;
   out.verbCar = car ? SHARE.car : 0;
+  out.verbOpen = land ? SHARE.open * rEar : 0;
 
   // where the ear is: aboard, or with a camera outside, which hears the craft only through the air: its
   // drive, and its hull and its cabin as they sound through the skin, all late by the way, thinned by it,
   // and only inside the Mach cone
-  const outside = num(i.outside) > 0.5;
-  const heard = sat(num(i.heard)), path = Math.max(0, num(i.path));
+  const heard = sat(num(i.heard)), path = Math.max(0, num(i.path)), c = num(i.sound) > 100 ? i.sound : C0;
   out.hullView = flight && !outside ? 1 : 0;
   out.cabinView = flight && !outside ? 1 : 0;
-  out.hullAir = flight && outside ? 0.9 * air : 0;
-  out.cabinAir = flight && outside ? 0.8 * air : 0;
-  out.jetAboard = flight && !outside ? 1 - smooth(0.6, 1.0, mach) : 0;   // the cabin is ahead of the drive
+  out.hullAir = flight && outside ? 0.3 * rSkin : 0;   // a hull is a poor loudspeaker beside its own drive
+  out.cabinAir = flight && outside ? 0.25 * rSkin : 0;
+  out.jetAboard = flight && !outside ? WALL.jet * rSkin * (1 - smooth(0.6, 1.0, mach)) : 0;   // the cabin is ahead of the drive
   out.skinAboard = flight && !outside ? 1 : 0;
   const reach = heard > 0 && Number.isFinite(i.delay) && i.delay >= 0 && i.delay <= MAX_DELAY;
-  out.out = flight && outside && reach ? heard * spread(path) : 0;
+  out.out = flight && outside && reach ? OUTSIDE * heard * spread(path) * rEar : 0;
   const dx = num(i.dirX), dy = num(i.dirY), dz = num(i.dirZ), dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
   out.outX = dl > 0 ? dx / dl : 0;
   out.outY = dl > 0 ? dy / dl : 0;
   out.outZ = dl > 0 ? dz / dl : -1;
-  out.knocksAir = air;   // a knock or the tyres, to that camera: as much as there is air to carry it
+  out.knocksAir = rSkin;   // a knock or the tyres, to that camera: as much as there is air to carry it
   // unheard, the delay line waits where still air would put it, so that it has little way to slide when the sound returns
   out.outDelay = reach ? i.delay : Math.min(MAX_DELAY, Math.max(0, num(i.range)) / C0);
   out.outHz = reach ? absorbHz(path) : absorbHz(num(i.range));
+  // and by the ground or the deck, and by the top of the Ring's air: later, and weaker, or upside down
+  out.floorOut = out.out * clamp(num(i.floorGives), 0, 1);
+  out.floorDelay = Math.min(MAX_DELAY, out.outDelay + Math.max(0, num(i.floorM)) / c);
+  out.skyOut = open ? out.out * clamp(num(i.skyGives), -1, 1) : 0;
+  out.skyDelay = Math.min(MAX_DELAY, out.outDelay + Math.max(0, num(i.skyM)) / c);
+  // the open band's answer to the drive: from the walls half a kilometre off and the length of the band, seconds late
+  out.hall = open && flight ? SHARE.hall : 0;
+  out.hallOut = open && flight && outside ? rEar : 0;
+  out.hallAboard = open && flight && !outside ? WALL.jet * rSkin : 0;
+
+  // the open Ring's own sounds, where the ear is in its air. After something loud the ears take a few seconds to
+  // hear small things again: the place comes back slowly (sound.js follows it so), which is when it is noticed.
+  const drive = Math.max(out.roar, out.wash) * (outside ? out.out : out.jetAboard) + (outside ? 0 : 0.6 * out.vib);
+  const hushed = 1 - 0.9 * smooth(0.03, 0.35, drive), there = open && (flight || land) ? 1 : 0;
+  // (A loudspeaker has not an ear's range: what is far is given nearer the level of what is near than it is, FAR.)
+  out.leaves = there * LEVEL.leaves * Math.pow(sat(num(i.leaves)), FAR);
+  out.leavesPan = clamp(num(i.leavesPan), -1, 1);
+  out.water = there * LEVEL.water * Math.pow(sat(num(i.water)), FAR);
+  out.waterPan = clamp(num(i.waterPan), -1, 1);
+  out.falls = there * LEVEL.falls * Math.pow(sat(num(i.falls)), FAR);
+  out.fallsPan = clamp(num(i.fallsPan), -1, 1);
+  out.town = there * LEVEL.town * Math.pow(sat(num(i.town)), FAR);
+  out.townPan = clamp(num(i.townPan), -1, 1);
+  out.wheel = LEVEL.wheel * (inRing || num(i.onRing) > 0.5 ? 1 : 0);
+  out.place = there && (outside || land) ? rEar * hushed : 0;
+  out.placeAboard = there && flight && !outside ? WALL.place * rSkin * hushed : 0;
   out.ring = inRing ? 1 : 0;
 
   // after a crash, silence; the clock's rate; the master
@@ -429,7 +495,7 @@ export function mix(i, out) {
 
 // ---- moments ------------------------------------------------------------------------------------
 
-export const EVENT_KEYS = ['ignition', 'shutdown', 'boom', 'gear', 'touchdown', 'screech', 'crash', 'capture', 'release', 'contact', 'rcsOn', 'rcsOff'];
+export const EVENT_KEYS = ['ignition', 'shutdown', 'boom', 'gear', 'touchdown', 'screech', 'crash', 'capture', 'seated', 'release', 'contact', 'rcsOn', 'rcsOff'];
 
 export function newEvents() {
   const e = {};
@@ -439,7 +505,7 @@ export function newEvents() {
 
 // What the last frame is remembered by.
 export function newMemory() {
-  return { t: -1, thr: 0, lit: 0, mach: 0, gear: 1, onGround: 1, crashed: 0, docked: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
+  return { t: -1, thr: 0, lit: 0, mach: 0, gear: 1, onGround: 1, crashed: 0, docked: 0, hard: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
 }
 
 // The drive is lit from when its thrust passes 1 % until it falls under 0.3 %: so the approach's low throttle,
@@ -455,7 +521,7 @@ export function detect(mem, s, extra, out) {
   for (const k of EVENT_KEYS) out[k] = 0;
   const t = num(s.t), dt = t - mem.t;
   const thr = sat(num(s.throttle)), mach = num(s.mach), gear = num(s.gear) > 0.5 ? 1 : 0, onGround = num(s.onGround) > 0.5 ? 1 : 0;
-  const crashed = num(s.crashed) > 0.5 ? 1 : 0, docked = num(extra.docked) > 0.5 ? 1 : 0, g = num(s.g), rcs = num(extra.rcs);
+  const crashed = num(s.crashed) > 0.5 ? 1 : 0, docked = num(extra.docked) > 0.5 ? 1 : 0, hard = num(extra.hard) > 0.5 ? 1 : 0, g = num(s.g), rcs = num(extra.rcs);
   const lit = thr >= LIGHT ? 1 : thr < OUT ? 0 : mem.lit;
   if (mem.valid && dt > 0 && dt <= 1.0) {
     if (!mem.lit && lit) out.ignition = 0.7;
@@ -470,6 +536,7 @@ export function detect(mem, s, extra, out) {
     }
     if (!mem.crashed && crashed) out.crash = 1;
     if (!mem.docked && docked) out.capture = 1;
+    if (!mem.hard && hard && mem.docked) out.seated = 1;
     if (mem.docked && !docked) out.release = 1;
     // something pushed the craft that was neither the drive nor the thrusters nor the air nor the ground
     const quiet = thr < 0.01 && num(s.qbar) < 1 && !onGround && !docked && !mem.docked && !crashed;
@@ -478,7 +545,7 @@ export function detect(mem, s, extra, out) {
     if (mem.rcs >= 0.08 && rcs < 0.08) out.rcsOff = sat(mem.rcs);
   }
   mem.t = t; mem.thr = thr; mem.lit = lit; mem.mach = mach; mem.gear = gear; mem.onGround = onGround; mem.crashed = crashed;
-  mem.docked = docked; mem.vs = num(s.vs); mem.g = g; mem.rcs = rcs; mem.valid = 1;
+  mem.docked = docked; mem.hard = hard; mem.vs = num(s.vs); mem.g = g; mem.rcs = rcs; mem.valid = 1;
   return out;
 }
 
@@ -501,9 +568,9 @@ export function joints(d0, d1, out) {
 
 // ---- the small thrusters, heard ------------------------------------------------------------------
 // The readouts do not say when the thrusters fire. The pilot's hands do, when the pilot flies; when the
-// crew does, the felt acceleration says it: above the air with the drive off, nothing else pushes.
-export function thrusting(s, hands, pilotFlies) {
-  if (num(s.onGround) > 0.5 || num(s.crashed) > 0.5) return 0;
+// crew does, the felt acceleration says it: above the air with the drive off and nothing under the wheels, nothing else pushes.
+export function thrusting(s, hands, pilotFlies, onDeck = false) {
+  if (num(s.onGround) > 0.5 || onDeck || num(s.crashed) > 0.5) return 0;
   if (pilotFlies) return sat(Math.max(Math.abs(num(hands.tx)), Math.abs(num(hands.ty)), Math.abs(num(hands.tz))));
   if (num(s.throttle) > 0.01 || num(s.qbar) > 5) return 0;
   return sat((num(s.g) * 9.80665) / RCS_ACC);
@@ -531,11 +598,25 @@ export function turning(rateNow, rateBefore, dt, s) {
 // beside them).
 
 export const SWIVEL_DPS = 15;                         // orbit_deck.h, OC_DECK_SWIVEL_DPS
+export const GIMBAL_DPS = 90;                         // the gimbal's quickest, thrust vectoring, as heard (chosen)
 export const POST_ACC = 0.40, LIFT_JET_ACC = 0.14;    // rad/s2 at full thrust through the swivel
 export const RCS_ROLL_ACC = 0.15, RCS_PITCH_ACC = 0.10;
 
 // The thrust through the swivel, 0..1 of full: what holds the craft up over the deck.
 export function jetBorne(throttle, nozzleDeg) { return sat(num(throttle)) * Math.sin(clamp(num(nozzleDeg), 0, 90) * D2R); }
+
+// ---- what goes on ticking, and what groans -----------------------------------------------------------
+// The drive's bells heat while it burns and cool when it stops, and ticks come from metal drawing in: as often as it
+// cools fast, which is as it is hot (Newton's cooling), so thick at first and sparser for a minute or two. hot, 0..1, after
+// dt seconds at this throttle; and ticks a second.
+export function heatOf(hot, thr, dt) {
+  const t = sat(num(thr)), to = t > OUT ? Math.pow(t, 0.4) : 0, tau = to > hot ? 14 : 75, d = Math.max(0, num(dt));
+  return to + (sat(num(hot)) - to) * Math.exp(-d / tau);
+}
+export function tickRate(hot, thr) { return num(thr) > OUT ? 0 : 2.2 * Math.max(0, sat(num(hot)) - 0.04); }
+// Groans a second from an airframe whose load factor is g and changes by dg a second: as its joints are worked, and a little
+// as they stand strained.
+export function creakRate(g, dg) { return Math.min(3, 0.55 * Math.max(0, Math.abs(num(dg)) - 0.35) + 0.22 * Math.max(0, Math.abs(num(g)) - 2)); }
 
 // The body's angular velocity from two attitudes dt apart, rad/s about its own axes (x forward, y right, z
 // down: roll, pitch, yaw), into out. Quaternions [w, x, y, z], body to site.
@@ -602,373 +683,4 @@ export function detectDeck(mem, d, s, posts, side, out) {
   mem.travel = turning ? (mem.turning ? mem.travel : 0) + Math.abs(nozzle - mem.nozzle) : 0;
   mem.t = t; mem.tdT = tdT; mem.onDeck = onDeck; mem.nozzle = nozzle; mem.turning = turning; mem.posts = work; mem.valid = 1;
   return out;
-}
-
-// ---- inside the Ring: its air, its rooms -----------------------------------------------------------
-// The Ring's air is the standard's at sea level, at 20 °C (chosen), turning with the Ring: in its frame it
-// stands still, so sound crosses it at the speed of sound in still air. The turning itself does nothing a
-// person could hear to a sound: Coriolis's turn of a wave in a second is a twentieth of a radian of the
-// Ring's spin, against its hundreds of cycles.
-export const C_RING = 343.2;   // m/s, at 20 °C
-export const OCTAVES = [63, 125, 250, 500, 1000, 2000, 4000, 8000];
-
-// The air's absorption of sound, dB a metre, at f Hz: ISO 9613-1's formula, at T kelvin, rh % relative
-// humidity and p kPa. 20 °C and 50 % unless said.
-export function airAbsorption(f, T = 293.15, rh = 50, p = 101.325) {
-  const pr = 101.325, T0 = 293.15, T01 = 273.16, pa = p / pr, tr = T / T0, f2 = f * f;
-  const h = rh * Math.pow(10, -6.8346 * Math.pow(T01 / T, 1.261) + 4.6151) / pa;   // water vapour, % of the molecules
-  const frO = pa * (24 + (4.04e4 * h * (0.02 + h)) / (0.391 + h));
-  const frN = (pa / Math.sqrt(tr)) * (9 + 280 * h * Math.exp(-4.17 * (Math.pow(tr, -1 / 3) - 1)));
-  return 8.686 * f2 * ((1.84e-11 / pa) * Math.sqrt(tr) + Math.pow(tr, -2.5) * ((0.01275 * Math.exp(-2239.1 / T)) / (frO + f2 / frO) + (0.1068 * Math.exp(-3352 / T)) / (frN + f2 / frN)));
-}
-
-// What the surfaces take of a sound that meets them, by octave from 63 Hz to 8 kHz (published tables' values
-// for such materials from 125 Hz to 4 kHz, the ends carried on: docs/provenance.md).
-export const MATERIALS = {
-  grass: [0.05, 0.11, 0.26, 0.6, 0.69, 0.92, 0.99, 0.99],          // turf on soil
-  water: [0.008, 0.008, 0.008, 0.013, 0.015, 0.02, 0.025, 0.025],
-  town: [0.08, 0.06, 0.05, 0.04, 0.04, 0.05, 0.05, 0.05],           // paving, walls and windows
-  glass: [0.25, 0.18, 0.06, 0.04, 0.03, 0.02, 0.02, 0.02],          // large heavy panes: the roof
-  rubber: [0.02, 0.02, 0.03, 0.03, 0.03, 0.03, 0.02, 0.02],         // the lobby's grip floor
-  lined: [0.12, 0.3, 0.65, 0.85, 0.85, 0.75, 0.65, 0.55],           // perforated metal over an absorber
-  steel: [0.12, 0.1, 0.07, 0.05, 0.04, 0.04, 0.04, 0.04],           // painted steel panels
-};
-
-// The three rooms the ear can be in, from the Ring's numbers (core.js RING, walk-core.js WALK). The band is
-// the floor to the roof, wall to wall, all the way round but for the deck's open sector behind its
-// bulkheads; the hub's lobby a drum about the axis; a lift's car a steel box. Each reverb's level is its
-// diffuse field's against a sound's own at a metre (reverbShare); the band's is lifted, as chosen below.
-// Each also has the echoes its shape gives a walker's ear: path, m; what the surfaces on the way keep of the
-// sound's energy, each time; seconds of IR to make.
-const BAND_OPEN = 1 - RING.deck.arc / (2 * Math.PI * RING.floor);
-const FLOOR_M2 = 2 * Math.PI * RING.floor * RING.width * BAND_OPEN, WATER = (2 * WALK.canal) / RING.width, TOWN = 0.3;
-const UP = RING.floor - RING.roof - 1.7;   // the ear to the roof
-export const ROOMS = {
-  band: {
-    volume: Math.PI * (RING.floor ** 2 - RING.roof ** 2) * RING.width * BAND_OPEN,
-    surfaces: [
-      ['grass', FLOOR_M2 * (1 - WATER - TOWN)], ['water', FLOOR_M2 * WATER], ['town', FLOOR_M2 * TOWN],
-      ['glass', 2 * Math.PI * RING.roof * RING.width * BAND_OPEN],
-      ['town', 2 * Math.PI * (RING.floor ** 2 - RING.roof ** 2) * BAND_OPEN + 2 * (RING.floor - RING.roof) * RING.width],   // the rim walls, the bulkheads
-    ],
-    // Lifted 20 dB: at its diffuse field's own level, a kilometre's critical distance puts the band's answer
-    // to a footstep 56 dB under the step, deep under the band's own hum. Heard, it says how big the band is.
-    lift: 10,
-    seconds: 8, predelay: 0.06, onset: 1.5,
-    // the roof's glass, 298 m over the ear, a mirror at that: then the floor's grass and the roof again
-    echoes: [{ path: 2 * UP, keep: 1 - MATERIALS.glass[4], every: 2 * (RING.floor - RING.roof), again: (1 - MATERIALS.grass[4]) * (1 - MATERIALS.glass[4]), n: 3 }],
-  },
-  hub: {
-    volume: Math.PI * WALK.lobby ** 2 * (WALK.lobbyC1 - WALK.lobbyC0),
-    surfaces: [['rubber', 2 * Math.PI * WALK.lobby * (WALK.lobbyC1 - WALK.lobbyC0)], ['lined', 2 * Math.PI * WALK.lobby ** 2]],
-    lift: 1,
-    seconds: 7, predelay: 0.04, onset: 0.4,
-    // the drum's far side, 300 m across: a concave mirror of 150 m that brings the sound back to a focus 200 m
-    // from it, so that the echo comes as from 346 m (the two curvatures' mean) rather than 600
-    echoes: [{ path: Math.sqrt(4 * WALK.lobby * (4 * WALK.lobby) / 3), keep: 1 - MATERIALS.rubber[4], every: 4 * WALK.lobby, again: 0.5 * (1 - MATERIALS.rubber[4]) ** 2, n: 2, at: (4 * WALK.lobby) / C_RING }],
-  },
-  car: {
-    volume: (2 * WALK.car) ** 2 * WALK.carTall,
-    surfaces: [['rubber', (2 * WALK.car) ** 2], ['lined', (2 * WALK.car) ** 2], ['steel', 4 * 2 * WALK.car * WALK.carTall]],   // its ceiling lined
-    lift: 1,
-    seconds: 1.5, predelay: 0.005, onset: 0.02, echoes: [],
-  },
-};
-
-// A room's equivalent absorption area in octave k, m2: its surfaces' by Eyring's law, and its air's.
-export function absorptionArea(room, k) {
-  let S = 0, Sa = 0;
-  for (const [m, area] of room.surfaces) { S += area; Sa += area * MATERIALS[m][k]; }
-  return -S * Math.log(1 - Sa / S) + 4 * (airAbsorption(OCTAVES[k]) / (10 * Math.LOG10E)) * room.volume;
-}
-
-// The time a sound takes to die away by 60 dB in it, s, in octave k: Eyring's, with the air.
-export function reverbTime(room, k) { return ((24 * Math.LN10) / C_RING) * (room.volume / absorptionArea(room, k)); }
-
-// Its diffuse field against a sound's direct one at a metre, as amplitudes, at 1 kHz: the critical distance's
-// square root of 16 pi / A, by the room's lift. A sound d metres off comes in at 1 / d of that, its room's
-// answer at this whatever d is.
-export function reverbShare(room) { return Math.min(1, room.lift * Math.sqrt((16 * Math.PI) / absorptionArea(room, 4))); }
-export const SHARE = { band: reverbShare(ROOMS.band), hub: reverbShare(ROOMS.hub), car: reverbShare(ROOMS.car) };
-
-// The echoes a room's shape gives a walker's ear: [{ at: s, energy: against the diffuse field's whole, hz: the
-// corner the air leaves it }]. A reflection's energy is 1 / L² at a metre's 1, kept by the surfaces it meets
-// and the air on its way, where the diffuse field's whole is 16 pi / A: so their ratio is A keep air / 16 pi L².
-export function echoesOf(room) {
-  const A = absorptionArea(room, 4), out = [];
-  for (const e of room.echoes) {
-    for (let r = 0; r < Math.max(1, e.n); r++) {
-      const L = e.path + r * e.every, keep = e.keep * Math.pow(e.again, r), heard = L + (e.at ? e.at * C_RING - e.path : 0);
-      const air = Math.pow(10, (-airAbsorption(1000) * heard) / 10);
-      let hz = 18000;                                   // where the air has taken 10 dB more than at 1 kHz
-      for (const f of [16000, 8000, 4000, 2000]) if ((airAbsorption(f) - airAbsorption(1000)) * heard > 10) hz = f / 2;
-      out.push({ at: (e.at || e.path / C_RING) + (r * e.every) / C_RING, energy: (A * keep * air) / (16 * Math.PI * L * L), hz });
-    }
-  }
-  return out;
-}
-
-// A room's answer to a clap, made up: noise whose spectrum dies away bin by bin at the room's own time for that
-// frequency (reverbTime, by octave, and between the octaves in proportion on a log scale), after a first
-// silence while the sound crosses to a surface and a build-up as it fills the room. Made frame by frame in the
-// frequency domain, so that each octave decays at its own time and no other's: summing octaves of filtered
-// noise would let the low notes' long tails into their neighbours. Faded out over its last fifth and its
-// energy made 1 in each channel; then the echoes the room's shape gives (echoesOf), each with its own energy
-// against that 1, darker by the air on its way. Into left and right, at sampleRate.
-export function roomIR(left, right, sampleRate, room, seed = 7) {
-  const n = left.length, fs = sampleRate, N = 1024, hop = N / 2, bins = N / 2;   // Hann windows half over each other sum to 1
-  const start = Math.floor(room.predelay * fs);
-  const t60 = OCTAVES.map((f, k) => reverbTime(room, k)), echoes = echoesOf(room);
-  const rate = new Float64Array(bins + 1), fall = new Float64Array(bins + 1), env = new Float64Array(bins + 1);   // each bin falls as exp(-rate t)
-  for (let b = 0; b <= bins; b++) {
-    const x = clamp(Math.log2(Math.max(1, (b * fs) / N) / OCTAVES[0]), 0, OCTAVES.length - 1), k = Math.floor(x), w = x - k;
-    rate[b] = 6.9078 / Math.exp(Math.log(t60[k]) * (1 - w) + Math.log(t60[Math.min(OCTAVES.length - 1, k + 1)]) * w);
-    fall[b] = Math.exp((-rate[b] * hop) / fs);
-  }
-  const win = new Float64Array(N), re = new Float64Array(N), im = new Float64Array(N), cos = new Float64Array(1024), sin = new Float64Array(1024);
-  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
-  for (let i = 0; i < 1024; i++) { cos[i] = Math.cos((2 * Math.PI * i) / 1024); sin[i] = Math.sin((2 * Math.PI * i) / 1024); }
-  for (const [ch, out] of [[0, left], [1, right]]) {
-    out.fill(0);
-    const noise = fillNoise(new Float32Array(n), seed + 977 * ch);
-    const first = start - N + hop, t0 = (first + N / 2 - start) / fs;
-    for (let b = 0; b <= bins; b++) env[b] = Math.exp(-rate[b] * Math.max(0, t0));
-    let r = 0;
-    for (let at = first; at < n; at += hop) {
-      const t = (at + N / 2 - start) / fs, fill = t <= 0 ? 0 : room.onset > 0 ? 1 - Math.exp(-t / room.onset) : 1;
-      for (let b = 0; b <= bins; b++) {   // as much as is left of each bin, at a random phase
-        const m = fill * env[b], p = ((noise[r++ % n] + 1) * 512) & 1023;
-        if (t > 0) env[b] *= fall[b];
-        re[b] = m * cos[p];
-        im[b] = b === 0 || b === bins ? 0 : m * sin[p];
-        if (b > 0 && b < bins) { re[N - b] = re[b]; im[N - b] = -im[b]; }
-      }
-      fft(re, im, true);
-      for (let i = 0; i < N; i++) { const j = at + i; if (j >= start && j < n) out[j] += win[i] * re[i]; }
-    }
-    const fade = Math.floor(0.2 * n);
-    for (let i = n - fade; i < n; i++) out[i] *= 0.5 + 0.5 * Math.cos((Math.PI * (i - (n - fade))) / fade);
-    let e = 0;
-    for (let i = 0; i < n; i++) e += out[i] * out[i];
-    const g = e > 0 ? 1 / Math.sqrt(e) : 0;
-    for (let i = 0; i < n; i++) out[i] *= g;
-    for (const echo of echoes) {   // 20 ms of the roof's or the wall's scatter, as much energy as the echo has
-      const at = Math.floor(echo.at * fs), len = Math.floor(0.02 * fs), a = Math.exp((-2 * Math.PI * Math.min(0.45 * fs, echo.hz)) / fs);
-      if (at >= n) continue;
-      const burst = new Float32Array(Math.min(len, n - at));
-      let lp = 0, eb = 0;
-      for (let i = 0; i < burst.length; i++) {
-        lp = (1 - a) * noise[(at * 3 + i * 7 + 1) % n] + a * lp;
-        burst[i] = lp * Math.exp((-4 * i) / len);
-        eb += burst[i] * burst[i];
-      }
-      const k = eb > 0 ? Math.sqrt(echo.energy / eb) : 0;
-      for (let i = 0; i < burst.length; i++) out[at + i] += k * burst[i];
-    }
-  }
-  return [left, right];
-}
-
-// The discrete Fourier transform of re + i im, in place, by Cooley and Tukey's halving; inverse, the way back
-// (divided by the length). The length a power of two.
-export function fft(re, im, inverse = false) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = ((inverse ? 2 : -2) * Math.PI) / len, wr = Math.cos(ang), wi = Math.sin(ang);
-    for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) {
-        const a = i + k, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
-        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
-        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
-      }
-    }
-  }
-  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
-  return re;
-}
-
-// A band-pass biquad's coefficients [b0, b1, b2, a1, a2], a0 made 1: the Audio EQ Cookbook's, constant 0 dB peak.
-export function bandpass(fc, q, fs) {
-  const w = (2 * Math.PI * fc) / fs, alpha = Math.sin(w) / (2 * q), a0 = 1 + alpha;
-  return [alpha / a0, 0, -alpha / a0, (-2 * Math.cos(w)) / a0, (1 - alpha) / a0];
-}
-
-// ---- inside the Ring: what is heard where --------------------------------------------------------
-
-// Where a sound comes from, for the walker's ear: a source at d (its place less the eye's, the Ring's frame)
-// in the ear's own axes (x right, y up, z back), from the view's axes (walk-math.js viewAxes), unit length,
-// into out; returns the distance.
-export function toListener(dx, dy, dz, axes, out) {
-  const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const x = dx * axes.right[0] + dy * axes.right[1] + dz * axes.right[2];
-  const y = dx * axes.up[0] + dy * axes.up[1] + dz * axes.up[2];
-  const z = -(dx * axes.fwd[0] + dy * axes.fwd[1] + dz * axes.fwd[2]);
-  const len = Math.sqrt(x * x + y * y + z * z);
-  if (len > 0 && Number.isFinite(len)) { out[0] = x / len; out[1] = y / len; out[2] = z / len; } else { out[0] = 0; out[1] = 0; out[2] = -1; }
-  return Number.isFinite(r) ? r : 0;
-}
-
-// The canal: water 1.4 m under the floor in a channel down the band's middle, its banks at c = ±WALK.canal,
-// decked over at each cross street and each spoke's plaza. A line of sound: from a line a sound spreads over
-// a cylinder, so it falls as one over the square root of the distance, 3 dB each time that doubles, against
-// a point's 6. Heard from the nearest open water, full at the bank's edge (the ear 3.1 m from the water) and
-// muffled where a deck covers it. Into out: [gain 0..1, pan -1 left..1 right] for a walker at s, c facing
-// heading (0 spinward, pi/2 toward +c; facing spinward, +c is on the right).
-export const CANAL_EAR_M = 3.1;
-export function canalHeard(s, c, heading, out) {
-  const S = num(s), Cc = num(c), along = WALK.streets > 0 ? (2 * Math.PI * RING.floor) / WALK.streets : Infinity;
-  const j = Math.floor(S / along + 0.5), ds = S - j * along, plaza = ((j % (WALK.streets / RING.spokes)) + WALK.streets / RING.spokes) % (WALK.streets / RING.spokes) === 0;
-  const deck = plaza ? WALK.plazaDeck : WALK.street;
-  const toOpen = Math.max(0, deck - Math.abs(ds));               // along the canal to where it is open
-  const across = Math.max(0, Math.abs(Cc) - WALK.canal);
-  const d = Math.sqrt(across * across + toOpen * toOpen + CANAL_EAR_M * CANAL_EAR_M);
-  out[0] = Math.min(1, Math.sqrt(CANAL_EAR_M / d));
-  // the open water is toward c = 0 across, and along to the deck's edge; as seen facing `heading`
-  const ws = toOpen > 0 ? Math.sign(ds || 1) * toOpen : 0, wc = Math.abs(Cc) > WALK.canal ? -Math.sign(Cc) * across : 0;
-  const h = num(heading), right = -ws * Math.sin(h) + wc * Math.cos(h), m = Math.hypot(ws, wc);
-  out[1] = m > 1e-6 ? 0.75 * clamp(right / Math.max(m, CANAL_EAR_M), -1, 1) : 0;   // a line, heard from a broad arc
-  return out;
-}
-
-// Footsteps. Walking is a pendulum: at one g the cadence rises as the speed to the 0.4, 1.87 steps a second at
-// 1.4 m/s and 2.85 running at 4 (chosen to fit), and at a given Froude number (v² / g L) it goes as the
-// square root of g, which together make it g to the 0.3: in the hub's three hundredths of a g a walk is a
-// slow bound. A footfall is as hard as the weight's square root and the speed's.
-export function cadence(speed, g) {
-  return 1.87 * Math.pow(clamp(num(g), 0.005, 2), 0.3) * Math.pow(clamp(num(speed), 0.3, 8) / 1.4, 0.4);
-}
-export function stride(speed, g) { return Math.max(0.3, num(speed)) / cadence(speed, g); }
-export function footfall(speed, g) {
-  return Math.min(1.5, Math.sqrt(clamp(num(g), 0, 2)) * Math.sqrt(clamp(num(speed), 0.3, 8) / 1.4));
-}
-
-// What a foot meets: the floor's plan where it stands (walk-math.js surfaceAt, the plan the page paints and the
-// walker walks on), the hub's grip floor, a car's floor. where: walk-core.js's WHERE.
-const UNDER = { water: 'paving', deck: 'deck', bank: 'paving', promenade: 'paving', street: 'tarmac', plaza: 'paving', lane: 'paving', wallpath: 'gravel', grass: 'grass' };
-export const SURFACES = ['grass', 'paving', 'tarmac', 'gravel', 'deck', 'grip', 'car'];
-export function underfoot(where, s, c) {
-  const w = Math.round(num(where));
-  if (w === 0) return 'grip';
-  if (w === 1) return 'car';
-  return UNDER[surfaceAt(num(s), num(c))] || 'grass';
-}
-
-// The lifts. A car cruises at the speed that holds Coriolis's push on its riders to WALK.liftPush: v = a / 2 omega.
-export const LIFT_CRUISE = WALK.liftPush / (2 * RING.spin);
-const LIFT_STATE = { atHub: 0, down: 1, atFloor: 2, up: 3 };   // walk-core.js LIFT
-// The walker's spoke's door, at the station where its car waits, from the walker: m, or Infinity when the doors
-// are shut or at the other end. o: the walk's readouts.
-export function doorDistance(o) {
-  const where = Math.round(num(o.where)), state = Math.round(num(o.lift));
-  if (where === 1) return state === LIFT_STATE.atHub || state === LIFT_STATE.atFloor ? WALK.car : Infinity;   // in the car, by its open door
-  const at = where === 0 ? LIFT_STATE.atHub : LIFT_STATE.atFloor;
-  if (state !== at) return Infinity;
-  const R = where === 0 ? WALK.lobby : RING.floor, k = Math.round(num(o.spoke)), a = num(o.theta) - (2 * Math.PI * k) / RING.spokes;
-  const along = R * (a - 2 * Math.PI * Math.round(a / (2 * Math.PI))), across = num(o.c) - (WALK.liftC + WALK.car);
-  return Math.hypot(along, across);
-}
-// The wind where a lift's doors stand open, 0..1 by how near: a spoke's tube is a chimney 4.7 km tall, and the
-// least difference of warmth between its air and the band's draws a draught through any door left open in it.
-export function draughtAt(o) { const d = doorDistance(o); return sat((14 - d) / 12); }
-// A car's motor, 0..1 by its load and how near the ear: aboard the moving car, or at its station, faint
-// through the shaft. car: the speed of the car the ear rides in, 0..1.
-export function liftHeard(o, out) {
-  const where = Math.round(num(o.where)), state = Math.round(num(o.lift)), moving = state === LIFT_STATE.down || state === LIFT_STATE.up;
-  const v = moving ? sat(Math.abs(num(o.liftV)) / LIFT_CRUISE) : 0;
-  const near = where === 1 ? 1 : 0.15 * sat((40 - Math.hypot(num(o.c) - WALK.liftC, 0)) / 30);
-  out[0] = sat(v * near + (moving && where === 1 ? 0.2 : 0));
-  out[1] = where === 1 ? v : 0;
-  return out;
-}
-
-// The walk's moments, found from its readouts: footsteps by the stride, a jump's landing, the ball's bounces, a
-// car's doors and brakes, the hatch. Each step's time is given as a share of the frame (0 at its start, 1 at its
-// end) so that steps fall where they belong between frames. None after a jump in time (a restart). o: the
-// walk's readouts; eye, axes: the ear's place and axes in the Ring's frame, for the ball.
-export const WALK_EVENT_KEYS = ['steps', 'land', 'bounce', 'doors', 'brake', 'hatch'];
-export const MAX_STEPS = 4;
-
-export function newWalkEvents() {
-  const e = { stepAt: new Float64Array(MAX_STEPS), stepSide: new Float64Array(MAX_STEPS), stepWeight: 0, surface: 'grass' };
-  for (const k of WALK_EVENT_KEYS) e[k] = 0;
-  return e;
-}
-
-export function newWalkMemory() {
-  return { t: -1, walked: 0, side: 1, still: 0, jumps: 0, falls: 0, ball: 0, ballR: 0, ballV: 0, carR: 0, lift: -1, where: -1, aboard: 0, valid: 0 };
-}
-
-const ballFloor = (r) => (r > 0.5 * (RING.floor + RING.hub) ? RING.floor : r < WALK.lobby + 5 ? WALK.lobby : NaN);
-
-export function detectWalk(mem, o, out) {
-  for (const k of WALK_EVENT_KEYS) out[k] = 0;
-  const t = num(o.t), dt = t - mem.t, live = mem.valid && dt > 0 && dt <= 1.0;
-  const g = num(o.g), speed = num(o.speed), ground = num(o.ground) > 0.5, where = Math.round(num(o.where)), lift = Math.round(num(o.lift));
-  // footsteps: one each stride walked on the ground
-  if (live && ground && speed > 0.25) {
-    const len = stride(speed, g);
-    let walked = mem.walked + speed * dt, k = 0;
-    while (walked >= len && k < MAX_STEPS) {
-      walked -= len;
-      out.stepAt[k] = sat(1 - walked / (speed * dt));
-      mem.side = -mem.side;
-      out.stepSide[k] = mem.side;
-      k++;
-    }
-    if (k === MAX_STEPS) walked = 0;
-    mem.walked = walked;
-    mem.still = 0;
-    out.steps = k;
-    out.stepWeight = footfall(speed, g);
-    out.surface = underfoot(where, o.s, o.c);
-  } else if (live) {
-    mem.still += dt;
-    if (mem.still > 0.3 || !ground) mem.walked = 0.6 * stride(1.4, g);   // the first step of the next walk comes soon
-  }
-  const r = Math.hypot(num(o.ballX), num(o.ballZ)), floor = ballFloor(r);
-  const carR = num(o[`carR${Math.round(num(o.spoke))}`]);
-  if (live) {
-    if (num(o.jumps) > mem.jumps) {   // landed: as hard as the fall, v = sqrt(2 a h)
-      out.land = sat(Math.sqrt(2 * Math.max(0, num(o.centrifugal)) * Math.max(0, num(o.jumpRise))) / 4.43) * 1.3;
-      out.surface = underfoot(where, o.s, o.c);
-    }
-    // the ball: its speed outward to its floor, from where it was; a bounce where that turns back. A ball just
-    // let go (none before, or one somewhere else) starts afresh.
-    // The step it meets the floor in ends on the floor, so its speed then is only part of the fall's: the
-    // impact is the fastest it fell before it turned back.
-    const fresh = mem.ball === 0 || Math.abs(r - mem.ballR) > 30 * dt + 1;
-    if (Math.round(num(o.ball)) !== 0 && !fresh) {
-      const v = (r - mem.ballR) / dt, carV = Number.isFinite(floor) ? 0 : (carR - mem.carR) / dt, rel = v - carV;
-      if (rel > 0) mem.ballV = Math.max(mem.ballV, rel);
-      if (mem.ballV > 0.4 && rel < 0.5 * mem.ballV) { out.bounce = sat(mem.ballV / 8); mem.ballV = 0; }   // met the floor and turned back
-    } else mem.ballV = 0;
-    if (lift !== mem.lift && mem.lift >= 0 && where === mem.where) {
-      const moving = (x) => x === LIFT_STATE.down || x === LIFT_STATE.up;
-      if (moving(mem.lift) && !moving(lift)) { out.doors = 1; out.brake = 1; }        // arrived: the brakes set, the doors open
-      else if (!moving(mem.lift) && moving(lift)) { out.doors = -1; out.brake = -1; } // the doors shut, the brakes let go
-    }
-    if (!mem.aboard && num(o.aboard) > 0.5) out.hatch = 1;
-  }
-  mem.t = t; mem.jumps = num(o.jumps); mem.falls = num(o.ballFalls); mem.ball = Math.round(num(o.ball)); mem.ballR = r; mem.carR = carR; mem.lift = lift; mem.where = where;
-  mem.aboard = num(o.aboard) > 0.5 ? 1 : 0; mem.valid = 1;
-  return out;
-}
-
-// ---- made-up signals --------------------------------------------------------------------------------
-
-// White noise, uniform on -scale..scale, from a seed (xorshift32): the same seed, the same noise.
-export function fillNoise(buf, seed, scale = 1) {
-  let x = (seed | 0) || 0x9e3779b9;
-  for (let i = 0; i < buf.length; i++) {
-    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
-    buf[i] = ((x >>> 0) / 4294967296 * 2 - 1) * scale;
-  }
-  return buf;
 }

@@ -5,7 +5,7 @@
 //
 // The chase camera, the first time: it draws level with the craft's nose as Mach 1 nears, off its flank, and a moment after,
 // when the disc of the first shock has grown out past it, lets go and hangs in the air, so that the craft goes by and both
-// shocks go over it, bow and tail, a tenth of a second or two apart. That is what a sonic boom is; an eye that kept up with the
+// shocks go over it, bow and then tail, about a quarter of a second apart. That is what a sonic boom is; an eye that kept up with the
 // craft would stay between them. Then it catches up. A person who drags the view, or flies from the cockpit, keeps their own.
 //
 // From the ground: someone standing beside the runway, or under the path where the boom will come down, or ahead of a low
@@ -24,8 +24,8 @@ import { RE, add, cross, dot, heightOf, latLonOf, length, scale, siteAxes, sub, 
 const GROUND_VIEW = 'from the ground';
 const SEED = 1947;                       // everything random here is drawn from it
 const HOLD_FROM = 0.90, HOLD_FOR = 8;    // the first crossing at one to one: from this Mach number, to so many seconds after
-const FLANK = { along: 13, out: 41, up: 7 };   // m from the centre of mass: ahead of the nose, to the side, above
-const LET_GO = 0.32;                     // s: how fast it loses the craft's speed
+const FLANK = { along: 13, ahead: 25, out: 31, up: 6 };   // m from the centre of mass: along the way, by the shoulder and then ahead of the nose; to the side; above
+const LET_GO = 0.16;                     // s: how fast it loses the craft's speed
 const WET_GROUND = [0.62, 0.66, 0.68], DUSTY = [0.52, 0.43, 0.31];
 
 const CSS = `
@@ -33,7 +33,8 @@ const CSS = `
 #mach b { display: block; font: 200 min(12vw, 76px)/1 var(--sans); letter-spacing: 0.22em; margin-right: -0.22em; }
 #mach span { display: block; margin-top: 7px; font: 500 min(3.1vw, 15px)/1.5 var(--mono); letter-spacing: 0.05em; font-variant-numeric: tabular-nums; }
 #mach.later b { font-size: min(6vw, 34px); }
-#ground-note { position: absolute; left: 50%; bottom: calc(var(--edge-b) + 6px); transform: translateX(-50%); padding: 5px 12px; border-radius: 5px; background: var(--glass); border: 1px solid var(--line); font: 12px/1.45 var(--mono); color: var(--ink); text-shadow: var(--shadow); text-align: center; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
+#mach.ground { top: 24%; }
+#ground-note { position: absolute; left: 50%; top: var(--edge-t); transform: translateX(-50%); padding: 5px 12px; border-radius: 5px; background: var(--glass); border: 1px solid var(--line); font: 12px/1.45 var(--mono); color: var(--ink); text-shadow: var(--shadow); text-align: center; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
 #ground-note:empty { display: none; }
 `;
 
@@ -78,7 +79,7 @@ export const boom = {
   // Three.js's things, made the first time they are wanted, so that the page starts no slower for them.
   things(ctx) {
     if (this.fronts) return;
-    const steps = { low: 16, medium: 24, high: 36 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
+    const steps = { low: 16, medium: 24, high: 36, ultra: 48 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
     this.copy = new FrameCopy();
     this.fronts = new Fronts(fine ? { rings: 34, around: 41 } : {});
     this.ripple = new Ripple();
@@ -121,7 +122,7 @@ export const boom = {
 
   pose(ctx, base, { axes, P, up }) {
     const view = ctx.VIEWS[ctx.state.view], c = ctx.camera;
-    this.fov = 60;
+    this.fov = base.fov || 60;   // another feature's lens, where it has placed the eye (features.js, pose)
     const eye = view === GROUND_VIEW ? this.fromTheGround(ctx, P) : view === 'chase' ? this.fromTheFlank(ctx, base, axes, P, up) : null;
     if (c.fov !== this.fov) { c.fov = this.fov; c.updateProjectionMatrix(); }
     return eye;
@@ -147,19 +148,20 @@ export const boom = {
     if (!e.back && !ev && (b.mach < 0.94 || s.t - e.from > 25)) e.back = s.t;       // it did not come to it
     if (ev && e.out === null) {
       // the disc of the first shock reaches as far out as the camera is after (3 d / (2 a))^(2/3) / (2 k / 3)^(1/3) s, k the Mach
-      // number's rate (boom-math.js, ringOf, at its widest); a little after that it lets go
-      const reach = (((1.5 * FLANK.out) / b.sound) ** (2 / 3)) / (((2 / 3) * Math.max(this.rate, 2e-3)) ** (1 / 3));
-      e.out = ev.t + clamp(1.12 * reach, 0.9, 2.6);
+      // number's rate (boom-math.js, ringOf, at its widest). Outside its rim there is no shock to go through: so it lets go
+      // a third as long again after, well inside
+      const reach = (((1.5 * Math.hypot(FLANK.out, FLANK.up)) / b.sound) ** (2 / 3)) / (((2 / 3) * Math.max(this.rate, 2e-3)) ** (1 / 3));
+      e.out = ev.t + clamp(1.33 * reach, 0.8, 2.8);
     }
     let eye;
     if (e.out !== null && s.t > e.out) {
       const x = s.t - e.out, fell = s.tas * (x - LET_GO * (1 - Math.exp(-x / LET_GO)));
-      eye = beside(FLANK.along - fell);
-      if (!e.back && x > 0.8) e.back = s.t;
-    } else eye = beside(FLANK.along);
+      eye = beside(FLANK.ahead - fell);
+      if (!e.back && x > 0.7) e.back = s.t;
+    } else eye = beside(FLANK.along + (e.out !== null ? (FLANK.ahead - FLANK.along) * smooth(e.out - 1.2, e.out, s.t) : 0));   // it draws ahead of the nose first
     const inn = smooth(0, 3.2, s.t - e.from), out = e.back ? smooth(0, 1.7, s.t - e.back) : 0, k = inn * (1 - out);
     if (out >= 1) { this.eye = null; this.refused = at; return null; }
-    const target = add(scale(base.target, 1 - k), scale(add(P, scale(dir, -1)), k));
+    const target = add(scale(base.target, 1 - k), scale(add(add(P, scale(dir, -1)), scale(up, 4.5)), k));   // the craft a little low in the picture: the words are over it
     let where = add(scale(base.eye, 1 - k), scale(eye, k));
     const h = heightOf(where);
     if (h < 2) where = add(where, scale(up, 2 - h));
@@ -211,16 +213,19 @@ export const boom = {
       }
     }
     const eye = this.spot.p, look = ctx.input.look, to = sub(P, eye), dist = length(to), up = unit(add(eye, [0, 0, RE]));
-    // a long lens, wide for what is near; the wheel is its ring
-    const wide = 2 * Math.atan((420 * (look.dist / 70)) / Math.max(dist, 1)) * (180 / Math.PI);
-    this.fov = clamp(wide, 2.2, 62);
+    // a long lens, as the people at the fence have, wide for what is near; the wheel is its ring; and as the boom comes down it
+    // opens, on the ground that has just been struck
+    const hit = this.heard && this.heard.lastT > 0 ? s.t - this.heard.lastT : 99, open = 1 + 1.9 * smooth(0, 0.12, hit) * (1 - smooth(2.2, 5, hit));
+    const wide = 2 * Math.atan((95 * (look.dist / 70)) / Math.max(dist, 1)) * (180 / Math.PI) * open;
+    this.fov = clamp(wide, 1.2, 60);
     let d = unit(to);
-    const el = dot(d, up);
-    if (el < 0.02) d = unit(add(sub(d, scale(up, el)), scale(up, 0.06)));   // under the horizon: the sky over where it is
-    const turn = (v, a) => { const c = Math.cos(a), n = Math.sin(a), w = cross(up, v); return add(add(scale(v, c), scale(w, n)), scale(up, dot(up, v) * (1 - c))); };
-    // the ground stays in the picture while there is room for it
-    const lift = clamp((this.fov * Math.PI) / 180 / 2 - 0.12, 0, 0.35), low = dot(d, up) < 0.7 ? lift * 0.5 : 0;
-    const aim = unit(sub(turn(d, look.az * 0.6), scale(up, low * Math.max(0, dot(d, up)))));
+    // look at the craft; but low over the horizon, or under it, with the horizon in the lower third of the picture
+    const half = (this.fov * Math.PI) / 360, el = Math.asin(clamp(dot(d, up), -1, 1)), least = 0.35 * half;
+    const level = sub(d, scale(up, dot(d, up))), flat = length(level) > 1e-3 ? unit(level) : [0, 1, 0];
+    // while the ground is within the picture's reach it is let in: the eye drops a little toward it
+    const aimEl = el < least ? least : el - 0.55 * half * smooth(1.6, 0.9, el / Math.max(half, 1e-3) - 0.4);
+    if (el < 0.8) d = add(scale(flat, Math.cos(aimEl)), scale(up, Math.sin(aimEl)));
+    const a = look.az * 0.6, c = Math.cos(a), n = Math.sin(a), w = cross(up, d), aim = add(add(scale(d, c), scale(w, n)), scale(up, dot(up, d) * (1 - c)));
     return { eye, target: add(eye, aim), up };
   },
 
@@ -230,6 +235,7 @@ export const boom = {
     const s = ctx.s, core = ctx.core, b = core.boom, t = s.t, cam = ctx.cam;
     if (this.last && t < this.last.t) this.forget();
     const dir = this.airway(s, ctx.axes), up = ctx.up, view = ctx.VIEWS[ctx.state.view];
+    if (view === GROUND_VIEW && ctx.camera.fov !== this.fov) { ctx.camera.fov = this.fov; ctx.camera.updateProjectionMatrix(); }   // the sky's telescope has just put its own back
 
     // the way flown, and how fast the Mach number changes
     const dt = this.last ? t - this.last.t : 0;
@@ -263,7 +269,7 @@ export const boom = {
       if (wet && view !== 'cockpit') {
         this.vapour.set({
           at: ctx.rel(ctx.P), fwd: three(ctx.axes.fwd), up: three(scale(ctx.axes.down, -1)), right: three(ctx.axes.right), mist: Math.min(2.6, m) * shape.on * clamp(puff, 0.15, 1.3),
-          shape: { ...shape, shock: -5.5 - 10 * smooth(0.93, 1.0, b.mach) }, time: t, sun: three(ctx.sunSite), light: [1.32 * day, 1.27 * day, 1.2 * day], sky: [0.15 * day + 0.01, 0.19 * day + 0.012, 0.26 * day + 0.016],
+          shape, time: t, sun: three(ctx.sunSite), light: [1.32 * day, 1.27 * day, 1.2 * day], sky: [0.15 * day + 0.01, 0.19 * day + 0.012, 0.26 * day + 0.016],
         });
       }
     }
@@ -280,9 +286,43 @@ export const boom = {
       this.ground.set({ t, cam, up, colour: DUSTY, light: 1 });
     }
 
+    // through the long lens the field's lamps, each a few pixels whatever the distance, would run together into a bar
+    if (view === GROUND_VIEW && this.spot && length(sub(this.spot.p, [0, 0, 0])) > 6000) ctx.airport.group.visible = false;
+
+    this.spark(ctx, view);
+
     this.shaken(ctx, view, t);
     this.sound.update(ctx, { view, near: this.near, fast, flown: this.flown, ears: this.allEars, spot: this.spot, over: this.over_ });
     this.wordsNow(ctx, view, t);
+  },
+
+  // Too far off to have a shape, the craft is a spark to whoever stands on the ground: its drive's light, or the Sun's off its
+  // skin, which the haze thins and does not hide.
+  spark(ctx, view) {
+    if (view !== GROUND_VIEW) { if (this.star) this.star.visible = false; return; }
+    if (!this.star) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
+      this.star = new THREE.Points(g, new THREE.ShaderMaterial({
+        uniforms: { uSize: { value: 6 }, uLight: { value: new THREE.Color() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'uniform float uSize; void main() { gl_PointSize = uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform vec3 uLight; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = dot(p, p); if (r > 1.0) discard;
+          gl_FragColor = vec4(uLight * (exp(-r * 14.0) + 0.16 * exp(-r * 3.0)), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      }));
+      this.star.frustumCulled = false;
+      this.star.renderOrder = 7;
+      ctx.near.add(this.star);
+    }
+    const s = ctx.s, far = length(sub(ctx.P, ctx.cam)), high = ctx.renderer.domElement.height, px = (34 / far) * (high / 2) / Math.tan((ctx.camera.fov * Math.PI) / 360);
+    const lit = s.throttle > 0.05 ? 1.6 * s.throttle : 0.42 * clamp(dot(ctx.sunSite, ctx.up) * 6 + 0.4, 0, 1), k = clamp(1.6 - px / 26, 0, 1);
+    this.star.visible = k > 0 && far < 250000 && far > 300;
+    if (!this.star.visible) return;
+    this.star.position.set(...ctx.rel(ctx.P));
+    this.star.material.uniforms.uSize.value = clamp(10 + 3 * lit, 8, 16) * ctx.renderer.getPixelRatio();
+    this.star.material.uniforms.uLight.value.setRGB(...(s.throttle > 0.05 ? [2.2, 2.4, 2.9] : [1.9, 1.8, 1.65])).multiplyScalar(lit * k);
   },
 
   // The ground's colour under the front: dust over the land, spray over the sea (the Earth's own mask, where the page has it).
@@ -330,10 +370,10 @@ export const boom = {
   // A front over the eye: it was outside it and is in, or the other way.
   passing(ctx, fast, cam, t) {
     for (const which of ['bow', 'tail']) {
-      const g = gone(this.flown, cam, t, which, this.near), now = Boolean(g && g.on && g.ago > 0), was = this.over_[which];
-      this.over_[which] = { in: now, dp: g ? g.dp : 0, t };
-      if (!was || was.in === now || t - was.t > 0.6 || t - fast.from < 0.12) continue;
-      const hit = now ? t - clamp(g.ago, 0, t - was.t) : (t + was.t) / 2, dp = Math.max(g ? g.dp : 0, 1);
+      const g = gone(this.flown, cam, t, which, this.near), now = Boolean(g && g.ago > 0), was = this.over_[which], dp = g ? g.dp : was ? was.dp : 0;
+      this.over_[which] = { in: now, dp, t };
+      if (!was || was.in === now || t - was.t > 0.6 || !(dp > 0) || (this.eye && this.eye.back)) continue;   // catching the craft up it is no one's ear
+      const hit = now ? t - clamp(g.ago, 0, t - was.t) : (t + was.t) / 2;
       this.strike(ctx, { t: hit, dp, which, from: sub(ctx.P, cam), camera: true });
     }
   },
@@ -386,7 +426,8 @@ export const boom = {
     // the fronts are drawn for the seconds of a crossing, and for as long as a low pass has them strong
     let fade = 1 - smooth(last[0], last[1], since);
     if (ctx.s.qbar > 30000 && b.mach > 1) fade = Math.max(fade, 0.8);
-    const near = this.near && fast && fade > 0.01 && view !== GROUND_VIEW && view !== 'from the Ring' && ctx.alt < 30000;
+    if (view === GROUND_VIEW) fade = this.spot && length(sub(ctx.P, this.spot.p)) < 2500 ? 0.9 : 0;   // coming down the sky at whoever stands there
+    const near = this.near && fast && fade > 0.01 && view !== 'from the Ring' && ctx.alt < 30000;
     const hits = this.hits.map((h) => ({ ...h, age: t - h.t, k: h.k * (this.calm ? 0.2 : 1) })).filter((h) => h.age >= 0 && h.age < 0.7);
     this.hits = this.hits.filter((h) => t - h.t < 0.7);
     if (!near && !hits.length) return;
@@ -409,7 +450,7 @@ export const boom = {
       on = smooth(0, 0.18, x) * (1 - smooth(stay, stay + 1.3, x));
       if (on > 0 && el.dataset.at !== String(e.t)) {
         el.dataset.at = String(e.t);
-        el.className = e.first ? '' : 'later';
+        el.className = `${e.first ? '' : 'later'}${view === GROUND_VIEW ? ' ground' : ''}`;
         el.replaceChildren(Object.assign(document.createElement('b'), { textContent: e.words.title }), ...e.words.lines.slice(0, e.first ? 2 : 1).map((x2) => Object.assign(document.createElement('span'), { textContent: x2 })));
       }
     }

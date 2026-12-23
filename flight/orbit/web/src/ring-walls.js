@@ -63,7 +63,10 @@ const FRAGMENT = /* glsl */ `
     // where the light that would fall on something set a metre back comes through the wall's own plane, along and up
     vec2 slide = sn > 0.02 ? vec2(dot(uSun, way), sunUp) / sn : vec2(0.0);
 
-    vec3 stone = vec3(0.5, 0.47, 0.415) * (0.9 + 0.12 * vnoise(vec2(x * 0.021, h * 0.05)) + 0.1 * vnoise(vec2(x * 0.17, h * 0.012)));
+    vec3 stone = vec3(0.5, 0.47, 0.415);
+  #if TIER > 0
+    stone *= 0.9 + 0.12 * vnoise(vec2(x * 0.021, h * 0.05)) + 0.1 * vnoise(vec2(x * 0.17, h * 0.012));
+  #endif
     vec3 albedo = stone, emit = vec3(0.0), nn = n;
     float shade = 1.0, glass = 0.0, leaf = 0.0, pane = 0.0;
 
@@ -110,8 +113,10 @@ const FRAGMENT = /* glsl */ `
         float busy = busyHall(id, g, hall);
         float lit_ = mix(step(0.86, level), step(0.14, level), step(0.5, busy)) * (0.35 + 0.95 * fract(level * 23.0));
         lit_ *= 0.5 + 0.8 * fy * fy + 0.25 * step(0.86, fy);
+  #if TIER > 0
         lit_ *= 1.0 - 0.6 * (1.0 - smoothstep(0.18, 0.42, fy)) * step(0.42, vnoise(vec2(x * 0.9, storey * 7.0 + g * 50.0)));
         lit_ *= 0.82 + 0.36 * hash12(vec2(id * 4.0 + pan, storey + g * 20.0));
+  #endif
         float on = mix(mix(0.07, 0.48, busy), lit_, fine);
         vec3 tint = mix(vec3(1.25, 0.64, 0.24), vec3(1.2, 0.84, 0.47), mix(0.5, fract(level * 71.0), fine));
         tint = mix(tint, vec3(0.42, 0.68, 0.27), garden * 0.8);
@@ -224,6 +229,7 @@ const FRAGMENT = /* glsl */ `
     float lit = vis * shade;
     vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit + fillLight(vPos, nn) * (0.55 + 0.45 * shade) * mix(0.62, 1.0, max(1.0 - night, step(0.5, part) * step(part, 2.5)))) + emit;
     if (part < 0.5 || part > 1.5) colour += albedo * uGlow * night * 0.12 * exp(-max(h - (part < 0.5 ? 24.0 : 0.0), 0.0) * 0.06);
+  #if TIER > 0
     if (glass > 0.0) {   // what the glass mirrors: the Sun in one pane after another, the Earth, the lit land below
       vec2 tilt = (hash22(floor(vec2(x / 3.8, h / 4.875)) + 0.5) - 0.5) * 0.012;
       vec3 r = reflect(-v, normalize(n + way * tilt.x + up * tilt.y));
@@ -232,6 +238,7 @@ const FRAGMENT = /* glsl */ `
       seen += vec3(0.1, 0.13, 0.07) * (1.0 - smoothstep(-0.4, 0.1, dot(r, up))) * (uSunLight * max(sunUp, 0.0) * 0.6 + uLamp);
       colour += glass * fres * seen + glass * uSunLight * lit * (18.0 * pow(max(dot(r, uSun), 0.0), 2600.0) + 0.5 * pow(max(dot(r, uSun), 0.0), 90.0));
     }
+  #endif
     ${RING_OUT}
   }
 `;

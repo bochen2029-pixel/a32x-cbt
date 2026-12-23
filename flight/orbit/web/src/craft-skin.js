@@ -287,6 +287,14 @@ const LIGHT = /* glsl */ `
   }
 `;
 
+// Every corner of the craft has one bone, whole: three.js's skinning, made for skins that stretch, reads four matrices a
+// corner from the texture and mixes them. This reads the one.
+export function oneBone(vertexShader) {
+  let v = replace(vertexShader, '#include <skinbase_vertex>', 'mat4 bone = getBoneMatrix( skinIndex.x );');
+  v = replace(v, '#include <skinning_vertex>', 'transformed = ( bone * vec4( transformed, 1.0 ) ).xyz;');
+  return v.replace('#include <skinnormal_vertex>', 'objectNormal = mat3( bone ) * objectNormal;');
+}
+
 const replace = (source, at, by) => {
   if (!source.includes(at)) throw new Error(`three.js's standard material has changed: ${at} is not in it`);
   return source.replace(at, by);
@@ -309,7 +317,7 @@ export function craftMaterial(detail) {
   m.defines = { ...m.defines, DETAIL: detail };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    let v = replace(shader.vertexShader, '#include <common>', `#include <common>\n${VERT_HEAD}`);
+    let v = replace(oneBone(shader.vertexShader), '#include <common>', `#include <common>\n${VERT_HEAD}`);
     v = replace(v, '#include <begin_vertex>', `#include <begin_vertex>
       vAt = position;
       vUp = normal;

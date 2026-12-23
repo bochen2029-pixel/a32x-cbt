@@ -70,4 +70,6 @@ Heard hear(const Column& c, const Path& p, const Source& s, double sx, double sy
 // false if it does not go down or the craft is not past Mach 1. It may still turn back up on its way (carry).
 bool coneRay(const Column& c, const Source& s, double around, double* sx, double* sy);
 
+extern long long boomWatched;   // steps the observer has watched (boom.cpp), for tests; nothing in flight reads it
+
 }   // namespace oc

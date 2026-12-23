@@ -11,6 +11,7 @@
 // The places in the air are measured from the start point's runway, and the ones near the Ring from the Ring, so the
 // scenes go where those go. The times are chosen for the light. MIT.
 
+#include "autoland_internal.h"
 #include "internal.h"
 
 #include <cmath>
@@ -40,6 +41,11 @@ const double PORT_T = 1100, PORT_PROP = 4380;
 const double HOVER_T = 1125, HOVER_PROP = 4300;
 const double DECK_T = 1125, DECK_PROP = 3680, DECK_SETTLE = 4;   // s on its legs before the scene begins
 const int DECK_PAD = 1;                                         // the middle one
+
+// On the way in to the open Ring, at the autoland's fix, the autoland flying: with what its capture leaves of the tank at the
+// port. The Sun comes up over the craft some seconds after, and over the pad as it comes down to it.
+const double APPROACH_T = 1230, APPROACH_PROP = 3950;
+const int APPROACH_PAD = 1;
 
 // The entry: the crew's flight home from its first orbit, RETURN pressed at 800 s, as it was at 4,780 s: 13 s before
 // the air begins to glow (OC_RET_GLOW, at 4,793.3 s). Written down from that flight (its burn 127 m/s, 4,166 kg left;
@@ -185,6 +191,13 @@ void atThePort() {   // where the approach's crew holds, lined up on the port an
     handsAt(0, 0, 0);
 }
 
+bool atTheFix() {   // in the open Ring, whichever it was: the walls are set round a craft that was nowhere near them
+    startAt(APPROACH_T, OC_AUTO_AUTOLAND, OC_SAS_DECK, OC_PH_ORBIT, APPROACH_PROP);
+    g.ringAir.open = OC_WORLD_OPEN;
+    handsAt(0.5, 1, 0);
+    return autolandAtFix(g, APPROACH_PAD);
+}
+
 void hovering() {   // over the middle pad, on the drive swivelled straight down, in the pilot's deck hold with the lever in its middle
     startAt(HOVER_T, OC_AUTO_OFF, OC_SAS_DECK, OC_PH_ORBIT, HOVER_PROP);
     rideDeck(padAngle(DECK_PAD), OC_DECK_HOVER_M, HOVER_T);
@@ -228,7 +241,7 @@ void entry() {   // the crew flying it home
 
 extern "C" int oc_scene(int scene) {
     using namespace oc;
-    if (scene < 0 || scene >= OC_SCENE_COUNT || scene == OC_SCENE_APPROACH) return 0;   // no such scene, or not built yet
+    if (scene < 0 || scene >= OC_SCENE_COUNT) return 0;   // no such scene
     if (!ring.valid) return 0;   // no flight has been started: there is no runway to start from (oc_reset)
     const State was = g;
     const Controls handsWere = hands;
@@ -240,6 +253,7 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_EDGE: there = edge(); break;
     case OC_SCENE_ORBIT: there = orbit(); break;
     case OC_SCENE_PORT: atThePort(); break;
+    case OC_SCENE_APPROACH: there = atTheFix(); break;
     case OC_SCENE_HOVER: hovering(); break;
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;

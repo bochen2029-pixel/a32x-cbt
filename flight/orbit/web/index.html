@@ -1,13 +1,15 @@
 <title>Runway to Ring</title>
+<meta name="claude:search" content="A flight simulator in the browser: a spaceplane from runway 17C at Dallas/Fort Worth, through Mach 1 and out to orbit, to a ring station ten kilometres across that spins for gravity, and home again. Start at any of ten places; fly by keys, touch, game pad or stick, with thrust vectoring past the stall; dock at the hub, let the crew or the autoland bring you down a glide path into the open Ring, step out and walk; or watch the tour. Drawn in 3D, with sound, all made by code. A sketch, not any real vehicle.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A spaceplane flown from KDFW 17C to a spinning ring station in a 500 km orbit, over a round Earth. A sketch.">
+<meta name="description" content="A spaceplane that takes off from a runway in Dallas like an aeroplane, climbs to orbit, and lands on the inside of a turning wheel ten kilometres across. Fly it, or watch it flown.">
 <style>
   /* layout: the view fills the screen; the readouts, markers and controls float over it, clear of the
      phone's safe areas. One look, dark: this is the inside of a cockpit at night. Every panel is dark
      glass with a hairline edge and its text shadowed, so it reads over a bright sky as over space.
-     On a desktop the buttons stand in three groups at the top right (flight, view and time, the page);
-     on a touch screen the six used most sit between the stick and the throttle, under the thumbs, and
-     MORE opens the rest. */
+     It opens on a title: what this is, and three things to press; the instruments come when it goes. On a
+     desktop the buttons stand down the right in panels, each saying what it is for (hud.js, GROUPS), and what
+     the crew cannot do from here is not shown; on a touch screen the six that matter now sit between the
+     stick and the throttle, under the thumbs, and MORE opens the rest. */
   :root {
     --void: #04060a;
     --glass: rgba(5, 8, 13, 0.74);
@@ -60,30 +62,48 @@
   #fpm i, #target i { box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
   #target i { position: absolute; left: -10px; top: -10px; width: 16px; height: 16px; border: 2px solid var(--target); transform: rotate(45deg); }
   #target span { position: absolute; left: 14px; top: -7px; font: 600 11px/1 var(--mono); color: var(--target); white-space: nowrap; text-shadow: var(--shadow); }
-  #help {
-    position: absolute; right: calc(var(--edge-r) + 196px); bottom: var(--edge-b); display: none; gap: 3px 12px; grid-template-columns: auto auto;   /* beside the buttons' column */
-    padding: 10px 12px; background: var(--glass-strong); border: 1px solid var(--line); border-radius: 6px; font-size: 12px;
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); max-height: calc(100vh - 140px); overflow: auto; pointer-events: auto;
-    max-width: max(300px, calc(50vw - 260px)); z-index: 4;   /* clear of the screen's middle, where the craft is, while there is room; over the map */
-  }
-  #help.shown { display: grid; }
-  #help div { display: contents; }
-  #help b { font: 600 11px/1.6 var(--mono); color: var(--vector); white-space: nowrap; }
-  #help span { color: var(--ink); }
-  /* the buttons: three groups, each two across */
-  #buttons { position: absolute; top: calc(var(--edge-t) + 50px); right: var(--edge-r); width: 184px; display: grid; gap: 10px; pointer-events: auto; }
-  #buttons .group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  #btn-quality { grid-column: span 2; }
-  #buttons button {
-    font: 600 11px/1 var(--sans); letter-spacing: 0.06em; color: var(--ink); background: var(--glass); border: 1px solid var(--line);
-    border-radius: 5px; padding: 9px 10px; min-width: 70px; cursor: pointer; text-shadow: var(--shadow);
-    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  }
-  #buttons button:hover { border-color: rgba(124, 199, 255, 0.55); }
-  #buttons button:focus-visible { outline: 2px solid var(--vector); outline-offset: 2px; }
-  #buttons button:active { border-color: var(--vector); background: rgba(124, 199, 255, 0.18); }
-  #btn-more { display: none; }
-  #buttons button small { font: inherit; color: var(--dim); }
+  /* the help: pages side by side over the dimmed scene, each what a pilot looks for at one time */
+  #help { position: fixed; inset: 0; z-index: 6; display: none; overflow: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 18px; background: rgba(2, 4, 8, 0.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #help.shown { display: block; }
+  #help .pages { max-width: 1200px; margin: 0 auto; columns: 330px 3; column-gap: 12px; }
+  #help .pages.one { max-width: 480px; columns: auto; }
+  #help .top { max-width: 1200px; margin: 0 auto 12px; display: flex; align-items: baseline; gap: 14px; }
+  #help .top h2 { margin: 0; font: 600 15px/1.3 var(--mono); letter-spacing: 0.1em; }
+  #help .top p { margin: 0; color: var(--dim); font-size: 12.5px; }
+  #help section { break-inside: avoid; margin: 0 0 12px; padding: 10px 13px 11px; background: rgba(9, 13, 20, 0.94); border: 1px solid var(--line); border-radius: 7px; }
+  #help h3 { margin: 0 0 7px; font: 600 13px/1.2 var(--sans); color: var(--target); }
+  #help dl { margin: 0; display: grid; grid-template-columns: minmax(76px, auto) minmax(0, 1fr); gap: 5px 12px; align-items: baseline; }
+  #help dt { font: 600 11px/1.55 var(--mono); }
+  #help dt kbd { font: inherit; color: var(--vector); border: 1px solid rgba(124, 199, 255, 0.38); border-radius: 3px; padding: 0 4px; margin-right: 3px; white-space: nowrap; }
+  #help dt i { font: 11px/1.55 var(--sans); color: var(--dim); margin: 0 4px 0 1px; }
+  #help dd { margin: 0; font-size: 12.5px; line-height: 1.42; }
+  /* the buttons: five panels, each named, two at the head of the side and three at its foot, so that what comes and goes with
+     the flight (the crew's) grows into the room between and moves nothing; each button with the key that does the same */
+  #buttons { position: absolute; top: calc(var(--edge-t) + 2px); bottom: var(--edge-b); right: var(--edge-r); width: 202px; display: flex; flex-direction: column; gap: 7px;
+    overflow-y: auto; scrollbar-width: none; pointer-events: none; }
+  #buttons::-webkit-scrollbar { display: none; }
+  #buttons .group { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 7px; pointer-events: auto; background: var(--glass); border: 1px solid var(--line); border-radius: 7px;
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+  #buttons .group[data-group="craft"] { margin-top: auto; }
+  #buttons .group::before { content: attr(data-name); grid-column: 1 / -1; font: 600 10px/1 var(--mono); letter-spacing: 0.1em; color: var(--dim); padding: 1px 1px 3px; }
+  #buttons .group.bare { display: none; }
+  #buttons button { display: flex; align-items: center; justify-content: space-between; gap: 4px; text-align: left; white-space: nowrap; overflow: hidden;
+    font: 600 11px/1.1 var(--sans); letter-spacing: 0.04em; color: var(--ink); background: rgba(190, 214, 240, 0.09); border: 1px solid rgba(170, 200, 230, 0.18);
+    border-radius: 4px; padding: 6px 6px 6px 7px; min-width: 0; min-height: 27px; cursor: pointer; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+  #buttons button[data-key]::after { content: attr(data-key); font: 500 10px/1 var(--mono); letter-spacing: 0; color: var(--dim); }
+  #buttons button:hover { border-color: rgba(124, 199, 255, 0.65); background: rgba(124, 199, 255, 0.16); }
+  #buttons button:focus-visible { outline: 2px solid var(--vector); outline-offset: -2px; }
+  #buttons button:active { border-color: var(--vector); background: rgba(124, 199, 255, 0.26); }
+  #buttons button[aria-pressed="true"] { border-color: rgba(124, 199, 255, 0.75); color: var(--vector); background: rgba(124, 199, 255, 0.13); }
+  #buttons button[data-cmd="brake"][aria-pressed="true"] { border-color: var(--target); color: var(--target); background: rgba(255, 179, 92, 0.13); }
+  #buttons button small { font: inherit; font-weight: 500; opacity: 0.72; }
+  #buttons #btn-quality { grid-column: 1 / -1; justify-content: flex-start; } #buttons #btn-quality::after { margin-left: auto; }
+  #buttons button[hidden], #buttons #btn-more { display: none; }
+  body.walking #buttons .group[data-group="go"], body.walking #buttons .group[data-group="craft"] { display: none; }
+  body.walking #buttons .group[data-group="crew"]::before { content: "THE WALK"; }
+  body.walking #buttons button[data-key]::after { float: right; padding-top: 1px; }   /* the walk shows its few as blocks */
+  @media (max-height: 600px) { #buttons, #buttons .group { gap: 3px; } #buttons .group { padding: 5px; } #buttons .group::before { display: none; } #buttons button { min-height: 23px; padding-top: 3px; padding-bottom: 3px; } }
   #touch { display: none; }
   #stick { position: absolute; left: var(--edge-l); bottom: var(--edge-b); width: 128px; height: 128px; border-radius: 50%;
     border: 1px solid var(--line); background: var(--glass); pointer-events: auto; touch-action: none; }
@@ -97,32 +117,74 @@
     #touch { display: block; }
     #top { right: var(--edge-r); max-width: none; }
     #readouts { bottom: auto; top: calc(var(--edge-t) + 58px); font-size: 10.5px; line-height: 1.45; padding: 7px 9px; }
-    #help { bottom: auto; top: calc(var(--edge-t) + 58px); left: var(--edge-l); right: var(--edge-r); z-index: 4; max-height: calc(100vh - 300px); max-width: none; }
-    /* six under the thumbs, between the stick and the throttle; the rest behind MORE */
-    #buttons { top: auto; bottom: var(--edge-b); left: calc(var(--edge-l) + 138px); right: calc(var(--edge-r) + 56px); width: auto;
-      grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: end; }
-    #buttons .group { display: contents; }
-    #btn-quality { grid-column: auto; }
-    #buttons button { min-width: 0; padding: 11px 4px; font-size: 11px; background: var(--glass-strong); }
+    /* six under the thumbs, between the stick and the throttle; the rest behind MORE, in their named panels */
+    #buttons { top: auto; bottom: var(--edge-b); left: calc(var(--edge-l) + 138px); right: calc(var(--edge-r) + 56px); width: auto; overflow: visible; pointer-events: auto;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: end; }
+    #buttons .group, #buttons .group.bare { display: contents; }
+    #buttons .group::before { display: none; }
+    #buttons button { justify-content: center; text-align: center; min-height: 42px; padding: 6px 4px; background: var(--glass-strong); border-color: var(--line); }
     #buttons button:not(.quick) { display: none; }
-    #btn-more { display: block; }
+    #buttons:not(.open) button.quick { order: var(--at, 9); }
+    body:not(.walking) #buttons #btn-more { display: flex; }
     #buttons button small { display: none; }
-    #buttons.open { left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--edge-b) + 160px); padding: 10px; border-radius: 8px;
-      background: var(--glass-strong); border: 1px solid var(--line); grid-template-columns: repeat(3, minmax(0, 1fr)); z-index: 4; }
-    #buttons.open button { display: block; }
+    #buttons.open { left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--edge-b) + 160px); padding: 9px; border-radius: 8px; box-sizing: border-box; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 222px);
+      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; gap: 5px; background: rgba(5, 8, 13, 0.94); border: 1px solid var(--line); grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 4; }
+    #buttons.open .group:not(.bare)::before { display: block; padding: 5px 1px 1px; }
+    #buttons.open button { min-height: 38px; padding: 5px 2px; font-size: 10.5px; letter-spacing: 0.02em; touch-action: pan-y; background: rgba(190, 214, 240, 0.09); }
+    #buttons.open button:not([hidden]) { display: flex; }
+    #buttons #btn-quality { grid-column: auto; justify-content: center; }
   }
   @media (pointer: coarse) and (orientation: landscape) {
-    #readouts { font-size: 10px; line-height: 1.35; }
+    #readouts { font-size: 10px; line-height: 1.32; padding: 5px 8px; max-width: 44vw; }
     #buttons { left: calc(var(--edge-l) + 140px); right: calc(var(--edge-r) + 58px); max-width: 360px; margin: 0 auto;
       grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    /* four across, or the last row (RESTART, LESS) falls off a landscape phone's 342 px; and it scrolls, should it still */
-    #buttons.open { bottom: var(--edge-b); top: calc(var(--edge-t) + 58px); align-content: start; max-width: none;
-      grid-template-columns: repeat(4, minmax(0, 1fr)); overflow-y: auto; }
+    /* many across and unnamed, or the last row (RESTART, LESS) falls off a landscape phone's 342 px; and it scrolls, should it still */
+    #buttons.open { bottom: auto; top: calc(var(--edge-t) + 58px); align-content: start; max-width: none; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 58px);
+      grid-template-columns: repeat(6, minmax(0, 1fr)); overflow-y: auto; }
+    #buttons.open .group:not(.bare)::before { display: none; }
   }
   @media (max-width: 520px) {
     #statusline { font-size: 12px; }
     #hint { font-size: 11px; }
   }
+  /* the title: over the scene as it opens, in the light of it; the instruments wait behind. The words stand to the left and
+     the wheel, turning as slowly as the Ring does, hangs over the other side and fades toward the horizon */
+  #first { position: fixed; inset: 0; z-index: 3; display: none; flex-direction: column; align-items: flex-start; pointer-events: none; overflow: hidden; transition: opacity 0.5s;
+    padding: calc(max(26px, 9vh) + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 110px) calc(max(16px, 4.5vh) + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to bottom, rgba(3, 8, 18, 0.72), rgba(3, 8, 18, 0.4) 34%, rgba(3, 8, 18, 0) 54%, rgba(3, 8, 18, 0) 66%, rgba(3, 8, 18, 0.55)); }
+  body.first #first, #first.going { display: flex; }
+  #first.going { opacity: 0; } #first.going * { pointer-events: none !important; }
+  body.first #readouts, body.first #buttons, body.first #touch, body.first #top, body.first .mark, body.first #hud > canvas { visibility: hidden; }
+  #first svg { position: absolute; right: -5vw; top: -13vh; width: min(50vw, 80vh); height: auto; opacity: 0.5; -webkit-mask-image: linear-gradient(to bottom, #000 34%, transparent 66%); mask-image: linear-gradient(to bottom, #000 34%, transparent 66%); }
+  #first svg g { transform-origin: 0 0; animation: turn 142s linear infinite; }   /* once in 142 s, as the Ring does */
+  @keyframes turn { to { transform: rotate(360deg); } }
+  #first h1 { margin: 0; font: 300 clamp(29px, 5.2vw, 78px)/1.06 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.55); }
+  #first .what { margin: 16px 0 0; max-width: 590px; font: 400 clamp(14.5px, 1.35vw, 19px)/1.5 var(--sans); color: #e3ebf4; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.75); text-wrap: pretty; }
+  #first .ways { margin-top: auto; width: 100%; max-width: 1180px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  #first .ways button { position: relative; pointer-events: auto; display: grid; align-content: start; text-align: left; padding: 14px 17px 15px; cursor: pointer; color: var(--ink); background: rgba(6, 11, 19, 0.8); border: 1px solid rgba(190, 215, 240, 0.34);
+    border-radius: 9px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font: clamp(13px, 0.72vw, 15px)/1.45 var(--sans); transition: border-color 0.15s, background 0.15s; }
+  #first .ways button:hover, #first .ways button.asked { border-color: var(--vector); background: rgba(17, 33, 52, 0.88); }
+  #first .ways button:focus-visible { outline: 2px solid var(--vector); outline-offset: 2px; }
+  #first .ways b { display: block; margin: 0 40px 4px 0; font: 600 clamp(16px, 1.1vw + 3px, 20px)/1.25 var(--sans); color: #fff; }
+  #first .ways span { color: #b9c6d4; }
+  #first .ways kbd { position: absolute; right: 14px; top: 14px; font: 600 12px/1.3 var(--mono); color: var(--vector); border: 1px solid rgba(124, 199, 255, 0.45); border-radius: 4px; padding: 1px 6px; }
+  #first .wait { margin: 13px 0 0; min-height: 1.4em; font-size: 13px; color: #cdd8e4; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+  body:has(#status.failed) #first .wait { visibility: hidden; }
+  #first .t { display: none; }
+  @media (pointer: coarse) { #first .t { display: inline; } #first .k, #first .ways kbd { display: none; } #first .ways b { margin-right: 0; } }
+  @media (max-width: 760px) {   /* a phone: the wheel over the words, and one way under another, low enough to leave the craft in sight */
+    #first { padding-top: calc(max(20px, 20vh) + env(safe-area-inset-top, 0px));
+      background: linear-gradient(to bottom, rgba(3, 8, 18, 0.72), rgba(3, 8, 18, 0.5) 40%, rgba(3, 8, 18, 0) 52%, rgba(3, 8, 18, 0) 60%, rgba(3, 8, 18, 0.55)); }
+    #first svg { width: 58vw; right: -13vw; top: -9vw; opacity: 0.55; -webkit-mask-image: none; mask-image: none; }
+    #first h1 { letter-spacing: 0.1em; } #first .what { margin-top: 10px; }
+    #first .ways { grid-template-columns: minmax(0, 1fr); gap: 7px; } #first .ways button { padding: 9px 14px 10px; } #first .ways b { font-size: 15.5px; margin-bottom: 1px; }
+    #first .wait { margin-top: 10px; font-size: 12.5px; }
+  }
+  @media (max-height: 470px) {   /* a phone on its side */
+    #first { padding-top: 16px; padding-bottom: 10px; } #first svg { width: 78vh; right: -4vh; top: -16vh; } #first h1 { font-size: 30px; } #first .what { margin-top: 6px; font-size: 13.5px; max-width: 432px; }
+    #first .ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } #first .ways button { padding: 8px 11px; font-size: 12px; } #first .wait { margin-top: 7px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #first svg g { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .mark { transition: none; } }
 </style>
 <!--BODY-->
@@ -135,7 +197,8 @@
   <div id="say"></div>
   <div id="help" role="dialog" aria-label="Controls"></div>
   <div id="buttons">
-    <div class="group" role="group" aria-label="The flight">
+    <div class="group" role="group" data-group="go" data-name="GO"></div>
+    <div class="group" role="group" data-group="crew" data-name="THE CREW FLIES">
       <button type="button" id="btn-crew" class="quick" data-cmd="crew">CREW</button>
       <button type="button" id="btn-orbit" class="quick" data-cmd="orbit">TO ORBIT</button>
       <button type="button" id="btn-approach" data-cmd="approach">APPROACH</button>
@@ -143,17 +206,19 @@
       <button type="button" id="btn-walk" data-cmd="walk">WALK</button>
       <button type="button" id="btn-return" data-cmd="return">RETURN</button>
     </div>
-    <div class="group" role="group" aria-label="View and time">
-      <button type="button" id="btn-view" class="quick" data-cmd="view">VIEW</button>
-      <button type="button" id="btn-sas" data-cmd="sas-next">HOLD</button>
-      <button type="button" id="btn-slower" data-cmd="slower">TIME −</button>
-      <button type="button" id="btn-faster" class="quick" data-cmd="faster">TIME +</button>
+    <div class="group" role="group" data-group="craft" data-name="THE CRAFT">
       <button type="button" id="btn-gear" data-cmd="gear">GEAR</button>
       <button type="button" id="btn-brake" data-cmd="brake">BRAKES</button>
+      <button type="button" id="btn-sas" data-cmd="sas-next">HOLD</button>
     </div>
-    <div class="group" role="group" aria-label="The page">
-      <button type="button" id="btn-quality" data-cmd="quality">GFX</button>
+    <div class="group" role="group" data-group="view" data-name="VIEW AND TIME">
+      <button type="button" id="btn-view" class="quick" data-cmd="view">VIEW</button>
+      <button type="button" id="btn-slower" data-cmd="slower">TIME −</button>
+      <button type="button" id="btn-faster" class="quick" data-cmd="faster">TIME +</button>
+    </div>
+    <div class="group" role="group" data-group="page" data-name="THIS PAGE">
       <button type="button" id="btn-help" data-cmd="help">HELP</button>
+      <button type="button" id="btn-quality" data-cmd="quality">GFX</button>
       <button type="button" id="btn-reset" data-cmd="reset">RESTART</button>
       <button type="button" id="btn-more" class="quick" data-cmd="more" aria-expanded="false" aria-controls="buttons">MORE</button>
     </div>
@@ -163,5 +228,33 @@
     <div id="throttle"><div id="throttle-fill"></div></div>
   </div>
 </div>
-<div id="status">Loading the flight core…</div>
+<div id="first" role="region" aria-label="What this is">
+  <svg viewBox="-110 -110 220 220" aria-hidden="true"><g fill="none" stroke="#dcecff"><circle r="100" stroke-width="5"/><circle r="93" stroke-width="0.8"/>
+    <path d="M0-14V-93M12.1-7 80.5-46.5M12.1 7 80.5 46.5M0 14V93M-12.1 7-80.5 46.5M-12.1-7-80.5-46.5" stroke-width="1.4"/><circle r="12" stroke-width="2.4"/><path d="M28.1-90.7A95 95 0 0 0 0-95" stroke="#ffb35c" stroke-width="7" transform="rotate(-96)"/></g></svg>
+  <h1>Runway to Ring</h1>
+  <p class="what">A spaceplane takes off from a runway in Dallas like an aeroplane, climbs to orbit, and lands on the inside of a turning wheel ten kilometres across. Fly it, or watch it flown.</p>
+  <div class="ways">
+    <button type="button" data-first="tour"><b>Watch it flown</b><span class="k">Out to the Ring and home again in twelve minutes, told as it goes</span><span class="t">To the Ring and home, told as it goes</span><kbd>0</kbd></button>
+    <button type="button" data-first="crew"><b>Take the controls</b><span class="k">The runway is yours: hold = for power, and S to lift off</span><span class="t">THR up for power, the stick back to lift</span><kbd>Space</kbd></button>
+    <button type="button" data-first="scenes"><b>Start somewhere else</b><span class="k">Over Dallas, in orbit, hovering in the Ring: ten places to begin</span><span class="t">Ten places, from Dallas to the Ring</span><kbd>\</kbd></button>
+  </div>
+  <p class="wait">Loading…</p>
+</div>
+<div id="status"></div>
+<script>
+  // The title shows from the first moment, before the flight has loaded, unless the address says where to begin; a way
+  // chosen meanwhile is remembered and taken once it has (hud.js, ready).
+  (function () {
+    var first = document.getElementById('first');
+    if (/[?&](at|scene|walk|sticks|bare)\b/.test(location.search)) { first.remove(); return; }
+    document.body.classList.add('first');
+    function ask(way) {
+      if (!way || first.dataset.ready) return;
+      first.querySelectorAll('button').forEach(function (b) { b.classList.toggle('asked', b.dataset.first === way); });
+      first.dataset.asked = way;
+    }
+    first.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); ask(b && b.dataset.first); });
+    addEventListener('keydown', function (e) { ask({ 0: 'tour', ' ': 'crew', '\\': 'scenes' }[e.key]); });
+  })();
+</script>
 <!--SCRIPTS-->

@@ -18,11 +18,13 @@
 import * as THREE from 'three';
 import { STARS } from '../data/stars.js';
 import { dayOfYear } from './earth-map.js';
-import { RE, add, dot, inSight, scale, sub, three, unit } from './frames.js';
+import { RE, add, dot, inSight, length, scale, sub, three, unit } from './frames.js';
 import { ALBEDO_SCALE, paintMoon } from './moon-face.js';
+import { HALF, galactic, paintMilkyWay } from './sky-milky.js';
 import {
-  SKY, STAR_PACK, azEl, earthshine, epochOf, formatDate, grazingLight, moonAxes, moonCentre, moonSeen, phaseLaw, starTint, sunClear,
+  SKY, STAR_PACK, azEl, earthshine, epochOf, formatDate, grazingLight, moonAxes, moonCentre, moonSeen, phaseLaw, starTint, sunClear, sunSeen,
 } from './sky-model.js';
+import { PLANETS, TINTS, planetSeen } from './sky-planets.js';
 
 const MOON_AT = 8e7;          // m: where the Moon is drawn, inside the far pass
 const STARS_AT = 9.5e7;       // m: the stars' sphere
@@ -76,11 +78,14 @@ const MOON_FRAGMENT = /* glsl */ `
   }
 `;
 
+// A square about the Sun, half a radian and a little each way, and not the whole screen: past that there is no glare.
 const GLARE_VERTEX = /* glsl */ `
-  varying vec2 vNdc;
+  uniform vec3 uSunDir;
+  varying vec3 vRay;
   void main() {
-    vNdc = position.xy;
-    gl_Position = vec4(position.xy, 1.0, 1.0);
+    vec3 u = normalize(cross(uSunDir, abs(uSunDir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(uSunDir, u);
+    vRay = uSunDir + 0.62 * (position.x * u + position.y * v);
+    gl_Position = projectionMatrix * viewMatrix * vec4(vRay * 1.0e7, 1.0);
   }
 `;
 
@@ -90,24 +95,25 @@ const GLARE_VERTEX = /* glsl */ `
 // view's middle. Display values, added after the tone curve on the low tier (on medium and high the AgX pass takes them too).
 const GLARE_FRAGMENT = /* glsl */ `
   precision highp float;
-  uniform mat4 uInvProj;
-  uniform mat4 uCamWorld;
+  uniform mat4 uViewProj;
   uniform vec3 uSunDir;     // three.js axes
   uniform vec3 uTint;
   uniform float uStrength;
   uniform vec2 uSunNdc;     // where the Sun is on the screen; spikes and ghosts only when it is
   uniform float uOnScreen;
   uniform float uAspect;
-  varying vec2 vNdc;
+  varying vec3 vRay;
   void main() {
-    vec4 v = uInvProj * vec4(vNdc, 1.0, 1.0);
-    vec3 d = normalize(mat3(uCamWorld) * (v.xyz / v.w));
+    vec3 d = normalize(vRay);
+    vec4 at = uViewProj * vec4(d * 1.0e7, 1.0);
+    vec2 vNdc = at.xy / at.w;
     float th = 2.0 * asin(clamp(0.5 * length(d - uSunDir), 0.0, 1.0));   // rad from the Sun's centre
     float core = smoothstep(0.0072, 0.0042, th);
-    float glow = 0.75 * exp(-th / 0.009) + 0.3 / (1.0 + (th / 0.028) * (th / 0.028)) + 0.04 * exp(-th / 0.22);
+    float glow = 0.85 * exp(-th / 0.0075) + 0.26 / (1.0 + (th / 0.021) * (th / 0.021)) + (0.075 * exp(-th / 0.07) + 0.014 * exp(-th / 0.2)) * smoothstep(0.55, 0.3, th);
     vec2 off = (vNdc - uSunNdc) * vec2(uAspect, 1.0);
     float ang = atan(off.y, off.x + 1e-6);
-    float spikes = uOnScreen * pow(abs(cos(2.0 * ang + 0.35)), 60.0) * 0.22 * exp(-th / 0.05);
+    // the eye's lashes and the lens's blades: six fine rays and a finer dozen between them
+    float spikes = uOnScreen * (pow(abs(cos(3.0 * ang + 0.35)), 170.0) * 0.34 * exp(-th / 0.06) + pow(abs(cos(9.0 * ang + 1.1)), 60.0) * 0.07 * exp(-th / 0.028));
     float ghosts = 0.0;
     vec3 ghostTint = vec3(0.0);
     if (uOnScreen > 0.0) {
@@ -137,6 +143,22 @@ const STAR_VERTEX = /* glsl */ `
   }
 `;
 
+const MILKY_VERTEX = /* glsl */ `
+  varying vec2 vAt;
+  void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+const MILKY_FRAGMENT = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform float uSeen;
+  varying vec2 vAt;
+  void main() {
+    vec3 c = texture2D(uMap, vAt).rgb;
+    gl_FragColor = vec4(c * c * uSeen, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 const STAR_FRAGMENT = /* glsl */ `
   varying vec3 vColour;
   void main() {
@@ -151,6 +173,12 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 function basis(m, x, y, z, s, at) {   // a Matrix4 from three.js columns, a scale and a place
   m.set(x[0] * s, y[0] * s, z[0] * s, at[0], x[1] * s, y[1] * s, z[1] * s, at[1], x[2] * s, y[2] * s, z[2] * s, at[2], 0, 0, 0, 1);
+}
+
+// Whether a piece of a map, u0 v0 du dv of it, has any light worth drawing: most of the sky has none.
+function lit({ w, h, data }, u0, v0, du, dv) {
+  for (let y = Math.floor(v0 * h); y < Math.min(h, Math.ceil((v0 + dv) * h)); y += 2) for (let x = Math.floor(u0 * w); x < Math.min(w, Math.ceil((u0 + du) * w)); x += 2) if (data[(y * w + x) * 4 + 1] > 52) return true;
+  return false;
 }
 
 function inAxes(v, a) { return [dot(v, a.x), dot(v, a.y), dot(v, a.z)]; }
@@ -171,8 +199,11 @@ export const sky = {
     // the seasons, the snow and the weather go by the flight's date
     if (ctx.earth && ctx.earth.setDay) ctx.earth.setDay(dayOfYear(this.k.jd));
     // the airfield's own flat square of grass gives way to the globe's country, which goes on under it and past it
+    if (ctx.earth && ctx.earth.night) ctx.near.add(ctx.earth.night.near);   // the lamps and towers round the start
     const grass = ctx.airport && ctx.airport.group.children.find((m) => m.isMesh);
     if (grass) grass.visible = false;
+    this.grass = grass;
+    this.fieldFar = null;
 
     // the Moon
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -204,15 +235,15 @@ export const sky = {
 
     // the Sun's glare
     this.glareUniforms = {
-      uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+      uViewProj: { value: new THREE.Matrix4() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uTint: { value: new THREE.Color(1, 1, 1) }, uStrength: { value: 0 }, uSunNdc: { value: new THREE.Vector2() }, uOnScreen: { value: 0 },
       uAspect: { value: 1 },
     };
     const tri = new THREE.BufferGeometry();
-    tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     this.glare = new THREE.Mesh(tri, new THREE.ShaderMaterial({
       vertexShader: GLARE_VERTEX, fragmentShader: GLARE_FRAGMENT, uniforms: this.glareUniforms,
-      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     }));
     this.glare.frustumCulled = false;
     this.glare.renderOrder = 20;   // over the Earth and its sky
@@ -238,7 +269,42 @@ export const sky = {
     this.stars.frustumCulled = false;
     this.stars.renderOrder = 0;
     if (ctx.stars && ctx.stars.points) ctx.stars.points.removeFromParent();
-    ctx.far.add(this.stars, this.moon, this.glare);
+
+    // the Milky Way: a belt of the sky's sphere in the galaxy's own latitude and longitude, hung on the stars' axes
+    const blocks = ctx.earth && ctx.earth.blocks;
+    if (blocks) {
+      const m = paintMilkyWay(blocks, phone ? 768 : 1536), t = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat, THREE.UnsignedByteType);
+      Object.assign(t, { colorSpace: THREE.NoColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
+      t.needsUpdate = true;
+      const at = [], uvs = [], index = [], A = 120, B = 34;
+      for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
+        const l = Math.PI - (2 * Math.PI * i) / A, b = (HALF - (2 * HALF * j) / B) * D2R, p = galactic(l, b);
+        at.push(p[0] * STARS_AT, p[1] * STARS_AT, p[2] * STARS_AT);
+        uvs.push(i / A, j / B);
+        if (i < A && j < B && lit(m, i / A, j / B, 1 / A, 1 / B)) { const k = j * (A + 1) + i; index.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); }
+      }
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+      mg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      mg.setIndex(index);
+      this.milkyUniforms = { uMap: { value: t }, uSeen: { value: 0 } };
+      this.milky = new THREE.Mesh(mg, new THREE.ShaderMaterial({
+        vertexShader: MILKY_VERTEX, fragmentShader: MILKY_FRAGMENT, uniforms: this.milkyUniforms, side: THREE.DoubleSide,
+        transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      }));
+      Object.assign(this.milky, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 0 });
+      ctx.far.add(this.milky);
+    }
+
+    // the planets an eye can see, as stars that do not wait their turn among the stars
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(PLANETS.length * 3), 3));
+    pg.setAttribute('aMag', new THREE.Float32BufferAttribute(new Float32Array(PLANETS.length), 1));
+    pg.setAttribute('aTint', new THREE.Float32BufferAttribute(PLANETS.flatMap((p) => TINTS[p]), 3));
+    this.planets = new THREE.Points(pg, this.stars.material);
+    Object.assign(this.planets, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 0 });
+    this.planetsAt = null;
+    ctx.far.add(this.stars, this.planets, this.moon, this.glare);
     this.pole = [0, Math.cos(ctx.START.lat * D2R), Math.sin(ctx.START.lat * D2R)];   // the Earth's axis, site frame
     this.fov = ctx.camera.fov;
   },
@@ -286,13 +352,34 @@ export const sky = {
     this.seen = { moon: seen, alpha, up };
 
     // the airfield's lights, turned down by day as they are: at one brightness they flare on a sunlit field
+    if (ctx.earth) { ctx.earth.time = ctx.s.t; ctx.earth.ratio = ctx.renderer.getPixelRatio(); ctx.earth.moon = { dir: three(seen.dir), lit: k.moonLit }; }
     const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
     if (lamps) lamps.value = 0.16 + 0.84 * clamp01((0.1 - up0) / 0.16);
+
+    // the field's flat drawing gives way to the globe's own painting of it once the eye is well off, where cloud may come
+    // between them, which nothing drawn after the globe can go behind; its lights stay
+    const far = length(cam) > 15000;
+    if (ctx.airport && far !== this.fieldFar) { this.fieldFar = far; for (const m of ctx.airport.group.children) if (m.isMesh && m !== this.grass) m.visible = !far; }
+    // the haze over the near things, and the white-out inside a heap of cloud, in the globe's own air
+    if (ctx.near.fog && ctx.earth && ctx.earth.farAir && ctx.axes) {
+      const s = ctx.s, inside = ctx.alt < 3000 ? ctx.earth.insideCloud(s.lat, s.lon, s.alt) : 0, fwd = camera.getWorldDirection(this.fwd || (this.fwd = new THREE.Vector3())).toArray();
+      const c = ctx.earth.farAir(fwd, inside);
+      ctx.near.fog.color.setRGB(c[0], c[1], c[2]);
+      ctx.near.fog.density = 5.6e-5 * Math.exp(-ctx.alt / 6500) + 0.017 * inside * inside;
+    }
 
     // the stars: their J2000.0 axes from the core, faded by day as earth.js's were
     const X = three([k.j2000Xe, k.j2000Xn, k.j2000Xu]), Y = three([k.j2000Ye, k.j2000Yn, k.j2000Yu]), Z = three([k.j2000Ze, k.j2000Zn, k.j2000Zu]);
     basis(this.stars.matrix, X, Y, Z, 1, [0, 0, 0]);
     this.stars.matrixWorldNeedsUpdate = true;
+    for (const m of [this.milky, this.planets]) if (m) { m.matrix.copy(this.stars.matrix); m.matrixWorldNeedsUpdate = true; m.visible = dark > 0.01; }
+    if (this.milky) this.milkyUniforms.uSeen.value = 0.13 * dark * dark;
+    if (this.planetsAt === null || Math.abs(k.jd - this.planetsAt) > 0.02) {   // where they are, every half hour of the flight's clock
+      this.planetsAt = k.jd;
+      const p = this.planets.geometry.attributes;
+      PLANETS.forEach((name, i) => { const s = planetSeen(name, k.jd), c = Math.cos(s.dec); p.position.setXYZ(i, c * Math.cos(s.ra) * STARS_AT, c * Math.sin(s.ra) * STARS_AT, Math.sin(s.dec) * STARS_AT); p.aMag.setX(i, s.v); });
+      p.position.needsUpdate = p.aMag.needsUpdate = true;
+    }
     this.starUniforms.uSeen.value = dark;
     this.starUniforms.uPixel.value = ctx.renderer.getPixelRatio();
     this.stars.visible = dark > 0.01;
@@ -309,21 +396,21 @@ export const sky = {
     camera.updateProjectionMatrix();
 
     // the Sun's glare: how much of its disc clears the Earth, how much air its light grazes, how high
-    const sc = sunClear(cam, sunSite, k.sunDist);
+    const shown = sunSeen(ctx.alt, up, sunSite);   // where it is seen: lifted by the air as it rises and sets
+    const sc = sunClear(cam, shown, k.sunDist);
     const air = grazingLight(sc.height);
     const space = clamp01((ctx.alt - 15000) / 45000);
     const strength = sc.clear * air[1] * space;
     const g = this.glareUniforms;
     this.glare.visible = strength > 0.002;
     if (this.glare.visible) {
-      const sun = three(sunSite);
+      const sun = three(shown);
       g.uSunDir.value.set(...sun);
       const top = Math.max(air[0], air[1], air[2]);
       g.uTint.value.setRGB(air[0] / top, (air[1] / top) * 0.97, (air[2] / top) * 0.92);
       g.uStrength.value = strength;
       camera.updateMatrixWorld();
-      g.uInvProj.value.copy(camera.projectionMatrixInverse);
-      g.uCamWorld.value.copy(camera.matrixWorld);
+      g.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       const p = new THREE.Vector3(...sun).applyMatrix4(camera.matrixWorldInverse);
       const ndc = new THREE.Vector3(...sun).multiplyScalar(1e6).project(camera);
       const on = p.z < 0 && Math.abs(ndc.x) < 1.3 && Math.abs(ndc.y) < 1.3;

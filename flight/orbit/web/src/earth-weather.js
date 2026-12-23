@@ -106,8 +106,8 @@ export function paintWeather({ w = 1024, seed = 1974, day = 316, blocks, start =
           const arm = 0.5 + 0.5 * Math.cos(2 * (th + 3.4 * Math.log(d + 0.12)) + s.turn), body = 1 - smooth(0.55, 1.45, d + wob * 0.5);
           high = Math.max(high, body * (d < 0.62 ? 1 : 0.35 + 0.65 * arm));
           low = Math.max(low, body * (0.45 + 0.55 * arm));
-          storm = Math.max(storm, body * smooth(0.05, 0.12, d) * (0.5 + 0.5 * arm));
-          eye = Math.max(eye, 1 - smooth(0.035, 0.075, d));
+          storm = Math.max(storm, body * smooth(0.09, 0.18, d) * (0.5 + 0.5 * arm));
+          eye = Math.max(eye, 1 - smooth(0.055, 0.125, d));   // some 45 km across the clear of it: a big one, so that the coarsest map can hold it
         } else {
           // the comma: a head wrapped round the centre's poleward side, and a tail, the cold front, trailing away
           // toward the equator and the west; behind it dry air and small showers, before it a shield of high cloud

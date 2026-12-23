@@ -2,7 +2,8 @@
 // stall, in both worlds. The parts' own tests run each part alone, and page.test.mjs that the page starts; what neither
 // sees is one part's drawing meeting another's for the first time minutes into a flight. (It happened on 2026-12-23: the
 // vapour at Mach 1 was cut by the old craft's fins, the new craft had others, and the page went black at Mach 0.98 with
-// every other test green.) At each place the page's frames must go on, throw nothing, and show a picture. Build first
+// every other test green.) At each place the page's frames must go on, throw nothing, compile every shader they draw with,
+// and show a picture. Build first
 // (tools/build.mjs). Skipped without a built page or without Playwright and its Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,6 +42,8 @@ test('the page draws on, without a fault, everywhere it is flown', { skip: why, 
         const [what, query, there, before = ''] = place, errors = [];
         const p = await browser.newPage({ viewport: { width: 480, height: 270 } });
         p.on('pageerror', (e) => errors.push(e.message));
+        // a shader that does not compile throws nothing: three.js says so on the console, and what it draws is not there
+        p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().replace(/\s+/g, ' ').slice(0, 300)); });
         try {
           await p.goto(`${page.href}?${query.includes('q=') ? '' : 'q=low&'}res=fixed&${query}`, { timeout: 240000 });
           await p.waitForFunction(() => window.orbitSketch, null, { timeout: 240000 });

@@ -138,7 +138,8 @@ bool raiseAboveTheAir() {
 // ---- the ledger: the work done on each kilogram, step by step --------------------------------------
 // The non-gravitational acceleration the model says acts on the craft in state s, at time t, with the commands
 // it holds for the step: the drive along its swivelled axis (along the nose with the swivel aft), the air
-// (README.md: lift across the wind in the plane of symmetry, drag along it, a side force with sideslip), the
+// (README.md: lift across the wind in the plane of symmetry, drag along it, a side force with sideslip, and past the
+// stall a push square to the wing; the coefficients are the core's, airForce, which test_tv.cpp holds to their physics), the
 // small thrusters, and the gear on the runway and on the Ring's deck. Restated here, through the core's own
 // atmosphere and coefficients, so that a force the integrator applies and this list does not know shows as a
 // residual. A new force in the core's deriv() belongs here too. The air's velocity is the craft's less the
@@ -162,7 +163,12 @@ Forces forcesOn(const oc::State& s, double t) {
     double ringAir[OC_AIR_FIELDS] = {0};
     if (oc::ringOpen(s)) oc_ring_air(OC_RING_FLOOR_M - oc::norm(lat), oc::dot(fromRing, ax), ringAir);
     const bool inRing = ringAir[OC_AIR_RHO] > 0;
-    if (inRing) vAir = s.v - oc::ringVel(t) - oc::cross(ax * OC_RING_SPIN, fromRing);
+    if (inRing) {
+        vAir = s.v - oc::ringVel(t) - oc::cross(ax * OC_RING_SPIN, fromRing);
+        const V3 x = oc::ringRef(t), out = oc::unit(lat);   // less the wind over the floor (ring_wind.cpp)
+        const V3 w = oc::ringWindAt(s.ringAir, std::atan2(oc::dot(out, x), oc::dot(out, oc::cross(x, ax))), oc::dot(fromRing, ax), OC_RING_FLOOR_M - oc::norm(lat), t);
+        vAir = vAir - oc::cross(ax, out) * w.x - ax * w.y + out * w.z;
+    }
     const V3 vb = oc::irot(s.q, vAir);
     const double tas = oc::norm(vb);
     if (tas > (inRing ? 0 : 0.5)) {   // over the Earth the model has no push under half a metre a second
@@ -170,11 +176,7 @@ Forces forcesOn(const oc::State& s, double t) {
         const double qbar = 0.5 * air.rho * tas * tas;
         if (qbar > 1e-6) {
             const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(oc::clampd(vb.y / tas, -1, 1));
-            double cl, cd;
-            oc::liftDrag(alpha, tas / air.sound, &cl, &cd);
-            const V3 along = vb * (1.0 / tas);
-            const V3 across = oc::unit(oc::cross(V3{0, 1, 0}, along));
-            f.air = oc::rot(s.q, (along * (-cd) + across * cl + V3{0, oc::CY_BETA * beta, 0}) * (qbar * oc::S_REF)) * (1.0 / mass);
+            f.air = oc::rot(s.q, oc::airForce(alpha, beta, tas / air.sound, vb * (1.0 / tas)) * (qbar * oc::S_REF)) * (1.0 / mass);
         }
     }
     const double thrust = s.prop > 0 ? s.thr * oc::T_MAX * (1 + s.deck.dThrust) : 0;
@@ -1497,13 +1499,14 @@ void overTheOpenFloor(double deg, double h, double along) {
     oc::writeOut();
 }
 
-// The ledger closes in the open Ring's air too (O3, O19): over the deck crew's last descent, from the vacuum 130 m over
+// The ledger closes in the open Ring's air too (O3, O20): over the deck crew's last descent, from the vacuum 130 m over
 // the pad down through the skin into the plateau, the air's push and the jets' suck-down as forcesOn states them, and
-// over ten seconds on the wings at 100 m/s against the spin, a third of a g of lift. Blind to that air it does not. In the
+// over ten seconds on the wings at 100 m/s against the spin, a third of a g of lift, in still air and in the strongest
+// wind there. Blind to that air it does not. In the
 // one step that crosses the skin's top the density begins, with a slope and no step, and there the bound is the
 // trapezoid's gap itself, as on the runway.
 void openRingLedger() {
-    for (int leg = 0; leg < 2; ++leg) {
+    for (int leg = 0; leg < 3; ++leg) {
         if (leg == 0) {
             Scan scan;
             oc_reset(LAT, LON, HDG);
@@ -1513,6 +1516,7 @@ void openRingLedger() {
             while (!(oc_deck_out()[OC_DECK_HEIGHT] < 130) && get(OC_CRASHED) == 0) oc_step(1);
         } else {
             overTheOpenFloor(90, 25, -100);
+            oc_ring_wind(3, leg == 2 ? OC_RING_WIND_MAX : 0);
             oc::g.nozzle = 0;
             oc::g.thr = 0.05;
             oc::g.gear = 0;
@@ -1537,9 +1541,10 @@ void openRingLedger() {
         const double tolE = ORDER * L.gap.s + edge.gap.s + roundingWalk(L.steps, L.eScale), tolH = ORDER * L.hGap.s + edge.hGap.s + roundingWalk(L.steps, L.hScale);
         CHECK(edge.steps == (leg == 0 ? 1 : 0), "%ld steps cross the skin's top", edge.steps);
         std::printf("  %s, %ld steps: energy %+.6e J/kg = drive %+.6e + air %+.6e; residual %.2e J/kg (bound %.2e); the air pushes to %.2f g\n",
-                    leg == 0 ? "down through the skin to the deck" : "ten seconds on the wings", L.steps, L.dE.s, L.thrust.s, L.air.s, L.residual(), tolE, felt);
+                    leg == 0 ? "down through the skin to the deck" : leg == 1 ? "ten seconds on the wings" : "the same in the strongest wind", L.steps, L.dE.s, L.thrust.s, L.air.s, L.residual(), tolE, felt);
         std::printf("    angular momentum: residual %.2e m2/s (bound %.2e); blind to the Ring's air the energy misses by %.2e\n", L.hResidual(), tolH, blind.residual());
-        CHECK(get(OC_CRASHED) == 0 && L.steps > 300 && felt > 0.2, "%ld steps, %.2f g", L.steps, felt);
+        // coming down it goes belly and flank first, where the wing is a stalled plate (README, "Past the stall"): 0.08 g
+        CHECK(get(OC_CRASHED) == 0 && L.steps > 300 && felt > (leg == 0 ? 0.05 : 0.2), "%ld steps, %.2f g", L.steps, felt);
         CHECK(std::fabs(L.residual()) <= tolE, "energy: residual %.3e J/kg, bound %.3e", L.residual(), tolE);
         CHECK(L.hResidual() <= tolH, "angular momentum: residual %.3e m2/s, bound %.3e", L.hResidual(), tolH);
         CHECK(std::fabs(blind.residual()) > 100 * tolE, "blind to the Ring's air, the ledger still closes: %.3e, bound %.3e", blind.residual(), tolE);
@@ -1554,6 +1559,7 @@ int openStarts = 0;
 void overTheOpenFloorForAbuse(Scan& scan) {
     const int k = openStarts++;
     overTheOpenFloor(37.0 * k, k % 3 == 0 ? 2.95 : 10 + 7 * (k % 6), k % 3 == 2 ? (k % 2 ? 100 : -100) : 0);
+    oc_ring_wind(k, k % 4);   // and in a wind three times in four
     oc_sas(k % 2 ? OC_SAS_DECK : OC_SAS_HOLD);
     scan();
 }
@@ -1635,7 +1641,8 @@ void hashCoversTheReturn() {
 // pilot flies, the flight home's whole state in its shadow, and the step's command. oc_hash holds it; the
 // flight's hash, oc_flight_hash, leaves it out, and the flight director changes nothing it holds.
 void hashCoversTheFd() {
-    static_assert(sizeof(oc::FdState) == 728, "fd_state.h has changed: list its fields below");
+    // (its shadow's autoland, `land`, is held by the hash the autoland itself is: test_autoland's hash_covers_the_autoland)
+    static_assert(sizeof(oc::FdState) - sizeof(oc::AutolandState) == 728, "fd_state.h has changed: list its fields below");
     if (!homeInTheEntry()) { CHECK(false, "not in the entry"); return; }
     oc::FdState& F = oc::g.fd;
     CHECK(F.on == 1 && F.source == 2 && F.valid == 1, "the flight director is not shadowing the flight home: on %d, source %d, valid %d", F.on, F.source, F.valid);

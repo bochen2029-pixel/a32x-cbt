@@ -17,40 +17,16 @@ export const PLAN = /* glsl */ `
   vec2 planUv(vec2 sc) { return vec2(sc.x * ${f(1 / ROUND)}, sc.y * ${f(1 / (2 * EDGE))} + 0.5); }
 `;
 
-const VERTEX = /* glsl */ `
-  attribute vec4 aAt;          // the patch: its s and c, and the sine and cosine of its angle round the Ring
-  uniform vec2 uPatch;         // its length and width
-  varying vec2 vPlan;
-  varying vec3 vPos;
-  ${PLAN}
-  void main() {
-    vec2 sc = aAt.xy + position.xy * uPatch;
-    vec4 D = textureLod(uDistance, planUv(sc), 0.0);
-    float wet = ${decode(CODE.water, 'D.r')}, g = ${decode(CODE.ground, 'D.a')};
-    float h = mix(g, WATER, smoothstep(-1.0, 1.0, wet)) - 7.0 * position.z;   // position.z: 1 along the skirt that hides the cracks between a fine patch and a coarse one
-    float da = position.x * uPatch.x / ${f(RF)}, sn = sin(da), cs = cos(da), r = ${f(RF)} - h;
-    vPlan = sc;
-    vPos = vec3(r * (aAt.z * cs + aAt.w * sn), sc.y, r * (aAt.w * cs - aAt.z * sn));
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
-  }
-`;
-
-const FRAGMENT = /* glsl */ `
-  ${RING_LIGHT}
+// What another surface laid on the land needs to stand in the land's own shadows and lamplight: the maps, and the walk
+// toward the Sun over the heights in them. After RING_LIGHT.
+export const LAND_REACH = /* glsl */ `
   ${PLAN}
   uniform sampler2D uColour;
-  uniform sampler2D uDetail;
-  uniform vec3 uCraft;         // the craft, for its own shadow on the land, and its nose and right wing
-  uniform vec3 uNose;
-  uniform vec3 uWing;
-  varying vec2 vPlan;
-  varying vec3 vPos;
-
   // How much of the Sun what stands on the land lets by: a walk toward the Sun over the map of heights, as far as the
   // tallest thing there could throw a shadow. el: the Sun's climb over the floor for a metre along it; way: which way.
   float landReach(vec2 sc, float h, float el, vec2 way, float lod) {
   #if TIER == 0
-    const int N = 2;
+    const int N = 1;
   #elif TIER == 1
     const int N = 5;
   #else
@@ -64,6 +40,50 @@ const FRAGMENT = /* glsl */ `
     }
     return 1.0 - 0.9 * dim;
   }
+`;
+
+const VERTEX = /* glsl */ `
+  #if TIER == 0
+  ${RING_LIGHT}
+  varying vec4 vHaze;          // at low, what changes slowly over the ground is worked out at the patch's corners: the air before it,
+  varying vec3 vFill;          // and all the light on it but the Sun's
+  #endif
+  attribute vec4 aAt;          // the patch: its s and c, and the sine and cosine of its angle round the Ring
+  uniform vec2 uPatch;         // its length and width
+  varying vec2 vPlan;
+  varying vec3 vPos;
+  ${PLAN}
+  void main() {
+    vec2 sc = aAt.xy + position.xy * uPatch;
+    vec4 D = textureLod(uDistance, planUv(sc), 0.0);
+    float wet = ${decode(CODE.water, 'D.r')}, g = ${decode(CODE.ground, 'D.a')};
+    float h = mix(g, WATER, smoothstep(-1.0, 1.0, wet)) - 7.0 * position.z;   // position.z: 1 along the skirt that hides the cracks between a fine patch and a coarse one
+    // The angle past the patch's own, a sixteenth of a radian at most, by its series: a graphics card owes sin() and
+    // cos() to 1 part in 2,048 only, which 5 km from the axis is over two metres, and the lawns would float.
+    float da = position.x * uPatch.x / ${f(RF)}, d2 = da * da, sn = da * (1.0 - d2 / 6.0 * (1.0 - d2 / 20.0)), cs = 1.0 - d2 * 0.5 * (1.0 - d2 / 12.0 * (1.0 - d2 / 30.0)), r = ${f(RF)} - h;
+    vPlan = sc;
+    vPos = vec3(r * (aAt.z * cs + aAt.w * sn), sc.y, r * (aAt.w * cs - aAt.z * sn));
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
+  #if TIER == 0
+    vHaze = airLight(vPos, wallReach(vPos, EDGE));
+    vFill = fillLight(vPos, upAt(vPos));
+  #endif
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  ${RING_LIGHT}
+  ${LAND_REACH}
+  uniform sampler2D uDetail;
+  uniform vec3 uCraft;         // the craft, for its own shadow on the land, and its nose and right wing
+  uniform vec3 uNose;
+  uniform vec3 uWing;
+  varying vec2 vPlan;
+  varying vec3 vPos;
+  #if TIER == 0
+  varying vec4 vHaze;
+  varying vec3 vFill;
+  #endif
 
   // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
   float craftReach(vec3 p) {
@@ -112,8 +132,14 @@ const FRAGMENT = /* glsl */ `
     float t = uTime, fine = 1.0 - smoothstep(0.4, 3.0, foot), slow = 1.0 - smoothstep(3.0, 26.0, foot);
     vec2 e = vec2(0.35, 0.0);
     vec2 q1 = q * 0.55 + vec2(t * 0.35, -t * 0.22), q2 = q * 0.19 + vec2(-t * 0.1, t * 0.13);
+  #if TIER == 0
+    float a0 = 0.5, b0 = vnoise(q2);
+  #else
     float a0 = vnoise(q1), b0 = vnoise(q2);
+  #endif
+  #if TIER > 0
     w += fine * 0.042 * vec2(vnoise(q1 + e.xy) - a0, vnoise(q1 + e.yx) - a0) / e.x;
+  #endif
     w += slow * 0.03 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
   #if TIER > 0
     float close = 1.0 - smoothstep(0.08, 0.9, foot);                                          // and small ones over them, close to
@@ -125,9 +151,17 @@ const FRAGMENT = /* glsl */ `
   #endif
     vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
     float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * graze(cs);
-    float deep = d + 14.0 * quay + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d) + 5.0 * (vnoise(q * 0.05) - 0.5);        // the bed is not level
+    float deep = d + 14.0 * quay + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d);        // the bed is not level
+  #if TIER > 0
+    deep += 5.0 * (vnoise(q * 0.05) - 0.5);
+  #endif
     vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.019, 0.033), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
-    vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fillLight(p, up) + 0.4 * glow);
+  #if TIER == 0
+    vec3 fill = vFill;
+  #else
+    vec3 fill = fillLight(p, up);
+  #endif
+    vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fill + 0.4 * glow);
     vec3 r = reflect(-v, n);
     r = normalize(r + up * max(0.0, 0.02 - dot(r, up)));
     // the Earth, 136 degrees wide
@@ -189,7 +223,10 @@ const FRAGMENT = /* glsl */ `
       float open_ = 1.0 - smoothstep(0.2, 0.5, wood);
       vec3 n = normalize(up - spin * slope.x - vec3(0.0, slope.y, 0.0));
       // grass and earth, a grain at three sizes
-      float g0 = vnoise(sc * 0.31), g1 = near2 > 0.0 ? vnoise(sc * 1.1 + 9.0) : 0.5, g2 = near1 > 0.0 ? vnoise(sc * 4.3 + 3.0) : 0.5;
+      float g0 = vnoise(sc * 0.31), g1 = near2 > 0.0 ? vnoise(sc * 1.1 + 9.0) : 0.5, g2 = 0.5;
+  #if TIER > 0
+      if (near1 > 0.0) g2 = vnoise(sc * 4.3 + 3.0);
+  #endif
       albedo *= 1.0 + (0.34 * (g0 - 0.5) + 0.5 * near2 * (g1 - 0.5) + 0.7 * near1 * (g2 - 0.5)) * (0.4 + 0.6 * open_);
       // crops in their rows, vines and beds: along the band or across it
       if (abs(rows) > 0.15 && wet < -6.0) {
@@ -222,10 +259,20 @@ const FRAGMENT = /* glsl */ `
       // the water's edge: stone in a town, mud and reed in the country
       float strand = smoothstep(-3.4, -0.4, wet) * (1.0 - on);
       albedo = mix(albedo, mix(mix(vec3(0.2, 0.17, 0.11), vec3(0.11, 0.13, 0.05), g1), vec3(0.4, 0.37, 0.32), quay), strand * 0.85);
+  #if TIER == 0
+      vec3 land = albedo * (uSunLight * max(dot(n, uSun), 0.0) * vis + vFill + glow);
+  #else
       vec3 land = shine(albedo, vPos, n, vis, glow);
+  #endif
       colour = water > 0.0 ? mix(land, colour, water) : land;
     }
+  #if TIER == 0
+    gl_FragColor = vec4(colour * vHaze.a + vHaze.rgb, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  #else
     ${RING_OUT}
+  #endif
   }
 `;
 

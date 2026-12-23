@@ -9,7 +9,7 @@ import { RING } from './core.js';
 import { add, cross, dot, length, scale } from './frames.js';
 import { fmtClock, fmtDistance } from './hud.js';
 import { DECK, DECK_A, DECK_HALF, DECK_WALL, bulkheads } from './ring-plan.js';
-import { BALL, LIFT, USE, WALK, WHERE } from './walk-core.js';
+import { BALL, LIFT, NO, PLACE, USE, WALK, WHERE } from './walk-core.js';
 
 export const W = RING.spin;
 export const RF = RING.floor;                  // the rim floor, from the axis
@@ -107,8 +107,8 @@ export function between(a, b, f) {
 // How much of the Sun reaches the point p (ring frame) along d (unit, ring frame, toward the Sun). The band is
 // closed but for its roof, which is glass: its floor and the hull under it, its rim walls, and the hub stand
 // in the way, and the light gets in over the rim walls' tops. Soft over the Sun's width at those tops. The
-// spokes and the roof's lattice are left to the drawing.
-export function sunReach(p, d) {
+// spokes and the roof's lattice are left to the drawing. open: in the open world, where no bulkhead stands.
+export function sunReach(p, d, open = false) {
   const [px, py, pz] = p;
   const rp = Math.hypot(px, pz);
   if (rp < RING.hub + 1 && Math.abs(py) < RING.port) return 0;   // inside the hub
@@ -117,7 +117,7 @@ export function sunReach(p, d) {
   const tHull = a > 1e-12 ? (-b + Math.sqrt(Math.max(0, b * b - a * c))) / a : Infinity;
   const tSide = ((d[1] > 0 ? HALF : -HALF) - py) / d[1];
   if (tSide <= 0 || tSide >= tHull) return 0;
-  if (bulkheadAhead(p, d, tSide)) return 0;
+  if (!open && bulkheadAhead(p, d, tSide)) return 0;
   const r = Math.hypot(px + tSide * d[0], pz + tSide * d[2]);
   const soft = (SUN_RADIUS * tSide) / Math.max(Math.abs(d[1]), 0.2);
   return smooth(-soft, soft, RIM_R - r);
@@ -179,10 +179,10 @@ export function skyWindow(eye, axes, fovDeg, aspect, nx = 16, ny = 10) {
 // pi/2 along the axis), how much of it reaches their eye, and in how many seconds that changes, for a walker
 // who stays where they are while the ring turns (null: not within a turn).
 export function sunFor(o, d) {
-  const up = scale(outward(o.upTheta), -1), sp = spinward(o.upTheta), eye = [o.eyeX, o.eyeY, o.eyeZ];
-  const reach = sunReach(eye, d), now = reach > 0.5;
+  const up = scale(outward(o.upTheta), -1), sp = spinward(o.upTheta), eye = [o.eyeX, o.eyeY, o.eyeZ], open = o.open > 0.5;
+  const reach = sunReach(eye, d, open), now = reach > 0.5;
   let next = null;
-  for (let t = 1; t <= TURN && next === null; t += 1) if ((sunReach(eye, turnAboutAxis(d, -W * t)) > 0.5) !== now) next = t;
+  for (let t = 1; t <= TURN && next === null; t += 1) if ((sunReach(eye, turnAboutAxis(d, -W * t), open) > 0.5) !== now) next = t;
   return { el: Math.asin(clamp(dot(d, up), -1, 1)), bearing: Math.atan2(d[1], dot(d, sp)), reach, next };
 }
 
@@ -216,6 +216,96 @@ export function surfaceAt(s, c) {
   return 'grass';
 }
 
+// ---- out of the craft ---------------------------------------------------------------------------
+
+// What the walk's key does from the flight as it is: { place } to start a walk there, or { say } why it cannot. refusal:
+// what the core says of starting beside the craft (oc_walk_refusal(OC_WALK_AT_CRAFT)); docked: at the hub's port;
+// settling: the crew still flies it (its landing not yet handed over). touch: a phone's words.
+export function wayOut({ refusal, docked, settling = false, touch = false }) {
+  if (docked) return { place: PLACE.hatch };
+  if (refusal === NO.none) return settling ? { say: 'The crew is still bringing the craft to rest' } : { place: PLACE.craft };
+  if (refusal === NO.drive) return { say: `The drive is lit: shut it down first, then step out (${touch ? 'THR right down' : 'X'})` };
+  if (refusal === NO.air) return { say: 'This Ring\'s deck is in a vacuum: nobody steps out onto it. The open Ring has air on its floor (?world=open in the address, before you fly)' };
+  return { say: 'The walk starts docked at the hub, or standing on the open Ring\'s deck with the drive off' };
+}
+
+// The way down the craft's ladder, as the eye sees it: from its sill, over DOWN_S seconds, to the foot, where the core
+// already has the walker. Only the view moves. t: s since the walk began; returns the eye's place over where it stands
+// and in toward the craft, m, and how far the way is done, 0 to 1.
+export const DOWN_S = 2.8;
+export function ladderView(t) {
+  const u = clamp(t / DOWN_S, 0, 1), k = u * u * (3 - 2 * u), rung = Math.sin(u * 9 * Math.PI) ** 2 * 0.035 * (1 - k);
+  return { up: 2.55 * (1 - k) + rung, in: 0.85 * (1 - smooth(0, 0.35, u)), done: u };
+}
+
+// How far into the hangar a place is, 0 out of it to 1 ten metres in: how far the eye settles to its light.
+export function inHall(s, c) {
+  return c > WALK.hangarC0 && c < WALK.hangarC1 && s > WALK.hangarS0 ? smooth(2, 10, WALK.hangarS1 - s) : 0;
+}
+
+// Where the hangar's screen is and how it is read: its face's middle, the way it faces, and the eye of whoever leans in to
+// it, ring frame. It stands on the bench against the back wall and faces spinward, tipped back a little; the eye is a
+// little below the glass's middle, so that what is stuck on under the glass is in the picture with it.
+export const SCREEN = { high: 1.19, tip: 0.13, away: 0.57, below: 0.024, wide: 0.4, tall: 0.3 };   // m, rad, m, m, m, m (chosen)
+export function screenPose() {
+  const th = WALK.screenS / RF, up = scale(outward(th), -1), sp = spinward(th);
+  const face = add(scale(sp, Math.cos(SCREEN.tip)), scale(up, Math.sin(SCREEN.tip)));
+  const top = add(scale(sp, -Math.sin(SCREEN.tip)), scale(up, Math.cos(SCREEN.tip)));
+  const at = overFloor(th, 0, WALK.screenC, SCREEN.high);
+  return { at, face, top, eye: add(add(at, scale(face, SCREEN.away)), scale(top, -SCREEN.below)) };
+}
+// The picture's height in degrees, leant in: the glass and the tape under it, and across it whole on a picture taller than wide.
+export const readingFov = (aspect) => (2 * Math.atan(Math.max(0.345, 0.225 / (SCREEN.away * aspect))) * 180) / Math.PI;
+
+// How hot the drive still is, 0 to 1, from when the craft came down (s): the glow it had, going as it cools.
+export const COOL_S = 80;
+export const cooling = (since) => (since >= 0 && Number.isFinite(since) ? 0.62 * Math.exp(-since / COOL_S) : 0);
+
+// ---- the ball's way, and the Earth's ------------------------------------------------------------
+
+// Where a ball let go so would have gone on the Earth: the same air, the same breeze, the same weight at the floor, but
+// a floor that is flat and does not turn, so nothing bends its way. h, m over the floor; vs, vc, vh, m/s against the
+// floor, spinward, along the axis and up. air(h): density, kg/m3; wind: [spinward, along], m/s. Returns places every
+// step: [m spinward, m along the axis, m up], ending where it comes down (a ball's radius up).
+export function earthPath({ h, vs, vc, vh, air, wind = [0, 0], step = 0.02, most = 1500 }) {
+  const g = W * W * RF, k = (0.5 * WALK.ballCd * Math.PI * WALK.ball * WALK.ball) / WALK.ballKg, out = [[0, 0, h]];
+  const pull = ([s, c, z, us, uc, uh]) => {
+    const a = us - wind[0], b = uc - wind[1], q = -k * air(z) * Math.hypot(a, b, uh);
+    return [us, uc, uh, q * a, q * b, q * uh - g];
+  };
+  const go = (p, d, f) => p.map((x, i) => x + d[i] * f);
+  let p = [0, 0, h, vs, vc, vh];
+  for (let i = 0; i < most; i++) {
+    const k1 = pull(p), k2 = pull(go(p, k1, step / 2)), k3 = pull(go(p, k2, step / 2)), k4 = pull(go(p, k3, step));
+    const q = p.map((x, j) => x + (step / 6) * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+    if (q[2] <= WALK.ball) {   // down between the two
+      const f = p[2] > q[2] ? (p[2] - WALK.ball) / (p[2] - q[2]) : 0;
+      out.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, WALK.ball]);
+      break;
+    }
+    p = q;
+    out.push([p[0], p[1], p[2]]);
+  }
+  return out;
+}
+
+// A place d metres spinward of the angle th0 on the floor, c along the axis and h over the floor, in the ring's frame.
+export function overFloor(th0, d, c, h) {
+  const th = th0 + d / RF;
+  return [(RF - h) * Math.sin(th), c, (RF - h) * Math.cos(th)];
+}
+
+// What a throw showed: where the ball came down against where the Earth's would have. ds, dc: m, the ring's ball from
+// under where it was let go; earth: earthPath's last place; t: s in the air.
+export function throwWords(ds, dc, t, earth) {
+  const off = ds - earth[0], far = Math.hypot(ds, dc), mm = Math.abs(off) < 1 ? `${(Math.abs(off) * 100).toFixed(0)} cm` : `${Math.abs(off).toFixed(1)} m`;
+  return `${far.toFixed(far < 10 ? 1 : 0)} m in ${t.toFixed(1)} s: down ${mm} ${off >= 0 ? 'spinward' : 'antispinward'} of where the Earth would have put it`;
+}
+
+// How hard a throw is, m/s, for how long its key was held: a tap is an easy one.
+export const TAP_S = 0.18;
+export const throwSpeed = (held) => (held < TAP_S ? 9 : 7 + 17 * clamp((held - TAP_S) / 1.1, 0, 1));
+
 // ---- words for the readouts -------------------------------------------------------------------
 
 const deg = (rad) => `${Math.round((rad * 180) / Math.PI)}°`;
@@ -244,6 +334,10 @@ export function floorPlace(s, c) {
 export function useHint(o, touch = false) {
   const key = touch ? 'USE' : 'E';
   const u = Math.round(o.use);
+  if (u === USE.board) return `${key}: up the ladder, back aboard`;
+  if (u === USE.climb) return `${key}: climb the mast`;
+  if (u === USE.off) return `${key}: step off the ladder`;
+  if (u === USE.screen) return `${key}: look at the screen`;
   if (u === USE.hatch) return `${key}: go back aboard the craft`;
   if (u === USE.call) return `${key}: call the lift`;
   if (u === USE.ride) return `${key}: ride ${Math.round(o.lift) === LIFT.atHub ? 'down to the floor' : 'up to the hub'}`;
@@ -252,8 +346,122 @@ export function useHint(o, touch = false) {
 
 export const moving = (o) => Math.round(o.where) === WHERE.lift && (Math.round(o.lift) === LIFT.down || Math.round(o.lift) === LIFT.up);
 
-// The status line and its hint: where the walker is, and what they can do next.
-export function walkStatus(o, warp = 1, touch = false) {
+// ---- words out in the open ----
+
+export const outside = (o) => o.open > 0.5 && Math.round(o.where) === WHERE.floor;
+
+// Where on the open floor: in words, and short, for the status line. place: what the land's plan says is there
+// (ring-land.js, placeAt: { kind, name, path, crop, game, civic, water }), or null where there is none to ask.
+const PADS = Array.from({ length: DECK.pads }, (_, k) => DECK_MID + (k - (DECK.pads - 1) / 2) * DECK.padSpacing);
+const WAYS = { walk: 'the river walk', lane: 'a lane', street: 'a street', quay: 'the quay', trail: 'a path', bridge: 'a bridge', jetty: 'a jetty' };
+const GAMES = { track: 'the running track', pitch: 'a pitch', courts: 'the courts', dial: 'the turn clock\'s dial', maze: 'the maze', rose: 'the rose garden', bowl: 'the open-air theatre' };
+export function openPlace(o, place = null) {
+  const { s, c } = o, h = o.h;
+  if (o.climbing > 0.5) return { short: 'THE MAST', long: `on the mast's ladder, ${h.toFixed(1)} m up` };
+  if (Math.hypot(s - WALK.mastS, c - WALK.mastC) < WALK.grate + 0.1 && h > WALK.mastLow - 0.5) return { short: 'THE MAST', long: `on the mast's grating, ${h.toFixed(0)} m up` };
+  if (Math.abs(fromDeck(s)) <= DECK_LEN) {
+    if (s > WALK.hangarS0 && s < WALK.hangarS1 && c > WALK.hangarC0 && c < WALK.hangarC1) return { short: 'THE HANGAR', long: 'in the hangar' };
+    if (o.craft > 0.5) {
+      const d = Math.hypot(wrapPi((s - o.craftS) / RF) * RF, c - o.craftC);
+      if (d < 14) return { short: 'THE DECK', long: `by the craft, ${d.toFixed(0)} m from its middle` };
+    }
+    const k = PADS.reduce((best, p, i) => (Math.hypot(s - p, c) < Math.hypot(s - PADS[best], c) ? i : best), 0), pad = Math.hypot(s - PADS[k], c);
+    const end = DECK_LEN - Math.abs(fromDeck(s));
+    if (end < 25) return { short: 'THE DECK', long: `on the flight deck, at its ${fromDeck(s) < 0 ? 'antispinward' : 'spinward'} end` };
+    return { short: 'THE DECK', long: pad < DECK.padRadius ? `on pad ${k + 1}` : `on the flight deck, ${pad.toFixed(0)} m from pad ${k + 1}` };
+  }
+  if (!place) return { short: 'THE LAND', long: `on the land, c ${signed(c)} m` };
+  const name = place.name || 'the land';
+  let what;
+  if (o.wading > 0.05 || place.kind === 'water') what = 'in the water';
+  else if (place.path) what = `on ${WAYS[place.path] || 'a path'}`;
+  else if (place.game) what = `on ${GAMES[place.game] || 'the games ground'}`;
+  else if (place.crop) what = `in a field: ${place.crop}`;
+  else what = { meadow: 'in a meadow', wood: 'in a wood', town: 'among the houses', park: 'in the park', heath: 'on the heath', garden: 'in the gardens', orchard: 'in an orchard', beach: 'on the shingle', terrace: 'on the terraces', house: 'by a house' }[place.kind] || 'on the land';
+  return { short: name.replace(/^the /i, 'THE ').toUpperCase(), long: `${name}, ${what}` };
+}
+
+// What a foot meets there, by the names the sound knows its steps by (sound-mix.js): the deck's plates, a bridge's
+// boards, paving, gravel, grass.
+export function surfaceOn(o, place = null) {
+  if (Math.abs(fromDeck(o.s)) <= DECK_LEN || o.climbing > 0.5) return 'deck';
+  if (!place) return 'grass';
+  if (place.path) return { street: 'paving', quay: 'paving', bridge: 'deck', jetty: 'deck' }[place.path] || 'gravel';
+  if (place.game) return { courts: 'tarmac', dial: 'paving', track: 'tarmac' }[place.game] || 'grass';
+  return { town: 'paving', house: 'paving', beach: 'gravel', water: 'gravel' }[place.kind] || 'grass';
+}
+
+// The way to a place from the walker, in words: near, or how far and which way.
+export function wayTo(o, s, c) {
+  const ds = wrapPi((s - o.s) / RF) * RF, dc = c - o.c, d = Math.hypot(ds, dc);
+  return `${fmtDistance(d)} ${d < 3 ? 'away' : bearingName(Math.atan2(dc, ds)).replace(/the ([+−]c) wall/, '$1')}`;
+}
+
+// What the air is like for whoever stands in it: nothing to say of good air, and what to do about thin.
+export function airWords(o) {
+  if (o.breath <= 0.02) return 'No breath left: your hands are bringing you down';
+  if (o.breath < WALK.breathHands) return 'Your hands will not take you higher: go down and breathe';
+  if (o.pressure < WALK.breathPa) return 'Thin air: your breath is going. Look round, and go down';
+  if (o.pressure < 0.97 * 101325) return 'The top of the air: it thins fast from here';
+  return '';
+}
+
+function openStatus(o, touch, place) {
+  const at = openPlace(o, place), g = `${o.g.toFixed(2)} g`, up = o.h > 1.5 && o.climbing > 0.5 ? ` · ${o.h.toFixed(0)} m up` : '';
+  const thin = airWords(o), use = useHint(o, touch);
+  const line = `WALK · ${at.short}${up} · ${o.ground > 0.5 ? g : 'in the air'}${o.pressure < 0.97 * 101325 ? ` · AIR ${(o.pressure / 1000).toFixed(0)} kPa` : ''}`;
+  if (thin) return { line, hint: thin };
+  if (o.climbing > 0.5) return { line, hint: use || (touch ? 'the stick: up and down' : 'W S: up and down') };
+  if (use) return { line, hint: use };
+  return { line, hint: touch ? 'stick: walk · drag: look · JUMP · RUN · BALL: hold to throw' : 'W A S D: walk · drag or click: look · Shift: run · Space: jump · G held: throw' };
+}
+
+function openLines(o, warp, sun, place) {
+  const at = openPlace(o, place), kPa = o.pressure / 1000, wind = Math.hypot(o.windS, o.windC);
+  const lines = [
+    `WALK   T+${fmtClock(o.t)}   TIME ${warp}×   the ring turns once in ${TURN.toFixed(0)} s`,
+    `PLACE  ${at.long}`,
+    `WEIGHT ${o.ground > 0.5 ? `${o.g.toFixed(3)} g` : 'in the air'}   ω²r ${o.centrifugal.toFixed(3)} m/s²${o.wading > 0.05 ? `   wading, ${o.wading.toFixed(1)} m` : ''}`,
+    `AIR    ${kPa.toFixed(kPa < 10 ? 2 : 1)} kPa, ${(100 * o.sigma).toFixed(0)}% of the floor's${o.breath < 0.995 ? `   breath ${(100 * o.breath).toFixed(0)}%` : `   breeze ${wind.toFixed(1)} m/s ${bearingName(Math.atan2(o.windC, o.windS)).replace(/the ([+−]c) wall/, '$1')}`}`,
+    `SPEED  ${o.speed.toFixed(2)} m/s   spinward ${signed(o.vs, 2)}   along the axis ${signed(o.vc, 2)}${Math.abs(o.vh) > 0.05 ? `   up ${signed(o.vh, 2)}` : ''}`,
+    coriolisLine(o),
+  ];
+  if (o.craft > 0.5) lines.push(`CRAFT  ${wayTo(o, o.craftS, o.craftC)}`);
+  results(lines, o);
+  if (sun) lines.push(sunLine(sun));
+  return lines;
+}
+
+function coriolisLine(o) {
+  const cor = Math.hypot(o.corS, o.corC, o.corH);
+  if (cor <= 1e-4) return 'CORIOLIS none: at rest in the ring';
+  let say;
+  if (Math.abs(o.corH) >= Math.abs(o.corS)) {
+    const part = o.ground > 0.5 && o.centrifugal > 0 ? `: ${o.corH < 0 ? 'heavier' : 'lighter'} by ${((100 * Math.abs(o.corH)) / o.centrifugal).toFixed(1)} %` : '';
+    say = `${o.corH < 0 ? 'down' : 'up'}${part}`;
+  } else say = o.corS > 0 ? 'spinward' : 'antispinward';
+  return `CORIOLIS ${cor.toFixed(3)} m/s² ${say}`;
+}
+
+function results(lines, o) {
+  if (o.jumps > 0) lines.push(`JUMP   ${o.jumpRise.toFixed(2)} m up, ${o.jumpT.toFixed(2)} s, came down ${(Math.abs(o.jumpDs) * 1000).toFixed(0)} mm ${o.jumpDs >= 0 ? 'spinward' : 'antispinward'}`);
+  if (o.ballFalls > 0 || Math.round(o.ball) === BALL.flying) {
+    lines.push(o.ballFalls > 0
+      ? `BALL   fell ${o.ballT.toFixed(2)} s, came down ${(Math.abs(o.ballDs) * 1000).toFixed(0)} mm ${o.ballDs >= 0 ? 'spinward' : 'antispinward'} of straight below`
+      : 'BALL   falling');
+  }
+}
+
+function sunLine(sun) {
+  const shines = sun.reach > 0.5;
+  const where2 = sun.el < 0 ? `${deg(-sun.el)} below the level` : `${deg(sun.el)} up, toward ${bearingName(sun.bearing)}`;
+  const when = sun.next === null ? '' : ` · ${shines ? 'sets' : 'shines in'} in ${sun.next} s`;
+  return `SUN    ${where2}: ${shines ? 'shining in' : sun.el < 0 ? 'the ring\'s night' : 'in shade'}${when}`;
+}
+
+// The status line and its hint: where the walker is, and what they can do next. place: the open land's, there.
+export function walkStatus(o, warp = 1, touch = false, place = null) {
+  if (outside(o) && !(o.aboard > 0.5)) return openStatus(o, touch, place);
   const g = `${o.g.toFixed(o.g < 0.1 ? 3 : 2)} g`;
   const where = Math.round(o.where), lift = Math.round(o.lift);
   let line;
@@ -271,47 +479,30 @@ export function walkStatus(o, warp = 1, touch = false) {
   return { line, hint };
 }
 
-// The readouts' lines. sun: sunFor's answer, or null.
-export function walkLines(o, warp, sun) {
+// The readouts' lines. sun: sunFor's answer, or null; place: the open land's, where the walker is.
+export function walkLines(o, warp, sun, place = null) {
+  if (outside(o)) return openLines(o, warp, sun, place);
   const where = Math.round(o.where), lift = Math.round(o.lift);
-  let place;
-  if (where === WHERE.hub) place = `the hub's lobby, ${o.r.toFixed(0)} m from the axis`;
-  else if (where === WHERE.lift) place = `lift ${spokeName(o.spoke)}'s car, ${fmtDistance(o.liftR)} from the axis`;
-  else place = `the floor, ${floorPlace(o.s, o.c)}`;
+  let spot;
+  if (where === WHERE.hub) spot = `the hub's lobby, ${o.r.toFixed(0)} m from the axis`;
+  else if (where === WHERE.lift) spot = `lift ${spokeName(o.spoke)}'s car, ${fmtDistance(o.liftR)} from the axis`;
+  else spot = `the floor, ${floorPlace(o.s, o.c)}`;
   const felt = Math.hypot(o.feltS, o.feltC, o.feltH);
   const tilt = felt > 1e-6 ? Math.acos(clamp(-o.feltH / felt, -1, 1)) : 0;
   const weight = o.ground > 0.5 ? `${o.g.toFixed(3)} g   ω²r ${o.centrifugal.toFixed(3)} m/s²   ${deg(tilt)} off the floor's up` : `in the air   ω²r ${o.centrifugal.toFixed(3)} m/s²`;
   const lines = [
     `WALK   T+${fmtClock(o.t)}   TIME ${warp}×   the ring turns once in ${TURN.toFixed(0)} s`,
-    `PLACE  ${place}`,
+    `PLACE  ${spot}`,
     `WEIGHT ${weight}`,
     `SPEED  ${o.speed.toFixed(2)} m/s   spinward ${signed(o.vs, 2)}   along the axis ${signed(o.vc, 2)}${Math.abs(o.vh) > 0.05 ? `   up ${signed(o.vh, 2)}` : ''}`,
   ];
-  const cor = Math.hypot(o.corS, o.corC, o.corH);
-  if (cor > 1e-4) {
-    let say;
-    if (Math.abs(o.corH) >= Math.abs(o.corS)) {
-      const part = o.ground > 0.5 && o.centrifugal > 0 ? `: ${o.corH < 0 ? 'heavier' : 'lighter'} by ${((100 * Math.abs(o.corH)) / o.centrifugal).toFixed(1)} %` : '';
-      say = `${o.corH < 0 ? 'down' : 'up'}${part}`;
-    } else say = o.corS > 0 ? 'spinward' : 'antispinward';
-    lines.push(`CORIOLIS ${cor.toFixed(3)} m/s² ${say}`);
-  } else lines.push('CORIOLIS none: at rest in the ring');
+  lines.push(coriolisLine(o));
   if (where === WHERE.lift || lift === LIFT.down || lift === LIFT.up) {
     const state = { [LIFT.atHub]: 'at the hub', [LIFT.down]: 'going down', [LIFT.atFloor]: 'at the floor', [LIFT.up]: 'going up' }[lift];
     lines.push(`LIFT   ${spokeName(o.spoke)}: ${state}, ${fmtDistance(o.liftR)} from the axis, ${Math.abs(o.liftV).toFixed(1)} m/s`);
   }
-  if (o.jumps > 0) lines.push(`JUMP   ${o.jumpRise.toFixed(2)} m up, ${o.jumpT.toFixed(2)} s, came down ${(Math.abs(o.jumpDs) * 1000).toFixed(0)} mm ${o.jumpDs >= 0 ? 'spinward' : 'antispinward'}`);
-  if (o.ballFalls > 0 || Math.round(o.ball) === BALL.flying) {
-    lines.push(o.ballFalls > 0
-      ? `BALL   fell ${o.ballT.toFixed(2)} s, came down ${(Math.abs(o.ballDs) * 1000).toFixed(0)} mm ${o.ballDs >= 0 ? 'spinward' : 'antispinward'} of straight below`
-      : 'BALL   falling');
-  }
-  if (sun) {
-    const shines = sun.reach > 0.5;
-    const where2 = sun.el < 0 ? `${deg(-sun.el)} below the level` : `${deg(sun.el)} up, toward ${bearingName(sun.bearing)}`;
-    const when = sun.next === null ? '' : ` · ${shines ? 'sets' : 'shines in'} in ${sun.next} s`;
-    lines.push(`SUN    ${where2}: ${shines ? 'shining in' : sun.el < 0 ? 'the ring\'s night' : 'in shade'}${when}`);
-  }
+  results(lines, o);
+  if (sun) lines.push(sunLine(sun));
   return lines;
 }
 
@@ -320,9 +511,9 @@ export function walkLines(o, warp, sun) {
 // frame anyway: they are what was tried, and the first five lines alone left them off the screen.
 export function walkLinesNarrow(lines, most = 6) {
   const head = lines.slice(0, 3);
-  const results = lines.filter((l) => /^(LIFT|JUMP|BALL) /.test(l));
+  const tried = lines.filter((l) => /^(AIR|LIFT|JUMP|BALL) /.test(l));
   const rest = lines.filter((l) => /^(SPEED|CORIOLIS) /.test(l));
-  return [...head, ...results, ...rest].slice(0, most).map((l) => l.replace(/ {2,}/g, ' '));
+  return [...head, ...tried, ...rest].slice(0, most).map((l) => l.replace(/ {2,}/g, ' '));
 }
 
 export { clamp, length };

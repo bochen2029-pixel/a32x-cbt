@@ -48,7 +48,11 @@ const FRAG = /* glsl */ `
   void main() {
     float r = length(vQuad);
     if (r > 1.0) discard;
-    vec2 n = texture(uNoise, vSeed).rg - 0.5;
+    #ifdef PLAIN
+      vec2 n = vec2(0.10 * sin(vQuad.x * 7.0 + vSeed.x * 40.0) * sin(vQuad.y * 6.0 + vSeed.y * 40.0), 0.0);
+    #else
+      vec2 n = texture(uNoise, vSeed).rg - 0.5;
+    #endif
     float thick = smoothstep(1.0, 0.25, r + n.x * 0.95 + n.y * 0.35) * smoothstep(0.0, 0.35 * vSize, vHeight);
     float a = vTint.a * thick;
     if (a < 0.004) discard;
@@ -60,7 +64,7 @@ const FRAG = /* glsl */ `
   }`;
 
 export class Puffs {
-  constructor(most = 256) {
+  constructor(most = 256, plain = false) {
     this.most = most;
     this.next = 0;
     this.last = -1e9;      // when the youngest was born, and
@@ -78,7 +82,7 @@ export class Puffs {
       uNow: { value: 0 }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uFloorAt: { value: -1e6 }, uNoise: { value: noiseBlock() },
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Vector3(1, 1, 1) }, uSkyLight: { value: new THREE.Vector3(0.3, 0.3, 0.3) },
     };
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, depthWrite: false }));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: plain ? { PLAIN: 1 } : {}, transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;
     this.mesh.visible = false;

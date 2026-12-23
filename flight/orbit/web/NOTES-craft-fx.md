@@ -70,10 +70,19 @@ Medium: entry 44, 23.3 k; final 42, 26.9 k; deck-hover 76, 141 k; deck-down 60, 
 
 ## State
 
-- 2026-12-23: the kit, the shape and the parts build in node (15 k, 23 k, 34 k triangles); `craft.js` does not
-  draw them yet, so the page on this branch does not build until it does.
+- 2026-12-23, 22:45 UTC: first version handed over and reported (merged with the main line at a2eb90a). Everything on the
+  list works; `README.md`, "The craft, and what the flight does to it", says how, with the numbers; `INVARIANTS.md` O20, P1, P2.
+- Tests: `test_craft` in the core; `web/test/craft.test.mjs`, `fx.test.mjs`, `fx-page.test.mjs` (compiles every effect's
+  shader at every tier: a comment once swallowed half a shader line and nothing but a picture showed it).
+- Frame times against the old page (software, 960 x 540): low 0.84 to 1.08, medium 0.93 to 1.14, high 1.18 to 1.37.
+- Lessons: cast rays only where the gas is (the entry went from 2.4 times the old page's frame to 0.9 by a prism round
+  the wake and steps by the distance to the hull); one bone a corner needs one matrix fetched, not four; a sheet laid on the
+  floor must be no bigger than what it shows; puffs keep their places in the picture's axes from the start point.
 
 ## Next
 
-`craft-skin.js` (the material), `craft.js` on top of it, a quick preview page to judge the shape from every side,
-then the tests, then `fx-math.js`.
+1. What a fresh eye says of the pictures (a subagent looks at them cold); fix it.
+2. Stretch: the cockpit to fly from (its inside is modelled: `craft-parts.js`, `cockpit()`; `main.js` hides the craft in
+   the cockpit view and puts the eye at 11.6 m, 1.85 m, which is over the canopy: it wants 10.55, 1.24), its screens lit;
+   the chase camera's weight; a flyby camera; wreckage.
+3. Re-time high; the main line's bigger page may have moved everything.

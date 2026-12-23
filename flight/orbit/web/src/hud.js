@@ -29,18 +29,40 @@ export function fixed(v, digits = 0) {
 export const REACH = { m: 50000, speed: 50 };
 export const inReach = (s) => s.ringRange < REACH.m && Math.hypot(s.vrelE, s.vrelN, s.vrelU) < REACH.speed;
 
+// What a pilot on the runway or near it does next, one thing at a time, so that whoever takes the controls for the first time
+// is flying by doing what the line says (front.test.mjs flies it so): the brakes, the power, the nose up at the speed the crew
+// lifts it at (orbit_core.cpp, OC_PH_ROLL), the gear; and on the way in the gear and the brakes. Empty where nothing is due.
+export const LIFT_MS = 95, ROLL_POWER = 0.6;
+export function coach(s, hands, touch = false) {
+  if (!hands || s.tas === undefined) return '';
+  const power = hands.throttle;
+  if (s.onGround > 0.5) {
+    // held, the throttle alone does not move the craft: say how to let them go
+    if (hands.brake > 0 && (s.tas < 5 || power > 0.1)) return touch ? 'BRAKES: let them go' : 'B: let the brakes go';
+    if (power <= 0.1 && s.tas >= 5) return hands.brake > 0 ? '' : touch ? 'BRAKES: slow down' : 'B: brakes, to slow down';
+    if (power < ROLL_POWER) return touch ? 'slide THR up for power' : 'hold = for power';
+    if (s.tas >= LIFT_MS) return touch ? 'pull the stick back: lift the nose' : 'hold S: lift the nose';
+    return touch ? `at ${LIFT_MS} m/s, pull the stick back` : `Q E: keep to the centre line · at ${LIFT_MS} m/s, S lifts the nose`;
+  }
+  if (!(s.alt < 3000)) return '';
+  if (s.gear > 0.5 && s.vs > 1) return touch ? 'GEAR: gear up' : 'G: gear up';
+  if (s.gear < 0.5 && s.vs < -1 && s.alt < 700 && s.tas < 160) return touch ? 'GEAR: gear down' : 'G: gear down';
+  if (s.gear < 0.5 && s.vs > 1) return touch ? 'fly it, or CREW: the crew goes on from here' : 'fly it, or Space: the crew goes on from here';
+  return '';
+}
+
 // What the craft is doing, in a line, and what the pilot can do next: by key, or on a touch screen by
-// the button's name. hands: the pilot's (input.js), for the brakes held on the ground.
+// the button's name. hands: the pilot's (input.js), for what they do next near the ground.
 export function status(s, warp, touch = false, hands = null) {
   const auto = Math.round(s.auto), phase = Math.round(s.phase);
   const k = touch
     ? {
       take: 'CREW: take the controls', skip: 'TO ORBIT: skip ahead', approach: 'APPROACH: the crew flies it', faster: 'TIME +: faster', reset: 'RESTART',
-      dock: 'DOCK: the crew docks', home: 'RETURN: the crew flies home', help: '', brakes: 'MORE, BRAKES: let them go',   // HELP is a button there
+      dock: 'DOCK: the crew docks', home: 'RETURN: the crew flies home', help: '',   // HELP is a button there
     }
     : {
       take: 'Space: take the controls', skip: 'O: skip ahead to orbit', approach: 'T: the crew flies the approach', faster: '.: faster', reset: 'Backspace',
-      dock: 'P: the crew docks', home: 'R: the crew flies home', help: 'H: the keys', brakes: 'B: let the brakes go',
+      dock: 'P: the crew docks', home: 'R: the crew flies home', help: 'H: the keys',
     };
   if (s.crashed > 0) return { line: 'CRASHED', hint: `${k.reset} to start again` };
   if (auto === AUTO.crew) {
@@ -61,9 +83,7 @@ export function status(s, warp, touch = false, hands = null) {
     return { line: held ? `APPROACH · HOLDING ${STANDOFF_M} m OFF THE HUB PORT` : `APPROACH · ${fmtDistance(s.portRange)} to the hold point`, hint: held ? `${k.dock} · ${k.take}` : k.take };
   }
   const law = s.airLaw > 0.5 ? 'AIR LAW: pitch and bank hold' : `RATE + ${SAS_NAMES[Math.round(s.sas)]}`;   // the core's own law (OC_AIR_LAW)
-  // on the ground with the brakes held the throttle alone does not move the craft: say how to let them go
-  const braked = hands && hands.brake > 0 && s.onGround > 0.5 && auto === AUTO.off;
-  return { line: `HAND · ${law}`, hint: braked ? k.brakes : '' };
+  return { line: `HAND · ${law}`, hint: auto === AUTO.off ? coach(s, hands, touch) : '' };
 }
 
 export class Hud {
@@ -114,7 +134,7 @@ export class Hud {
     this.top.textContent = st.line;
     // TIME − at one to one stops time: nothing moves, and the hint says why and how to go on
     this.hint.textContent = view.warp === 0 ? `paused · ${this.touch ? 'TIME +' : '.'}: time runs again` : st.hint;
-    this.lines.textContent = readouts(s, view, window.innerWidth < 560, extra);
+    this.lines.textContent = readouts(s, view, window.innerWidth < 560 || (this.touch && window.innerHeight < 480), extra);   // a phone, either way up
   }
 
   place(el, p) {

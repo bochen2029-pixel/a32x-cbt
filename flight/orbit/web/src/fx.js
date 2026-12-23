@@ -39,6 +39,7 @@ export const fx = {
     this.ropes = [0, 1].map(() => new Track({ every: 0.04, apart: 4, life: 1.4, most: 70 }));
     this.fire = new Track({ every: 0.4, apart: 700, life: 42, most: 120 });
     this.airAt = this.airReader(ctx.core);
+    ctx.fx = this;   // for whoever wants the craft's depth or the mist's numbers, and for the tests
     this.last = { t: null, compress: [0, 0, 0], shed: 0, dust: 0, wash: 0 };
     this.build(ctx);
   },
@@ -60,8 +61,8 @@ export const fx = {
     this.tier = ctx.quality;
     this.depth = new CraftDepth();
     this.parts = {
-      plumes: new Plumes(steps, this.depth), sheath: new Sheath(Math.round(steps * 1.85), this.depth), ports: new Ports(), pool: new Pool(),
-      ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200), spray: new Puffs(q.detail > 1 ? 320 : 200), haze: new Haze(),
+      plumes: new Plumes(steps, this.depth), sheath: new Sheath(steps, this.depth), ports: new Ports(), pool: new Pool(),
+      ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), spray: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), haze: new Haze(),
       mist: q.detail > 0 ? new Mist(Math.round(steps * 1.6), this.depth) : null,
     };
     const p = this.parts;
@@ -105,11 +106,11 @@ export const fx = {
     this.group.quaternion.copy(craft.group.quaternion);
     this.group.updateMatrixWorld(true);
     const inside = !craft.group.visible, eye = this.group.worldToLocal(new THREE.Vector3(0, 0, 0)).toArray();
-    const slab = floor ? { up: upCraft, w: -floor.height } : null;
+    const slab = floor ? { up: upCraft, w: -floor.height } : null, near = s.ringRange < 12000 ? 24 : 1.5;   // by the Ring the picture starts further off (slices.js)
 
     // the exhaust, and the light of it
     const jets = jetsNow({ throttle: s.throttle, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, jet: pose.jet, turnX: core.craft.turnX });
-    const gas = p.plumes.update(inside ? [] : jets, s.throttle, pressure, t, eye, slab);
+    const gas = p.plumes.update(inside ? [] : jets, s.throttle, pressure, t, eye, slab, near);
     const lamp = plumeLamp(exhaust(s.throttle, pressure)), flicker = 1 + 0.07 * (seeded(Math.floor(t * 50), 3) - 0.5);
     for (let i = 0; i < 2; i++) {
       const j = jets[i], l = craft.lamps[i];
@@ -122,7 +123,7 @@ export const fx = {
     const heat = ret ? ret.heat : 0, glow = sheath(heat, s.tas), hot = ret && ret.temp > 0 ? ret.temp : air.T, want = [hot, 200 + 0.80 * hot, 200 + 0.62 * hot];
     for (let i = 0; i < 3; i++) this.skin[i] = jumped ? want[i] : follow(this.skin[i], Math.max(want[i], 200), lived);
     craft.uniforms.uHot.value.set(...this.skin);
-    p.sheath.update(glow, flow, t, eye);
+    p.sheath.update(glow, flow, t, eye, near);
     craft.flow.set(-flow[0], -flow[1], -flow[2]);
     craft.uniforms.uFlowColour.value.set(...glow.core).multiplyScalar(5.5 * glow.strength * glow.strength * flicker);
 
@@ -132,7 +133,7 @@ export const fx = {
     const mist = s.qbar > 200 && !inRing ? leeMist(s.alpha, s.qbar, moist, burst) : { core: 0, sheet: 0, wake: 0, burst: 0 };
     this.mistNow = mist;
     const sunCraft = this.group.worldToLocal(new THREE.Vector3(...sunT).add(this.group.position)).normalize().toArray();
-    p.mist?.update(mist, flow, s.tas, t, eye, sunCraft, day.sun.map((v) => v * 0.31), day.sky.map((v) => v * 0.31), slab);
+    p.mist?.update(mist, flow, s.tas, t, eye, sunCraft, day.sun.map((v) => v * 0.31), day.sky.map((v) => v * 0.31), slab, near);
 
     // the small thrusters, valve by valve; in thick air the surfaces have the work
     const free = s.qbar < 900 && s.onGround < 0.5 && !(core.dock && core.dock.docked > 0.5) && s.crashed < 0.5, c = core.craft;
@@ -230,13 +231,11 @@ export const fx = {
     const lamps = [];
     if (floor.height < 90) {
       const strong = PLUME_LIGHT.map((x) => x * lamp.power * flicker);
-      jets.slice(0, 2).forEach((j) => {
-        for (const [k, share] of [[lamp.back * 0.6, 0.62], [lamp.back * 2.4 + 3, 0.38]]) {
-          const c = onFloor([0, 1, 2].map((n) => j.p[n] + j.d[n] * k));
-          c[1] = Math.max(c[1], 0.7);
-          lamps.push({ p: c, size: lamp.size * 0.8, colour: strong.map((x) => x * share) });
-        }
-      });
+      if (jets.length) for (const [k, share] of [[lamp.back * 0.6, 1.24], [lamp.back * 2.4 + 3, 0.76]]) {   // the two ducts' light as one, 2.7 m apart as they are
+        const c = onFloor([0, 1, 2].map((n) => (jets[0].p[n] + jets[1].p[n]) / 2 + jets[0].d[n] * k));
+        c[1] = Math.max(c[1], 0.7);
+        lamps.push({ p: c, size: lamp.size, colour: strong.map((x) => x * share) });
+      }
       if (pose.gear > 0.9 && s.crashed < 0.5) {
         const beam = turned([0.985, -0.174, 0]), n = Math.hypot(...beam);
         lamps.push({ p: onFloor(LAMPS[0].p).map((x, k) => (k === 2 ? 0 : x)), size: 0.3, colour: LAMP_LIGHT.map((x) => x * (0.10 + 0.90 * night)), beam: [...beam.map((x) => x / n), 0.955] });
@@ -244,7 +243,7 @@ export const fx = {
       if (night && (t % 1.2) / 1.2 < 0.06) lamps.push({ p: onFloor([-15, 5.2, 0]), size: 2, colour: [160, 165, 175] });
       else if (night) lamps.push({ p: onFloor([2, -1.2, 0]), size: 0.5, colour: [(t % 1) > 0.25 && (t % 1) < 0.4 ? 9 : 0, 0.3, 0.2] });
     }
-    p.pool.update(foot, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fwd, U, side)), lamps, onDeck ? DECK : RUNWAY);
+    p.pool.update(foot, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fwd, U, side)), lamps, onDeck ? DECK : RUNWAY, Math.max(...day.sun) * sunny + Math.max(...day.sky));
 
     // dust, and a wheel's smoke, left behind in the floor's own frame
     const toFrame = this.frameOf(ctx, onDeck), breathes = pressure > 4000;
@@ -263,10 +262,10 @@ export const fx = {
         }
       });
       if (!onDeck && floor.height < 6 && s.throttle > 0.35 && swivel < 0.3) {   // the take-off's wash along the ground behind
-        this.last.wash += (s.throttle - 0.3) * dt * 60;
+        this.last.wash += (s.throttle - 0.3) * dt * (this.tier.craft.detail > 0 ? 60 : 20);
         for (; this.last.wash > 1; this.last.wash -= 1) {
-          const n = ++this.count, back = 26 + 26 * seeded(n, 2), z = (seeded(n, 3) - 0.5) * 9;
-          puff([-18 - back * 0.7, -floor.height + 0.4, z], fwd.clone().multiplyScalar(-(16 + 26 * seeded(n, 4))).addScaledVector(side, z * 1.1).addScaledVector(U, 0.8), { drag: 0.9, size: 1.4, grow: 3.2, life: 1.8 + 2.2 * seeded(n, 6), rise: 0.6, tint, hide: 0.20 }, n);
+          const n = ++this.count, back = 9 + 20 * seeded(n, 2), z = (seeded(n, 3) - 0.5) * 8;
+          puff([-18 - back, -floor.height + 0.5, z], fwd.clone().multiplyScalar(-(5 + 12 * seeded(n, 4))).addScaledVector(side, z * 1.3).addScaledVector(U, 0.9), { drag: 0.8, size: 1.3, grow: 3.0, life: 2.6 + 3.0 * seeded(n, 6), rise: 0.5, tint, hide: 0.30 }, n);
         }
       }
       for (const k of [1, 2]) {   // a wheel spun up from rest
@@ -283,7 +282,7 @@ export const fx = {
     const plane = foot.dot(U);
     p.smoke.update(t, this.lightFor(ctx, onDeck ? [0, 1, 0] : up, onDeck ? -1e6 : plane, day));
     p.spray.update(t, this.lightFor(ctx, up, plane, day));
-    if (p.smoke.mesh.visible) p.smoke.mesh.position.set(...ctx.rel(p.smoke.anchor));
+    if (p.smoke.mesh.visible) { const c = three(ctx.cam); p.smoke.mesh.position.set(...p.smoke.anchor.map((x, k) => x - c[k])); }
     if (p.spray.mesh.visible) p.spray.mesh.position.set(...p.spray.anchor);
   },
   count: 0,
@@ -292,9 +291,10 @@ export const fx = {
     return { up, floorAt, sun: new THREE.Vector3(...three(ctx.sunSite)).applyQuaternion(ctx.camera.quaternion.clone().invert()), sunLight: day.sun.map((x) => x * 0.30), skyLight: day.sky.map((x) => x * 0.30 + 0.01) };
   },
 
-  // From the picture's axes at the eye to the frame the floor keeps still in: the site's, or the turning Ring's.
+  // From the picture's axes at the eye to the frame the floor keeps still in, in those same axes from the start point on
+  // the Earth, or the turning Ring's own.
   frameOf(ctx, onDeck) {
-    if (!onDeck) return { place: (w) => add(ctx.cam, [w.x, -w.z, w.y]), way: (d) => [d.x, d.y, d.z] };
+    if (!onDeck) { const c = three(ctx.cam); return { place: (w) => [w.x + c[0], w.y + c[1], w.z + c[2]], way: (d) => [d.x, d.y, d.z] }; }
     const spin = ctx.ring.spin;
     spin.updateWorldMatrix(true, false);
     const inv = spin.matrixWorld.clone().invert();

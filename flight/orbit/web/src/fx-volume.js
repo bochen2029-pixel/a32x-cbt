@@ -5,6 +5,7 @@
 // noise in them is a small block of it made once, from a seed, that tiles in all three directions. MIT.
 
 import * as THREE from 'three';
+import { oneBone } from './craft-skin.js';
 import { seeded } from './fx-math.js';
 
 const SIDE = 32;
@@ -44,6 +45,8 @@ export class CraftDepth {
   constructor() {
     this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) } };
     this.material = new THREE.MeshBasicMaterial({ colorWrite: false });
+    this.material.onBeforeCompile = (shader) => { shader.vertexShader = oneBone(shader.vertexShader); };
+    this.material.customProgramCacheKey = () => 'craft-depth';
     this.camera = new THREE.PerspectiveCamera();
     this.target = null;
   }

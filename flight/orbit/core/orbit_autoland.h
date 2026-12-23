@@ -24,6 +24,13 @@ extern "C" {
 #define OC_AL_DECIDE_SPEED 47.6    /* m/s at the decision point; nought over the pad */
 #define OC_AL_RESERVE_KG 1500.0    /* kg: the crew refuses if it would land with less: enough to lift off and fly home */
 
+/* The pad it is to land on: 0, 1 or 2, as OC_DECK_PAD, or -1 for the crew's choice, the nearest. Kept for the next
+   time it is asked for, until oc_reset. Flying already it takes another pad while it coasts, if there is a plan to it that
+   leaves OC_AL_PAD_LATE_S before the push to the fix; if not it keeps the one it has. Returns the pad it is flying to, or
+   would by choice; -1 when that is still the crew's to choose. */
+#define OC_AL_PAD_LATE_S 12.0
+int oc_autoland_pad(int pad);
+
 /* where the autoland stands */
 enum {
     OC_AL_PH_NONE = 0,      /* not flying it */
@@ -53,8 +60,11 @@ enum {
     OC_AL_WO_PATH = 1,      /* too far above or below the glide path */
     OC_AL_WO_LINE = 2,      /* too far to a side of the pad's line */
     OC_AL_WO_SPEED = 3,     /* too fast or too slow for the place */
-    OC_AL_WO_PAD = 4        /* the pad is not clear */
+    OC_AL_WO_PAD = 4        /* the pad is not clear: oc_autoland_waveoff, there being no other craft here to see */
 };
+/* Call the wave-off: on the final or in the conversion it breaks off there and then, and comes to a hover over the pad
+   above the air, from which it goes down. 1 if it has; 0, and nothing changed, at any other time. */
+int oc_autoland_waveoff(void);
 
 /* indices into oc_autoland_out() */
 enum {

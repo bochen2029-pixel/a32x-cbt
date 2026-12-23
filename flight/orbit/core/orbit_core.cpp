@@ -91,10 +91,12 @@ double cd0(double mach) {
     return c[5];
 }
 
-// Lift and drag coefficients: a slender delta's below Mach 1.5, Newtonian impact above Mach 5. Polhamus's
-// normal force, KP sin a |cos a| + KV sin a |sin a|, pushes off the windward face at any angle, flying
+// ---- the wing, whole and burst ------------------------------------------------------------------
+
+// Lift and drag coefficients of the whole wing: a slender delta's below Mach 1.5, Newtonian impact above Mach 5.
+// Polhamus's normal force, KP sin a |cos a| + KV sin a |sin a|, pushes off the windward face at any angle, flying
 // forward or backward; lift is its cos a part and the drag it brings its sin a part.
-void liftDrag(double alpha, double mach, double* cl, double* cd) {
+static void wholeWing(double alpha, double mach, double* cl, double* cd) {
     const double sa = std::sin(alpha), ca = std::cos(alpha);
     const double cls = KP_LIFT * sa * ca * std::fabs(ca) + KV_LIFT * std::fabs(sa) * sa * ca;
     const double cds = KP_LIFT * sa * sa * std::fabs(ca) + KV_LIFT * std::fabs(sa * sa * sa);
@@ -104,12 +106,98 @@ void liftDrag(double alpha, double mach, double* cl, double* cd) {
     *cd = cd0(mach) + (1 - w) * cds + w * std::fabs(cn * sa);
 }
 
+// That lift past ten degrees or so is mostly the wing's vortices', and it ends where they burst. The burst comes up out
+// of the wake, reaches the trailing edge at ALPHA_BURST and the apex at ALPHA_APEX, and behind it the wing is a stalled
+// plate. The flow ahead of it is conical, its lift for each metre of chord growing with the distance from the apex, so a
+// burst x of the way back leaves the wing x squared of the whole wing's push. Until the first burst nothing here is
+// added to the old expressions, not even a nought: a flight that stays below ALPHA_BURST is what it was, to the bit.
+
+static double eased(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
+
+// 1 where the burst counts in full, 0 from MACH_WHOLE up, where the wing is flown whole at any attack.
+static double burstMach(double mach) { return 1 - clampd((mach - MACH_BURST) / (MACH_WHOLE - MACH_BURST), 0, 1); }
+
+double burstShare(double alpha, double mach) {
+    const double x = clampd((ALPHA_APEX - std::fabs(alpha)) / (ALPHA_APEX - ALPHA_BURST), 0, 1);   // where it stands: 1 the trailing edge, 0 the apex
+    return (1 - x * x) * burstMach(mach);
+}
+
+// The push on the wing with no vortices, for the sine of the flow's angle to it: attached at a small angle, with the
+// slope it has flying forward (a wing turned about in the same stream keeps it: the reverse-flow theorem), and a
+// stalled plate's from 40 degrees. The craft flying backward or sideways.
+static double plainNormal(double sinI) {
+    sinI = clampd(std::fabs(sinI), 0, 1);
+    const double attached = KP_LIFT * sinI * std::sqrt(1 - sinI * sinI);
+    return attached + (CN_PLATE - attached) * eased((std::asin(sinI) - 20 * D2R) / (20 * D2R));
+}
+
+// The push on it once the burst has passed: with the nose ahead, what is left of the swirl on a stalled plate.
+static double stalledNormal(double alpha) {
+    const double ca = std::cos(alpha);
+    return ca >= 0 ? CN_PLATE * (1 + CN_SWIRL * ca) : plainNormal(std::sin(alpha));
+}
+
+// The share of the wing that no longer flies whole, and the push on that share. Past 20 degrees of sideslip it begins
+// to answer to the flow across it, not to alpha, and by 45 it has altogether.
+struct Lost { double share, normal; };
+static Lost lostAt(double alpha, double beta, double mach) {
+    const double burst = burstShare(alpha, mach), slip = eased((std::fabs(beta) - 20 * D2R) / (25 * D2R)) * burstMach(mach);
+    if (burst <= 0 && slip <= 0) return {0, 0};
+    const double share = burst + slip - burst * slip;
+    return {share, (burst * (1 - slip) * stalledNormal(alpha) + slip * plainNormal(std::sin(alpha) * std::cos(beta))) / share};
+}
+
+void liftDrag(double alpha, double mach, double* cl, double* cd) {
+    wholeWing(alpha, mach, cl, cd);
+    const double burst = burstShare(alpha, mach);
+    if (burst <= 0) return;
+    const double sa = std::sin(alpha), ca = std::cos(alpha), n = stalledNormal(alpha);
+    *cl += burst * (n * (sa < 0 ? -ca : ca) - *cl);
+    *cd += burst * (cd0(mach) + n * std::fabs(sa) + (ca < 0 ? CD_TAIL * ca * ca : 0) - *cd);
+}
+
+V3 airForce(double alpha, double beta, double mach, V3 along) {
+    double cl, cd;
+    wholeWing(alpha, mach, &cl, &cd);
+    const V3 lhat = unit(cross(V3{0, 1, 0}, along));   // lift: across the wind, in the plane of symmetry
+    const V3 whole = along * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0};
+    const Lost lost = lostAt(alpha, beta, mach);
+    if (lost.share <= 0) return whole;
+    // The rest pushes square to itself, whichever way the wind comes; along the wind there is only the skin's drag, and
+    // the blunt tail's flying backward.
+    const double tail = along.x < 0 ? CD_TAIL * along.x * along.x : 0;
+    const V3 stalled = along * (-cd0(mach) - tail) + V3{0, CY_BETA * along.y, along.z > 0 ? -lost.normal : lost.normal};
+    return whole + (stalled - whole) * lost.share;
+}
+
+V3 surfaceGrip(double alpha, double beta, double mach) {
+    const double lost = lostAt(alpha, beta, mach).share;
+    if (lost <= 0) return {1, 1, 1};
+    // Stalled, and standing in the wing's wake: a fifth of the roll control and a third of the pitch's; the rudders, in
+    // the body's shadow too, a tenth, but more the nearer the nose is to the wind. Tail first they meet the air before
+    // the rest of the craft does and have a little back.
+    const double c = std::cos(alpha) * std::cos(beta), c2 = c * c, back = c < 0 ? c2 : 0;
+    return {1 - lost * (0.80 - 0.15 * back), 1 - lost * (0.70 - 0.10 * back), 1 - lost * (c < 0 ? 0.90 - 0.25 * back : 0.90 * (1 - c2 * c2))};
+}
+
 // The air's moment on the craft, body axes: its static stability and its damping.
-V3 airMoment(double qbar, double tas, double alpha, double beta, V3 w) {
+V3 airMoment(double qbar, double tas, double alpha, double beta, double mach, V3 w) {
     const double k = 1.0 / (2 * tas);
-    return {qbar * S_REF * SPAN * (CL_BETA * beta + CL_P * w.x * SPAN * k),
-            qbar * S_REF * CHORD * (CM_ALPHA * std::sin(alpha) + CM_Q * w.y * CHORD * k),
-            qbar * S_REF * SPAN * (CN_BETA * beta + CN_R * w.z * SPAN * k)};
+    const V3 whole{qbar * S_REF * SPAN * (CL_BETA * beta + CL_P * w.x * SPAN * k),
+                   qbar * S_REF * CHORD * (CM_ALPHA * std::sin(alpha) + CM_Q * w.y * CHORD * k),
+                   qbar * S_REF * SPAN * (CN_BETA * beta + CN_R * w.z * SPAN * k)};
+    const Lost lost = lostAt(alpha, beta, mach);
+    if (lost.share <= 0) return whole;
+    // The stalled push stands behind the centre of mass, further aft the more of the tail meets the air first, so the
+    // nose is always turned toward the wind and no attack holds the craft by itself. The fins stand on the back, so a
+    // flow from below reaches them the less the more of it is square to the wing. The roll damping, a plate's in the
+    // end, all but goes while the burst crosses the wing.
+    const double vx = std::cos(alpha) * std::cos(beta), vy = std::sin(beta), vz = std::sin(alpha) * std::cos(beta);
+    const double arm = ARM_PLATE - ARM_WALK * vx, lit = vz > 0 ? 1 - vz * vz : 1;
+    const V3 stalled{qbar * S_REF * SPAN * (CL_BETA_PLATE * vy * lit + (CL_P_PLATE + CL_P_BURST * 4 * lost.share * (1 - lost.share)) * w.x * SPAN * k),
+                     qbar * S_REF * CHORD * ((vz > 0 ? -lost.normal : lost.normal) * arm + CM_Q_PLATE * w.y * CHORD * k),
+                     qbar * S_REF * SPAN * (CN_BETA * vy * lit + CN_R * (0.2 + 0.8 * lit) * w.z * SPAN * k)};
+    return whole + (stalled - whole) * lost.share;
 }
 
 void airPush(V3 vb, const Air& air, V3 w, double still, V3* force, V3* moment) {
@@ -117,13 +205,9 @@ void airPush(V3 vb, const Air& air, V3 w, double still, V3* force, V3* moment) {
     if (!(tas > still)) return;
     const double qbar = 0.5 * air.rho * tas * tas;
     if (!(qbar > 1e-6)) return;
-    const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(clampd(vb.y / tas, -1, 1));
-    double cl, cd;
-    liftDrag(alpha, tas / air.sound, &cl, &cd);
-    const V3 vhat = vb * (1.0 / tas);
-    const V3 lhat = unit(cross(V3{0, 1, 0}, vhat));   // lift: across the wind, in the plane of symmetry
-    *force = (vhat * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0}) * (qbar * S_REF);
-    *moment = *moment + airMoment(qbar, tas, alpha, beta, w);
+    const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(clampd(vb.y / tas, -1, 1)), mach = tas / air.sound;
+    *force = airForce(alpha, beta, mach, vb * (1.0 / tas)) * (qbar * S_REF);
+    *moment = *moment + airMoment(qbar, tas, alpha, beta, mach, w);
 }
 
 // ---- air data and local angles ------------------------------------------------------------------
@@ -160,6 +244,7 @@ Local localOf(const State& s) {
     L.inRing = inRingAir(s, timeOf(s), s.r, s.v, &there, &vAir, &turn) ? 1 : 0;   // the open Ring's instead, in it (ring_air.cpp)
     L.airTurn = L.inRing ? irot(s.q, turn) : turn;
     L.pull = G0;
+    L.wheels = L.inRing && s.deck.onDeck ? 1 : 0;
     L.vAirBody = irot(s.q, vAir);
     L.tas = norm(vAir);
     L.air = L.inRing ? there : atmosphere(L.alt);
@@ -281,7 +366,14 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     airPush(irot(q, vAir), inRing ? there : atmosphere(rm - RE), inRing ? w - irot(q, turn) : w, inRing ? 0 : STILL, &fBody, &mom);
     // the drive and the small thrusters
     const double thrust = prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
-    fBody = fBody + (s.nozzle != 0 ? thrustAxis(s.nozzle) * thrust : V3{thrust, 0, 0}) + s.rcs * mass;
+    if (s.tv.flying) {   // thrust vectoring: the drive pushes where its bells point, on their arm (tv.cpp)
+        V3 push, twist;
+        tvDrive(s, thrust, &push, &twist);
+        fBody = fBody + push + s.rcs * mass;
+        mom = mom + twist;
+    } else {
+        fBody = fBody + (s.nozzle != 0 ? thrustAxis(s.nozzle) * thrust : V3{thrust, 0, 0}) + s.rcs * mass;
+    }
     acc = acc + rot(q, fBody) * (1.0 / mass);
     if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
 
@@ -359,13 +451,14 @@ void rateLoop(State& s, const Local& L, V3 wc) {
     const double tvc = s.onGround ? 0 : TVC_ANG * s.thr;
     const double rcsOn = s.onGround ? 0 : 1;
     const double jet = s.onGround ? 0 : s.thr * std::sin(s.nozzle);   // jet-borne: the roll posts and the lift jet
-    const double lim[3] = {kq * SPAN * CL_CTRL + IXX * (RCS_ANG[0] * rcsOn + ROLL_POST_ANG * jet),
-                           kq * CHORD * CM_CTRL + IYY * (RCS_ANG[1] * rcsOn + tvc + LIFT_JET_ANG * jet),
-                           kq * SPAN * CN_CTRL + IZZ * (RCS_ANG[2] * rcsOn + tvc)};
+    const V3 grip = surfaceGrip(L.alpha, L.beta, L.mach);   // all of it, below the burst
+    const double lim[3] = {kq * SPAN * CL_CTRL * grip.x + IXX * (RCS_ANG[0] * rcsOn + ROLL_POST_ANG * jet),
+                           kq * CHORD * CM_CTRL * grip.y + IYY * (RCS_ANG[1] * rcsOn + tvc + LIFT_JET_ANG * jet),
+                           kq * SPAN * CN_CTRL * grip.z + IZZ * (RCS_ANG[2] * rcsOn + tvc)};
     // Dynamic inversion: the torque that gives the wanted angular acceleration, less what the air and
     // the spin already give. The law knows the craft exactly; a real one would not.
     const double gain = 4.0;
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, s.w - L.airTurn) : V3{0, 0, 0};
+    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
     const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
     const V3 need = V3{IXX * gain * (wc.x - s.w.x), IYY * gain * (wc.y - s.w.y), IZZ * gain * (wc.z - s.w.z)} + gyro - air;
     s.torque = {clampd(need.x, -lim[0], lim[0]), clampd(need.y, -lim[1], lim[1]), clampd(need.z, -lim[2], lim[2])};
@@ -376,10 +469,11 @@ V3 airLaw(State& s, const Local& L, double yawRate) {
     aim = {1, 1, s.q, s.thetaT, s.phiT};
     const double thetaDot = 1.5 * (s.thetaT - L.pitch), phiDot = 2.0 * wrap(s.phiT - L.roll);
     const double vh = std::fmax(40.0, L.tas * std::cos(L.pitch));
-    double psiDot = s.onGround ? 0 : clampd(L.pull * std::tan(clampd(L.roll, -1.2, 1.2)) / vh, -0.3, 0.3);
+    const bool wheels = s.onGround || L.wheels;
+    double psiDot = wheels ? 0 : clampd(L.pull * std::tan(clampd(L.roll, -1.2, 1.2)) / vh, -0.3, 0.3);
     psiDot += yawRate;
     const double sp = std::sin(L.roll), cp = std::cos(L.roll), st = std::sin(L.pitch), ct = std::cos(L.pitch);
-    return {phiDot - psiDot * st, thetaDot * cp + psiDot * ct * sp, -thetaDot * sp + psiDot * ct * cp + (s.onGround ? 0 : 1.0 * L.beta)};
+    return {phiDot - psiDot * st, thetaDot * cp + psiDot * ct * sp, -thetaDot * sp + psiDot * ct * cp + (wheels ? 0 : 1.0 * L.beta)};
 }
 
 // ---- the scripted crew --------------------------------------------------------------------------
@@ -464,6 +558,15 @@ int crewPhaseFor(const State& s, const Local& L) {
     if (L.alt < 2000) return OC_PH_CLIMB;
     if (L.alt < 30000 || L.qbar > 1000) return OC_PH_ASCENT;
     return OC_PH_INSERT;
+}
+
+// The crew picks up where the craft is, not where it last left off.
+void crewTakesUp(State& s, const Local& L) {
+    s.phase = crewPhaseFor(s, L);
+    if (!s.onGround && L.alt > 40) s.gear = 0;
+    s.thetaT = L.pitch;
+    s.phiT = L.roll;
+    s.pegValid = 0;
 }
 
 void crew(State& s, const Local& L, double* throttle) {
@@ -561,6 +664,16 @@ void approach(State& s, const Local& L, double* throttle) {
 
 // ---- the pilot ----------------------------------------------------------------------------------
 
+V3 holdRates(State& s, const Local& L, Q hold, double gain, double limit) {
+    Q target = hold;
+    const double t = timeOf(s);
+    if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
+    else if (s.sas == OC_SAS_RETROGRADE) target = attitudeToward(s.v * -1.0, L.up, 0, s.q);
+    else if (s.sas == OC_SAS_TARGET && ring.valid) target = attitudeToward(ringPos(t) - s.r, L.up, 0, s.q);
+    const V3 wc = ratesToward(s, target, gain, limit);
+    return s.sas == OC_SAS_PORT && ring.valid ? dockHoldRates(s) : wc;   // lined up on the port, turning with it (dock.cpp)
+}
+
 void pilot(State& s, const Local& L, double* throttle) {
     *throttle = clampd(hands.throttle, 0, 1);
     // The gear comes up only with no weight on it: on the runway or the deck its squat switches lock it down,
@@ -569,9 +682,13 @@ void pilot(State& s, const Local& L, double* throttle) {
     s.gear = hands.gearDown || (s.gear && (s.onGround || s.deck.onDeck)) ? 1 : 0;
     s.brake = clampd(hands.brake, 0, 1);
     s.steer = clampd(hands.yaw, -1, 1) * 30 * D2R / (1 + L.tas / 15);
-    if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) return;   // jet-borne, on the deck's terms (deck.cpp)
-    if (s.tv.on && tvPilot(s, L, throttle)) return;   // thrust vectoring: the stick asks for body rates (tv.cpp)
-    const bool air = s.onGround || L.qbar > (s.atmoLaw ? 200 : 400);
+    if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) {   // jet-borne, on the deck's terms (deck.cpp)
+        if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
+        return;
+    }
+    if ((s.tv.on || s.tv.flying) && tvPilot(s, L, throttle)) return;   // thrust vectoring, or the way back from it (tv.cpp)
+    const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
+    const bool air = wheels || L.qbar > (s.atmoLaw ? 200 : 400);
     V3 wc;
     if (air) {
         V3 turn{0, 0, 0};
@@ -580,7 +697,7 @@ void pilot(State& s, const Local& L, double* throttle) {
         s.atmoLaw = 1;
         s.holdValid = 0;
         s.thetaT = clampd(s.thetaT + hands.pitch * 12 * D2R * OC_DT, -80 * D2R, 80 * D2R);
-        s.phiT = s.onGround ? 0 : clampd(s.phiT + hands.roll * 45 * D2R * OC_DT, -75 * D2R, 75 * D2R);
+        s.phiT = wheels ? 0 : clampd(s.phiT + hands.roll * 45 * D2R * OC_DT, -75 * D2R, 75 * D2R);
         wc = airLaw(s, A, hands.yaw * 6 * D2R);
         if (L.inRing) wc = wc + irot(s.q, turn);   // which turns under the craft as it goes round the Ring
     } else {
@@ -591,13 +708,7 @@ void pilot(State& s, const Local& L, double* throttle) {
             s.holdValid = 0;
         } else {
             if (!s.holdValid) { s.hold = s.q; s.holdValid = 1; }
-            Q target = s.hold;
-            const double t = timeOf(s);
-            if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
-            else if (s.sas == OC_SAS_RETROGRADE) target = attitudeToward(s.v * -1.0, L.up, 0, s.q);
-            else if (s.sas == OC_SAS_TARGET && ring.valid) target = attitudeToward(ringPos(t) - s.r, L.up, 0, s.q);
-            wc = ratesToward(s, target, 1.0, 0.25);
-            if (s.sas == OC_SAS_PORT && ring.valid) wc = dockHoldRates(s);   // lined up on the port, turning with it (dock.cpp)
+            wc = holdRates(s, L, s.hold, 1.0, 0.25);
         }
     }
     s.rcs = V3{clampd(hands.tx, -1, 1), clampd(hands.ty, -1, 1), clampd(hands.tz, -1, 1)} * RCS_ACC;
@@ -615,12 +726,22 @@ void stepOnce(State& s) {
     s.nozzleCmd = 0;   // a law that does not swivel the drive flies with it aft
     double throttle = 0;
     fdBefore(s, L);   // the flight director: the crew's guidance on a copy of the state (fd.cpp)
-    if (s.autoMode == OC_AUTO_CREW) crew(s, L, &throttle);
+    // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and the one to
+    // orbit picks up from there.
+    bool waits = false;
+    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying) {
+        throttle = 1;
+        waits = tvBack(s, L, &throttle);
+        if (!waits) { throttle = 0; s.nozzleCmd = 0; if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L); }
+    }
+    if (waits) {}
+    else if (s.autoMode == OC_AUTO_CREW) crew(s, L, &throttle);
     else if (s.autoMode == OC_AUTO_APPROACH) approach(s, L, &throttle);
     else if (s.autoMode == OC_AUTO_RETURN) returnCrew(s, L, &throttle);   // return.cpp
     else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, &throttle);       // dock.cpp
     else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, &throttle);   // deck.cpp
     else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, &throttle);   // autoland.cpp
+    else if (s.autoMode == OC_AUTO_SHOW) showCrew(s, L, &throttle);       // show.cpp
     else pilot(s, L, &throttle);
     fdAfter(s, L, throttle);
     s.thr += (throttle - s.thr) * (OC_DT / 0.4);
@@ -634,6 +755,9 @@ void stepOnce(State& s) {
     const double alt = norm(s.r) - RE;
     if (gl.contact && !s.onGround && vsBefore < -8) s.crashed = 1;
     if (alt < 0.4 || (!s.gear && alt < 2.0)) s.crashed = 1;
+    // The tail, for a craft that stands on its thrust too near the ground. It is let 3 m under before it counts: the crew's
+    // own rotation dips the bells 0.6 m into the runway, and one pulled hard by hand 1.7 (test_tv.cpp).
+    if (alt < 20 && alt + dot(rot(s.q, {TAIL_X, 0, 0}), unit(s.r)) < -3) s.crashed = 1;
     s.onGround = gl.contact;
     returnAfterStep(s);
     dockAfterStep(s);
@@ -656,6 +780,7 @@ void startFlight() {
     ringAirReset(g);
     autolandReset(g);
     tvReset(g);     // off: oc_tv sets it
+    showReset(g);
     boomReset(g);
     hands.gearDown = 1;
     hands.brake = 1;
@@ -767,6 +892,7 @@ void writeOut() {
     ringAirWriteOut(s);
     autolandWriteOut(s);
     tvWriteOut(s);
+    showWriteOut(s);
     boomWriteOut(s);
     craftWriteOut(s);
 }
@@ -788,6 +914,7 @@ unsigned flightHash() {
     ringAirHash(g, h);    // nothing while the Ring is roofed
     autolandHash(g, h);   // nothing until it is asked for
     tvHash(g, h);         // nothing with the mode off
+    showHash(g, h);       // nothing but in the display
     return h;
 }
 
@@ -840,7 +967,7 @@ void oc_auto(int mode) {
     // it let go of the deck and struck a rim wall in its first step. From the deck the crew's take-off goes first.)
     if (mode == OC_AUTO_CREW && returnRefusal(g)) { writeOut(); return; }
     const bool known = mode == OC_AUTO_CREW || mode == OC_AUTO_APPROACH || mode == OC_AUTO_RETURN || mode == OC_AUTO_DOCK || mode == OC_AUTO_DECK || mode == OC_AUTO_TAKEOFF ||
-                       mode == OC_AUTO_AUTOLAND;
+                       mode == OC_AUTO_AUTOLAND || mode == OC_AUTO_SHOW;
     const int was = g.autoMode, atmoLaw = g.atmoLaw, holdValid = g.holdValid;
     g.autoMode = known ? mode : OC_AUTO_OFF;
     g.atmoLaw = 0;
@@ -850,19 +977,14 @@ void oc_auto(int mode) {
     if (g.autoMode == OC_AUTO_DECK) deckEngage(g);
     if (g.autoMode == OC_AUTO_TAKEOFF) deckTakeoff(g);
     if (g.autoMode == OC_AUTO_AUTOLAND) autolandEngage(g, was);
+    if (g.autoMode == OC_AUTO_SHOW) showEngage(g, was);
     // Refused by its crew (docking, the deck's landing or take-off, the autoland), the call changes nothing but the refusal's
     // readout: who was flying flies on, with their laws' memory and the flight director's. (The audit of 60e2582:
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
     if (g.autoMode == was) { g.atmoLaw = atmoLaw; g.holdValid = holdValid; writeOut(); return; }
     fdHanded(g, was);   // the flight director takes up the guidance afresh (fd.cpp)
     if (g.autoMode != OC_AUTO_CREW) { writeOut(); return; }
-    // The crew picks up where the craft is, not where it last left off.
-    const Local L = localOf(g);
-    g.phase = crewPhaseFor(g, L);
-    if (!g.onGround && L.alt > 40) g.gear = 0;
-    g.thetaT = L.pitch;
-    g.phiT = L.roll;
-    g.pegValid = 0;
+    crewTakesUp(g, localOf(g));
     writeOut();
 }
 

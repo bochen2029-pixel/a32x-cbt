@@ -64,13 +64,14 @@ function groundColour(kind, col, c, water, v1, v2) {
   }
 }
 
-function gameColour(g, s, c) {
-  const [x, y] = local(g, s, c, g.turn), r = Math.hypot(x, y);
+function gameColour(g, s, c) {   // seen from afar, or under the sheet that has the lines (ring-games.js): lawn at its edge
+  const [x, y] = local(g, s, c, g.turn), r = Math.hypot(x, y), round = g.type === 'maze' || g.type === 'rose' || g.type === 'bowl';
+  if (round ? r > g.a - 4 : Math.abs(x) > g.a - 3 || Math.abs(y) > g.b - 3) return C.lawn;
   switch (g.type) {
     case 'pitch': return Math.floor((x + 200) / 8.6) % 2 ? [0.075, 0.18, 0.04] : [0.1, 0.215, 0.05];
     case 'track': { const d = Math.hypot(Math.max(0, Math.abs(x) - 42), y); return d > 36.5 && d < 46 ? [0.4, 0.13, 0.075] : d <= 36.5 ? [0.09, 0.2, 0.045] : C.lawn; }
     case 'courts': return Math.abs(((x + 76) % 38) - 19) < 13 && Math.abs(((y + 57) % 19) - 9.5) < 7 ? [0.05, 0.16, 0.24] : [0.06, 0.15, 0.1];
-    case 'dial': return r > 45 ? C.quay : Math.abs((r % 15) - 7.5) > 6.6 ? [0.3, 0.27, 0.23] : [0.5, 0.465, 0.4];
+    case 'dial': return [0.45, 0.42, 0.37];
     case 'maze': return Math.abs((r % 6) - 3) < 1.5 && r > 5 ? C.wood : C.gravel;
     case 'rose': { const k = Math.floor((Math.atan2(y, x) / (2 * Math.PI) + 1) * 14), q = Math.floor(r / 13); return Math.abs((r % 13) - 6.5) > 5 || r < 21 ? C.gravel : BEDS[(k * 3 + q * 2) % 7]; }
     default: return x < 0 ? (Math.floor(r / 5) % 2 ? C.lawn : C.quay) : C.gravel;   // the bowl: seats in rows about a stage
@@ -153,12 +154,14 @@ export class LandMaps {
     const L = land(), texel = Math.min(this.ds, this.dc), { colour } = this;
     const tint = { walk: C.gravel, lane: C.gravel, street: C.paving, quay: C.quay, trail: C.earth, tram: C.setts };
     const lay = (k, col, a) => { for (let q = 0; q < 3; q++) colour[k * 3 + q] += (col[q] - colour[k * 3 + q]) * a; };
+    // a way narrower than the samples are apart would come out as a row of dashes: none is kept narrower than this
+    const least = texel * 0.56;
     for (const p of L.paths) {
-      const col = tint[p.kind];
+      const col = tint[p.kind], half = Math.max(p.half, least);
       for (let q = 0; q + 1 < p.pts.length; q++) {
         const a = p.pts[q], b = p.pts[q + 1], g = { s0: a[0], c0: a[1], s1: b[0], c1: b[1] };
-        this.each(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), p.half + 10, (k, s, c) => {
-          const d = p.half - toSegment(g, s, c);
+        this.each(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), half + 10, (k, s, c) => {
+          const d = half - toSegment(g, s, c);
           if (d <= this.path[k]) return;
           const was = Math.min(1, Math.max(0, 0.5 + this.path[k] / texel)), now = Math.min(1, Math.max(0, 0.5 + d / texel));
           this.path[k] = d;
@@ -195,10 +198,11 @@ export class LandMaps {
       this.each(h.s - m, h.s + m, h.c - m, h.c + m, 1, (k, s, c) => {
         const [x, y] = local(h, s, c), d = h.r ? h.r - Math.hypot(x, y) : Math.min((h.l || 2) / 2 - Math.abs(x), (h.w || 2) / 2 - Math.abs(y));
         if (d < 0) return;
-        lay(k, h.type === 'hall' ? [0.5, 0.47, 0.41] : h.type === 'mast' ? [0.4, 0.38, 0.34] : [0.2, 0.27, 0.25], 1);
+        if (h.type === 'clock') return;   // a bar in the air: its shadow is the dial's own (ring-games.js)
+        lay(k, h.type === 'hall' ? [0.5, 0.47, 0.41] : [0.2, 0.27, 0.25], 1);
         this.top[k] = Math.max(this.top[k], tall * (h.r ? Math.sqrt(Math.max(0.1, 1 - (Math.hypot(x, y) / h.r) ** 2)) : 1));
-        if (h.type !== 'mast') this.kind[k] = KIND.house;
-        this.lamp[k] = h.type === 'mast' ? 0.2 : 0.65;
+        this.kind[k] = KIND.house;
+        this.lamp[k] = 0.65;
         this.wood[k] = 0;
       });
     }
@@ -318,7 +322,7 @@ export function plant(maps, { spacing = 9 } = {}) {
   }
   // the avenues, and the lanes' own trees
   for (const p of L.paths) {
-    const every = p.trees || (p.kind === 'lane' ? 34 : p.kind === 'walk' ? 40 : 0);
+    const every = p.trees || (p.bare ? 0 : p.kind === 'lane' ? 34 : p.kind === 'walk' ? 40 : 0);
     if (!every) continue;
     const pts = resample(p.pts, 1.5), n = Math.max(1, Math.round(every / 1.5)), kind = p.trees ? (p.kind === 'quay' ? TREE.lime : TREE.poplar) : TREE.oak;
     for (let i = Math.floor(n / 2); i < pts.length; i += n) {
@@ -327,7 +331,7 @@ export function plant(maps, { spacing = 9 } = {}) {
         if (!p.trees && r() < 0.45) continue;
         const m = side * (p.half + 1.7), s = pts[i][0] - ((b[1] - a[1]) / l) * m, c = pts[i][1] + ((b[0] - a[0]) / l) * m, k = maps.index(s, c);
         if (s > DECK_S0 - 20 && s < DECK_S1 + 20) continue;
-        if (waterAt(wrapS(s), c) > -1 || maps.kind[k] === KIND.house || maps.path[k] > 0.4 || Math.abs(c) > LAND - 4) continue;
+        if (waterAt(wrapS(s), c) > -1 || maps.kind[k] === KIND.house || maps.kind[k] === KIND.sport || maps.path[k] > 0.4 || Math.abs(c) > LAND - 4) continue;
         add(s, c, p.trees ? (p.kind === 'quay' ? 9 : 10) + r() * 1.5 : 7 + 5 * r(), kind);
       }
     }

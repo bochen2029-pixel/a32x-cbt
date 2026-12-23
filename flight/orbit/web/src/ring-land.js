@@ -210,14 +210,15 @@ export const THEATRE = {
 // opposite the deck: there the hub would hide it from the pads. Here it stands clear of the hub and its radiators.
 export const ROUND_TOWN = { s: 17050, c: 0, radii: [170, 234, 300, 368, 436, 512, 592, 676], half: 402, streets: 12, parks: [[52, 98], [232, 278]] };
 
+export const CLOCK_M = 21;   // m: how high the turn clock's bar stands over its dial
 export const GAMES = [   // the games grounds: { type, s, c, turn: rad from along the band, and its half sizes }
   { type: 'track', s: 30060, c: 246, turn: 0, a: 88, b: 46 },
-  { type: 'pitch', s: 29800, c: 236, turn: Math.PI / 2, a: 52, b: 34 }, { type: 'pitch', s: 29715, c: 236, turn: Math.PI / 2, a: 52, b: 34 },
+  { type: 'pitch', s: 29806, c: 246, turn: Math.PI / 2, a: 56, b: 37 }, { type: 'pitch', s: 29722, c: 246, turn: Math.PI / 2, a: 56, b: 37 },
   { type: 'courts', s: 30230, c: 262, turn: 0, a: 38, b: 38 },
-  { type: 'pitch', s: 4712, c: 214, turn: 0.1, a: 52, b: 34 }, { type: 'pitch', s: 4726, c: 296, turn: 0.1, a: 52, b: 34 },
-  { type: 'courts', s: 4826, c: 262, turn: 0.1, a: 38, b: 38 },
-  { type: 'pitch', s: 18180, c: -230, turn: 0.2, a: 52, b: 34 }, { type: 'track', s: 18400, c: -290, turn: 0, a: 88, b: 46 },
-  { type: 'dial', s: 1560, c: 246, turn: 0, a: 52, b: 52 },          // the turn clock: a mast whose shadow goes round with the Ring
+  { type: 'pitch', s: 4790, c: 200, turn: 0.1, a: 56, b: 37 }, { type: 'pitch', s: 4806, c: 284, turn: 0.1, a: 56, b: 37 },
+  { type: 'courts', s: 4918, c: 252, turn: 0.1, a: 38, b: 38 },
+  { type: 'pitch', s: 18160, c: -230, turn: 0.2, a: 56, b: 37 }, { type: 'track', s: 18400, c: -290, turn: 0, a: 88, b: 46 },
+  { type: 'dial', s: 1788, c: 272, turn: 0, a: 54, b: 24 },          // the turn clock: a sundial for a day of 142 s (ring-games.js)
   { type: 'maze', s: 27960, c: -262, turn: 0, a: 46, b: 46 },        // a hedge maze
   { type: 'rose', s: 28120, c: 268, turn: 0, a: 64, b: 64 },         // a round garden in beds
   { type: 'bowl', s: 27180, c: 196, turn: -Math.PI / 2, a: 46, b: 40 },   // an open-air theatre
@@ -328,6 +329,13 @@ function make() {
     crossing(L, path, pts, x.spoke ? 5 : 2.4, x.spoke ? 'street' : 'lane', x.spoke ? 24 : 56);
   }
 
+  // On the way in, a walk laid out as the involute of a circle: the path that whatever is let go takes over a floor that
+  // turns under it, five times round, with lamps along it.
+  {
+    const a = 2.3, turns = [];
+    for (let t = 1.5; t < 5 * TAU; t += 2.4 / Math.max(3, a * t)) turns.push([4060 + a * (Math.cos(t) + t * Math.sin(t)), 292 + a * (Math.sin(t) - t * Math.cos(t))]);
+    path('walk', 1.2, turns, { lamps: 24, bare: true });
+  }
   town(L, path);
   villages(L, path);
   trails(L, path);
@@ -488,7 +496,8 @@ function trails(L, path) {
       const pts = [];
       for (let s = a; s <= b; s += 14) {
         const lo = Math.abs(L.walkAt(s, side)) + 18, hi = WALL_LANE - 16;
-        if (hi - lo < 60) { if (pts.length > 4) path('trail', 1.3, pts.splice(0), {}); else pts.length = 0; continue; }
+        // no room between the water and the wall, or the involute walk in the way: the trail ends there
+        if (hi - lo < 60 || (side > 0 && Math.abs(s - 4060) < 84)) { if (pts.length > 4) path('trail', 1.3, pts.splice(0), {}); else pts.length = 0; continue; }
         const u = 0.5 + 0.42 * Math.sin((s - a) / 105 + k) * (0.6 + 0.4 * Math.sin((s - a) / 331 + 2 * k));
         pts.push([s, side * lerp(lo, hi, u)]);
       }
@@ -524,12 +533,12 @@ function farms(L) {
 }
 
 function glasshouses(L) {   // the Gardens' and the farms': glass over beds, long and low
-  for (const [s, c, a, l, w, h] of [[28040, 262, 0, 58, 26, 13], [28210, 300, 0, 40, 22, 11], [28120, 362, 0, 96, 24, 14],
+  for (const [s, c, a, l, w, h] of [[28010, 262, 0, 58, 26, 13], [28226, 262, 0, 58, 26, 13], [28120, 362, 0, 96, 24, 14],
     [11330, -330, 0, 90, 18, 7], [11330, -356, 0, 90, 18, 7], [11330, -382, 0, 90, 18, 7], [14980, 300, 0, 80, 18, 7], [14980, 326, 0, 80, 18, 7]]) {
     L.civic.push({ type: 'glasshouse', s, c, a, l, w, h });
   }
   L.civic.push({ type: 'dome', s: 28120, c: 268, a: 0, r: 17 });   // in the round garden's middle
-  L.civic.push({ type: 'mast', s: 1560, c: 246, a: 0, h: 24 });    // the turn clock's
+  L.civic.push({ type: 'clock', s: 1788, c: 272, a: 0, l: 1.6, w: 41, h: CLOCK_M + 0.7 });   // the turn clock's style: a level bar along the Ring's axis, on two posts
 }
 
 // Points every `step` metres along a polyline.

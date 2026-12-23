@@ -2,6 +2,8 @@
 // remembers from one step to the next is here, and all of it is in the hash. MIT.
 #pragma once
 
+#include "autoland_state.h"   // the shadow's own copy of the autoland's
+
 namespace oc {
 
 struct FdState {
@@ -9,7 +11,7 @@ struct FdState {
     int last;                 // who flew the step before (OC_AUTO_*); -1 after a reset
     int handed, from;         // oc_auto changed who flies since that step, from whom
     int home;                 // a flight home is under way: its crew has flown, and it has not ended
-    int source;               // whose guidance runs in the shadow: 0 none, 1 the crew to orbit, 2 the flight home
+    int source;               // whose guidance runs in the shadow: 0 none, 1 the crew to orbit, 2 the flight home, 3 the autoland
 
     // The guidance's memory, as its crew keeps it in State, carried on while the pilot flies: the crew to
     // orbit's phase, its pitch and bank targets and its insertion plan; the gear as the guidance has it; and
@@ -20,6 +22,7 @@ struct FdState {
     int pegValid;
     int gear;
     ReturnState ret;
+    AutolandState land;       // and the autoland's, autoland.cpp's own, while a person flies the capture it had begun
 
     // The step's command: what the guidance would have flown, from the state the step began in.
     int valid;

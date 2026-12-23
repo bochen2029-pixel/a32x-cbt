@@ -35,9 +35,10 @@ const FRAG = /* glsl */ `
   uniform float uSpeed;     // m/s
   uniform vec3 uSun, uSunLight, uSkyLight;
   uniform vec4 uFloor;
-  vec2 grain(vec3 p) { return texture(uNoise, p).rg; }
+  vec2 grain(vec3 p) { return textureLod(uNoise, p, 0.0).rg; }
   float mist(vec3 q) {
-    float D = 0.0, run = uClock * uSpeed, tail = smoothstep(uLow.x, uLow.x + 0.6 * (-15.0 - uLow.x) + 1.0, q.x);   // handed on to the strands behind up = clamp(uFlow.y * 2.2, 0.15, 1.0), az = abs(q.z);
+    float D = 0.0, run = uClock * uSpeed, up = clamp(uFlow.y * 2.2, 0.15, 1.0), az = abs(q.z);
+    float tail = smoothstep(uLow.x, uLow.x + 0.6 * (-15.0 - uLow.x) + 1.0, q.x);   // it is handed on to the strands behind (fx-ribbons.js)
     float s = spanAt(max(q.x, -15.0)), past = max(0.0, -15.0 - q.x);
     // the vortex over this side: out along the strake and the wing, then away with the air
     vec2 c = vec2(-0.35 + 0.30 * (s - 1.2) * up + past * uFlow.y / max(-uFlow.x, 0.25), s * mix(0.84, 0.70, up) - 0.02 * past);
@@ -116,7 +117,7 @@ export class Mist {
   static shows(m) { return m.core + m.sheet + m.wake > 0.03; }
 
   // m: leeMist's; flow: the air's way past the craft, its frame; speed m/s; sun: the way to it, the craft's frame.
-  update(m, flow, speed, clock, eye, sun, sunLight, skyLight, floor) {
+  update(m, flow, speed, clock, eye, sun, sunLight, skyLight, floor, near = 1) {
     this.mesh.visible = Mist.shows(m);
     if (!this.mesh.visible) return;
     const u = this.uniforms, steep = Math.max(0, flow[1]), top = 3.5 + 30 * steep, tail = -17 - 30 * Math.max(0, -flow[0]);
@@ -131,7 +132,7 @@ export class Mist {
     u.uSkyLight.value.set(...skyLight);
     u.uFloor.value.set(...(floor ? [...floor.up, floor.w] : [0, 1, 0, -1e6]));
     const l = u.uLow.value, h = u.uHigh.value;
-    this.volume.within(eye[0] > l.x - 1 && eye[0] < h.x + 1 && eye[1] > l.y - 1 && eye[1] < h.y + 1 && eye[2] > l.z - 1 && eye[2] < h.z + 1);
+    this.volume.within(eye[0] > l.x - near && eye[0] < h.x + near && eye[1] > l.y - near && eye[1] < h.y + near && eye[2] > l.z - near && eye[2] < h.z + near);
   }
 
   dispose() { this.volume.dispose(); }

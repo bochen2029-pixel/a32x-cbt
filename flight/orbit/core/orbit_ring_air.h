@@ -59,13 +59,39 @@ enum {
     OC_RA_NOZZLE_SIGMA,    /* the same at the drive's nozzle */
     OC_RA_NOZZLE_PRESSURE, /* Pa */
     OC_RA_NOZZLE_HEIGHT,   /* m, the nozzle over the floor */
-    OC_RA_AIRSPEED,        /* m/s, the craft's speed through the Ring's air (its speed in the turning frame, less any wind there) */
+    OC_RA_AIRSPEED,        /* m/s, the craft's speed through the Ring's air (its speed in the turning frame, less any wind there: oc_ring_wind) */
     OC_RA_QBAR,            /* Pa, that speed's dynamic pressure */
     OC_RA_SUCK,            /* N, the jets' suck-down: toward the floor (RING_AIR_SPEC.md, 3.3) */
+    /* where the drive's jet strikes the floor, and how hard: for the dust, the glow on the plating and the sound.
+       Nothing here pushes on anything. All nought unless OC_RA_JET_ON */
+    OC_RA_JET_ON,          /* 1 while it does: the drive lit and turned toward the floor, the band's floor in its way within 300 m */
+    OC_RA_JET_S,           /* m along the floor from the deck's centre to the middle of the strike, + spinward, as OC_DECK_SECTOR_S */
+    OC_RA_JET_C,           /* m across, along the Ring's axis, as OC_DECK_C */
+    OC_RA_JET_RANGE,       /* m, the nozzle to there */
+    OC_RA_JET_SLANT_DEG,   /* how far the jet leans from square to the floor: 0 straight down */
+    OC_RA_JET_RADIUS,      /* m from the middle to where it presses half as hard: wide while it comes through vacuum, tight in air */
+    OC_RA_JET_PRESSURE,    /* Pa on the floor at its middle, over the air's own */
+    OC_RA_JET_WASH,        /* m/s, how fast it comes at the floor, and sweeps out along it at its fastest */
+    OC_RA_JET_DUST,        /* m from the middle to where that wash falls under 10 m/s: the dust it lifts */
+    OC_RA_WIND,            /* the strength of the wind over the floor, 0 none (oc_ring_wind) */
+    OC_RA_WIND_ALONG,      /* m/s, that wind where the craft is, against the floor: spinward; 0 over the layer */
+    OC_RA_WIND_ACROSS,     /* m/s, toward +axis */
+    OC_RA_WIND_UP,         /* m/s */
     OC_RA_COUNT
 };
 const double* oc_ring_air_out(void);
 int oc_ring_air_out_len(void);
+
+/* A wind over the open floor, off unless set: seed picks it, strength scales it, 0 none (the default) to
+   OC_RING_WIND_MAX; a strength outside that, or not a number, is refused and changes nothing. At 1 a gentle breeze along
+   the band, some 3 m/s 10 m up and wandering between the walls, with gusts of half a metre a second; 3 is a fresh one. It
+   moves the layer's air in the Ring's frame and nothing else, so nothing feels it over OC_AIR_TOP_M, nor in the roofed
+   world. Kept through everything but oc_reset, which takes it away. */
+#define OC_RING_WIND_MAX 3.0
+void oc_ring_wind(unsigned seed, double strength);
+/* That wind now, at s m along the floor from the deck's centre (+ spinward, as OC_DECK_SECTOR_S), c m across (toward
+   +axis) and h m up: m/s along, across and up into w3. For what else moves in it: dust, smoke, flags, grass, a person. */
+void oc_ring_wind_at(double s, double c, double h, double* w3);
 
 /* For tests of robustness, as oc_deck_disturb is: the jets' suck-down made (1 + suck) times what its law says, which is
    what the crew reckons with. Kept through oc_auto, cleared by oc_reset; refused under -1 and for what is not a number. */

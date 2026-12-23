@@ -19,7 +19,7 @@ const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swif
 test('the built page starts on every tier, in flight and in the walk, and says nothing failed', { skip: why, timeout: 900000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
-    for (const q of ['?q=low&at=775', '?q=medium', '?q=high&walk=floor']) {
+    for (const q of ['?q=low&at=775', '?q=medium', '?q=high&walk=floor', '?q=low&world=roofed']) {
       const p = await browser.newPage({ viewport: { width: 800, height: 450 } });
       const errors = [];
       p.on('pageerror', (e) => errors.push(e.message));
@@ -30,6 +30,7 @@ test('the built page starts on every tier, in flight and in the walk, and says n
       assert.ok(started, `${q}: did not start in 240 s`);
       assert.ok(!/^Failed/.test(status), `${q}: ${status}`);
       assert.deepEqual(errors, [], `${q}: page errors`);
+      assert.equal(await p.evaluate(() => window.orbitSketch.core.ringAir.open), q.includes('world=roofed') ? 0 : 1, `${q}: the page opens on the open Ring, unless told otherwise`);
       await p.close();
     }
   } finally {
