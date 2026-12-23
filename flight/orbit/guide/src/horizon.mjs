@@ -33,14 +33,14 @@ export function rise(R, x, span, w = PAGE.w) {
 // The Earth cut through, seen from the side: a page is `span` metres of it, and it falls away toward the page's edges.
 export function fall(x, span, w = PAGE.w) { const s = (x * span) / 2; return ((RE - Math.sqrt(RE * RE - s * s)) * w) / span; }
 
-// The line for a page: { h } outside, m over the ground; { ring: R, span } on a floor R from the Ring's axis;
+// The line for a page: { h } outside, m over the ground; { ring: R, span, deep } on a floor R from the Ring's axis;
 // { globe: span } the Earth from the side, a page `span` metres wide.
 // Returns y(x) in points from the page's top, x in points from its left edge.
 export function lineOf(where, { w = PAGE.w, y0 = LINE_Y * PAGE.h } = {}) {
   return (px) => {
     const x = (2 * px) / w - 1;
     if (where.globe) return y0 + fall(x, where.globe, w);
-    if (where.ring) return y0 + rise(where.ring, 1, where.span, w) - rise(where.ring, x, where.span, w);
+    if (where.ring) return y0 + (where.deep ? 0 : rise(where.ring, 1, where.span, w)) - rise(where.ring, x, where.span, w);   // deep: so much of the floor that it is held by its lowest place
     return y0 + sag(where.h ?? 0, x, w);
   };
 }

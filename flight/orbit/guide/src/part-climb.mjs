@@ -94,7 +94,7 @@ function wayUp({ F, E, K, air, model }) {
   // the sky overhead at every height, by the air left over it
   const stops = []; for (let i = 0; i <= 24; i++) { const h = (top * i) / 24, a = air.overhead(h); stops.push([1 - i / 24, `rgb(${Math.round(6 + 78 * a ** 0.8)},${Math.round(8 + 122 * a ** 0.8)},${Math.round(12 + 170 * a ** 0.75)})`]); }
   out.push(`<defs>${linear('sky-up', [0, 0], [0, base], stops.reverse())}</defs>`, el('rect', { x: 0, y: 0, width: PAGE.w, height: base, fill: 'url(#sky-up)' }));
-  for (const h of [10, 20, 30, 40]) out.push(stroke(line([[0, Y(h * 1000)], [PAGE.w, Y(h * 1000)]]), { w: 0.4, c: C.ink, o: 0.2 }), text(PAGE.w - 6, Y(h * 1000) - 5, `${h} km`, { size: 9.6, face: 'mono', c: C.ink, anchor: 'end' }));
+  for (const h of [10, 20, 30, 40]) out.push(stroke(line([[0, Y(h * 1000)], [PAGE.w, Y(h * 1000)]]), { w: 0.4, c: C.ink, o: 0.2 }), text(PAGE.w - 14, Y(h * 1000) - 5, `${h} km`, { size: 9.6, face: 'mono', c: C.ink, anchor: 'end' }));
   const lined = (tr, to = 45000) => thin(tr.filter((m) => m.alt <= to).map((m) => [X(m.downrange), Y(m.alt - 3)]), 0.05);
   const head = T.filter((m) => m.t >= 20 && m.t <= 45);
   for (const q of S.filter((s) => s.off)) out.push(stroke(line(lined([...head, ...q.track])), { w: 1.1, c: C.ink, o: 0.72, dash: Math.abs(q.off) > 10 ? '6 4' : '2.5 3' }));
@@ -185,7 +185,7 @@ function heard(B) {
 // The Earth from above the orbit's plane with the flight round it, one scale for both, among the stars: the land where it was when the
 // brakes let go, and the runway where it was then and where the turning Earth had carried it by the end.
 function globe({ F, E }) {
-  const cx = 566, cy = 268, R = 212, k = R / RE, out = [], { nHat, ex, ey } = orbitPlane(E.orbit, E.docked), w0 = WE * E.go.t;
+  const cx = 544, cy = 268, R = 208, k = R / RE, out = [], { nHat, ex, ey } = orbitPlane(E.orbit, E.docked), w0 = WE * E.go.t;
   const P = (r) => [cx + dot3(r, ex) * k, cy - dot3(r, ey) * k], back = (v) => [v[0] * Math.cos(w0) + v[1] * Math.sin(w0), -v[0] * Math.sin(w0) + v[1] * Math.cos(w0), v[2]];
   const S = globeOf('globe-go', { ex: back(ex), ey: back(ey), nHat: back(nHat) }), D = Math.PI / 180;
   out.push(`<defs><radialGradient id="ea" gradientUnits="userSpaceOnUse" cx="${cx - 60}" cy="${cy - 70}" r="${R * 1.3}"><stop offset="0" stop-color="#1c527c"/><stop offset="1" stop-color="#0a1c2e"/></radialGradient></defs>`, el('circle', { cx, cy, r: R, fill: 'url(#ea)' }), layLand(S, (x, y) => [cx + x * R, cy - y * R], { dim: 0.78, coast: 0.45 }), glow(arc(cx, cy, R, 0, 2 * Math.PI), { w: 0.7, c: '#6fb2ff', reach: 7, core: null }));

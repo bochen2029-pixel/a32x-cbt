@@ -88,6 +88,7 @@ export const READINGS = [
   { query: 'at=775', takes: [
     { name: 'approach', run: "o.command('deck'); guide.until('k.phase >= 4', 50); guide.until('k.height < 330', 5); guide.look('chase', 0, 0.2, 110);" },
     { name: 'hover', run: "guide.until('k.phase >= 6', 5); o.command('crew'); o.core.controls({ pitch: 0, roll: 0.6, yaw: 0, throttle: 0.72, tx: 0, ty: 0, tz: 0, gear: true, brake: 0 }); guide.step(220); o.core.controls({ pitch: 0.3, roll: 0, yaw: 0, throttle: 0.5, tx: 0, ty: 0, tz: 0, gear: true, brake: 0 }); guide.step(40);" },
+    { name: 'settled', run: "o.command('deck'); guide.until('k.phase >= 6', 5); o.command('crew'); o.core.controls({ pitch: 0, roll: 0, yaw: 0, throttle: 0.9, tx: 0, ty: 0, tz: 0, gear: true, brake: 0 }); guide.until('k.height > 13', 5); o.core.controls({ pitch: 0, roll: 0, yaw: 0, throttle: 0.5, tx: 0, ty: 0, tz: 0, gear: true, brake: 0 }); guide.step(300);" },   // and the same with everything where it should be
   ] },
   { query: 'at=150', takes: [
     { name: 'director', run: "o.command('crew'); o.ctx.input.hands.throttle = 0.9; o.core.controls({ pitch: -0.5, roll: 0.35, yaw: 0, throttle: 0.9, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 }); guide.step(70); guide.look('cockpit');" },

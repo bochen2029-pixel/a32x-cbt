@@ -65,3 +65,14 @@ export function orbitPlane(a, b) {
 }
 export const eci = (m) => placeEci([m.siteE, m.siteN, m.siteU], m.t);
 export { D, RE, WE, add, cross, dot, length, scale, sub, unit };
+
+/** The country round the runway, 300 km each way (web/data/country.js: Natural Earth, public domain): its lakes, towns, rivers and roads as
+    lines of [longitude, latitude]; kind 0 is a large river, an interstate. */
+export async function homeCountry() {
+  const { ORIGIN, UNIT, ...sets } = await import('../../web/data/country.js'), { decodePoints } = await import('../../web/src/land.js'), out = {};
+  for (const [name, set] of Object.entries(sets)) {
+    if (!set?.points) continue;
+    const p = decodePoints(set.points); let i = 0; out[name.toLowerCase()] = set.lengths.map((len, q) => { const l = Array.from({ length: len }, (_, j) => [ORIGIN[0] + p[2 * (i + j)] * UNIT, ORIGIN[1] + p[2 * (i + j) + 1] * UNIT]); i += len; return { kind: set.kinds[q], l }; });
+  }
+  return out;
+}

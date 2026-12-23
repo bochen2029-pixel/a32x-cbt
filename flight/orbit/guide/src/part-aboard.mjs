@@ -1,11 +1,12 @@
 // part-aboard.mjs: inside the Ring, on foot. The ride down a spoke; why nothing falls straight; what walking does to your
 // weight; the floor's plan. The walker, the ball and the plan are the walk's own core (orbit_walk.h). MIT.
 
-import { art, key, number, say, see, steps, table, thousands, words } from './book.mjs';
-import { axisX, axisY, frame, mark, thin, under } from './chart.mjs';
+import { art, key, number, say, thousands, words } from './book.mjs';
+import { thin } from './chart.mjs';
 import { cite } from './facts.mjs';
 import { PAGE, lineOf } from './horizon.mjs';
-import { C, arc, cap, clip, curve, dim, dot, el, fill, glow, leader, line, n, polar, ringAt, spark, stroke, text } from './pen.mjs';
+import { person } from './people.mjs';
+import { C, arc, clip, dim, dot, el, fill, glow, keycap, line, n, polar, ringAt, stroke, text } from './pen.mjs';
 import { chart } from './country.mjs';
 import { RING } from './ring-art.mjs';
 
@@ -19,27 +20,14 @@ export default function aboard(book, { F, E, K, land }) {
 
   if (land) maps(book, land, K, FLOOR);
 
-  // ---- the ride
-  const y0 = lineOf(FLOOR), xs = 600, top = 62, foot0 = y0(xs), kr = (foot0 - top) / (K.floor - 0), Y = (r) => top + r * kr, A = [];
-  const w = 9;
-  A.push(stroke(line([[xs - w, Y(RING.collar.r)], [xs - w, Y(K.floor)]]) + line([[xs + w, Y(RING.collar.r)], [xs + w, Y(K.floor)]]), { w: 0.5 }));
-  { const z = []; for (let r = RING.collar.r, i = 0; r <= K.floor; r += 190, i++) z.push([xs + (i % 2 ? w : -w), Y(r)]); A.push(stroke(line(z), { w: 0.25, o: 0.6 })); }
-  A.push(stroke(line([[xs - 24, Y(0)], [xs + 24, Y(0)]]), { w: 0.4, dash: '6 2 1.4 2' }), text(xs + 30, Y(0) + 3, 'the axis', { size: 9 }), stroke(line([[xs - 26, Y(RING.hub)], [xs + 26, Y(RING.hub)]]), { w: 0.6 }));
-  // what the riders hang by: a plumb line at every twenty seconds, as long and as slanted as the core says they feel it
-  const plumb = 43;
-  for (let i = 0; i <= 300; i += 20) {
-    const m = R[i], y = Y(m.liftR), s = m.feltS / K.G0, h = -m.feltH / K.G0, big = i % 60 === 0;
-    A.push(stroke(line([[xs, y], [xs - s * -plumb, y + h * plumb]]), { w: big ? 1.6 : 0.9, c: C.path, o: big ? 1 : 0.55 }), dot(xs, y, big ? 2.2 : 1.3, C.ink));
-    if (big && i) A.push(text(xs + 92, y + 3, `${(i / 60).toFixed(0)} min`, { size: 8.4, face: 'mono' }), text(xs + 136, y + 3, `${m.g.toFixed(2)} g`, { size: 8.4, face: 'mono', c: C.ink }), text(xs + 180, y + 3, `leaning ${Math.round((Math.atan2(Math.abs(m.feltS), Math.max(1e-6, -m.feltH)) * 180) / Math.PI)}°`, { size: 9 }));
-  }
-  A.push(text(xs + 30, Y(RING.hub) + 12, 'the lobby', { size: 9, c: C.ink }));
-  const f = frame({ x: [0, 340], y: [0, 1.15], at: [84, 330, 440, 466] }), wt = thin(R.map((m) => [f.X(m.t), f.Y(m.g)]), 0.06), side = thin(R.map((m) => [f.X(m.t), f.Y(Math.abs(m.feltS) / K.G0)]), 0.06);
-  A.push(under(wt, f.y0, { c: C.path, o: 0.09 }), glow(line(wt), { w: 1.7, c: C.path, reach: 8 }), stroke(line(side), { w: 1.2, c: C.ink, dash: '4 2.4' }), axisX(f, [0, 60, 120, 180, 240, 300], { fmt: (v) => `${v / 60} min` , name: '' }), axisY(f, [0.5, 1], { fmt: (v) => v.toFixed(1), rule: 0.12, name: 'g' }));
-  A.push(text(f.X(176), f.Y(0.62), 'what you weigh', { size: 9.4, c: C.ink, anchor: 'end' }), text(f.X(300), f.Y(0.2), 'the push sideways', { size: 9.4, c: C.ink, anchor: 'end' }));
-  book.page({ id: 'spoke', title: 'Down the spoke', where: FLOOR, draw: art(A, 'The lift’s ride down a spoke, with which way and how hard the riders are pulled'), body: [
-    words(44, 96, 236, `<p>Five and a half minutes, hub to floor. You gain weight all the way, and all the way something leans on you from the side.</p><p>The lift is going down, but it is also being swept round, and faster the further out it gets. The wall has to speed you up. That is the push. The car goes at ${cite('16.9 m/s', 'the speed that holds it to 1.5 m/s², 16.9 m/s')} to keep it bearable.</p>`),
-    words(300, 96, 200, `<p>The blue lines are a weight on a string, held up in the car: which way it hangs, and how heavy it is in your hand. Near the hub it hangs nearer sideways than down.</p>`),
+  // ---- the ride, as the stars see it
+  const turns = (K.spin * bottom.t) / TAU;
+  book.page({ id: 'spoke', title: 'Down the spoke', where: FLOOR, now: ['in the lift', '16.9 m/s', '0.01 to 1.10 g'], draw: art(ride(R, K), 'The lift’s way from the hub to the floor as the stars see it: a spiral, with its riders at every minute, leaning'), body: [
+    words(44, 92, 234, `<p>Five and a half minutes, hub to floor. You gain weight all the way, and all the way something leans on you from the side.</p>
+      <p>The lift only goes down. But the spoke it goes down is turning, and by the time you step out you have been round ${say(Math.floor(turns))} times and a third, faster and faster. The wall of the car has to speed you up, and you lean against it.</p>
+      <p>It keeps to ${cite('16.9 m/s', 'the speed that holds it to 1.5 m/s², 16.9 m/s')} so that you can bear it.</p>`),
   ] });
+  if (Math.abs(turns - 2.35) > 0.06) throw new Error(`the ride is ${turns.toFixed(2)} turns, not two and a third`);
 
   book.page({ id: 'window', title: 'The window', plate: 'lift', at: 'left:46pt;top:40pt', quietly: true, where: FLOOR, alt: 'From the lift’s car, the Ring’s floor two kilometres below',
     body: words(50, 104, 236, `<p>The car has a window. Two kilometres to go, and you can already see that the ground runs uphill both ways.</p>`) });
@@ -49,14 +37,13 @@ export default function aboard(book, { F, E, K, land }) {
     words(44, 88, 344, `<p><b>From inside.</b> Jump in the lobby (${key('Space')}) and you are in the air for ${foot.lobby.time.toFixed(0)} seconds. You go up ${foot.lobby.rise.toFixed(0)} metres, drift, and come down ${foot.lobby.along.toFixed(1)} metres from where you left.</p>`),
     words(446, 88, 374, `<p><b>From outside.</b> Nothing drifted. You left the floor with its speed and your own, and went in a straight line until the floor came round and met you.</p>`),
     words(44, 480, 372, `<p class="fine" style="font-size:9.8pt">On the big floor the same thing is there, only small. A metre’s jump lands you ${(foot.floor.along * 1000).toFixed(0)} millimetres spinward.</p>`),
-    words(446, 480, 374, `<p class="fine" style="font-size:9.8pt">Drop a ball from two metres (${key('F')}) and it lands ${(Math.abs(foot.drop.along) * 1000).toFixed(0)} millimetres the other way. Drop it again. It is not the wind.</p>`),
+    words(446, 480, 374, `<p class="fine" style="font-size:9.8pt">Drop a ball from two metres (${key('F')}) and it lands ${(Math.abs(foot.drop.along) * 1000).toFixed(0)} millimetres the other way. Neither is the wind.</p>`),
   ] });
 
   // ---- on foot
   const p = foot.paces;
-  book.page({ id: 'onfoot', title: 'On foot', where: FLOOR, now: ['on the floor', '1.4 m/s', `${p.walkWith.g.toFixed(3)} g`], draw: art([paces(foot, K), plan(foot, K)], 'What walking and running do to your weight, and the plan of the floor between two spokes'), body: [
-    words(44, 96, 236, `<p>Walk the way the Ring turns and you go round faster than the floor, so you weigh more. Walk against it and you weigh less. At a run you can feel it in your knees.</p>`),
-    words(44, 222, 236, `<p>${key('W')} ${key('S')} walk, ${key('A')} ${key('D')} step aside, the arrows or the mouse turn. ${key('Shift')} runs, ${key('Space')} jumps, ${key('E')} works a lift and the hatch, ${key('F')} drops a ball and ${key('G')} throws one.</p>`),
+  book.page({ id: 'onfoot', title: 'On foot', where: { h: 0, dark: true }, light: 0.12, tone: C.ring, strip: 'level', now: undefined, draw: art(paces(foot, K), 'Five people on the Ring’s floor, running and walking against its turning, standing, walking and running with it, and what each weighs more or less'), body: [
+    words(44, 92, 372, `<p>Walk the way the Ring turns and you go round faster than the floor, so you weigh more. Walk against it and you weigh less. At a run you can feel it in your knees.</p>`),
   ] });
 }
 
@@ -85,38 +72,38 @@ function crooked(foot, K) {
   return out;
 }
 
+// The keys of the walk; and five people on the floor, at one scale, with what the walk's own core says the floor pushes back with.
 function paces(foot, K) {
-  const out = [], x0 = 560, y0 = 206, ks = 5600, P = foot.paces, X = (v) => x0 + v * 50, H = 66;
-  out.push(text(330, 104, 'what a scale would say', { size: 9.8, c: C.ink }), stroke(line([[330, y0], [820, y0]]), { w: 0.7, c: C.soft, dash: '5 3.2' }), text(820, y0 + 14, 'standing still', { size: 9, anchor: 'end' }));
-  const law = []; for (let v = -4.4; v <= 4.4; v += 0.2) law.push([X(v), y0 - (((K.spin * K.floor + v) ** 2 / K.floor / K.G0) / ((K.spin * K.floor) ** 2 / K.floor / K.G0) - 1) * 1900]);
-  out.push(stroke(curve(law), { w: 1.4, c: C.path }));
-  for (const [q, name, a, dy] of [[P.runAgainst, 'running against the spin', 'start', 14], [P.walkAgainst, 'walking against it', 'start', 15], [P.walkWith, 'walking with it', 'end', -8], [P.runWith, 'running with it', 'end', -6]]) {
-    const x = X(q.v), y = y0 - (q.g / P.still.g - 1) * 1900, up = q.g > 1, pct = `${up ? '+' : '−'}${Math.abs((q.g / P.still.g - 1) * 100).toFixed(1)} %`;
-    out.push(dot(x, y, 3.3, C.night), dot(x, y, 2.1, C.ink), text(x + (a === 'start' ? 9 : -9), y + dy, name, { size: 9.2, c: C.ink, anchor: a }), text(x + (a === 'start' ? 9 : -9), y + dy + (dy < 0 ? -11 : 11), pct, { size: 8.6, face: 'mono', anchor: a }));
+  const out = [], y0 = lineOf({ h: 0 })(0), P = foot.paces, tall = 128;
+  [['W', 'on'], ['S', 'back'], ['A', 'aside'], ['D', 'aside'], ['Shift', 'run'], ['Space', 'jump'], ['E', 'lift, hatch'], ['F', 'drop a ball'], ['G', 'throw one']].reduce((x, [k, does]) => { const w = Math.max(28, k.length * 7 + 15), wide = Math.max(w, does.length * 5.1); out.push(keycap(x + w / 2, 196, k, { h: 28, w, size: 13 }), text(x, 226, does, { size: 10.6 })); return x + wide + 15; }, 44);
+  out.push(text(546, 200, 'The arrows, or the mouse, turn you.', { size: 10.6 }));
+  const five = [[P.runAgainst, 112, 'run', true, 'running against it'], [P.walkAgainst, 272, 'walk', true, 'walking against it'], [P.still, 432, 'stand', false, 'standing'], [P.walkWith, 592, 'walk', false, 'walking with it'], [P.runWith, 752, 'run', false, 'running with it']];
+  for (const [q, x, pose, flip, name] of five) {
+    const d = (q.g / P.still.g - 1) * 100, still = q === P.still; out.push(person(x, y0 - 2, tall, { pose, flip, c: still ? '#fff' : C.ink }));
+    out.push(text(x, y0 - tall - 38, still ? 'nothing' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} %`, { size: 27, face: 'title', c: '#fff', anchor: 'middle' }), text(x, y0 - tall - 20, name, { size: 11, c: C.ink, anchor: 'middle' }), still ? '' : text(x, y0 + 20, `${Math.abs(q.v).toFixed(1)} m/s`, { size: 9.6, face: 'mono', anchor: 'middle' }));
   }
-  return out.join('');
+  out.push(glow(line([[330, 268], [520, 268]]), { w: 1.2, c: C.ring, reach: 6 }), fill(line([[532, 268], [518, 263], [518, 273]], true), { c: C.ring }), text(320, 272, 'the way the floor is going, and you on it', { size: 11, c: C.ink, anchor: 'end' }));
+  return out;
 }
 
-// The floor unrolled between spoke 1 and spoke 2: everything solid on it, from the core's own list
-function plan(foot, K) {
-  const seg = (TAU * K.floor) / RING.spokes, x0 = 44, w = 776, k = w / (seg + 300), y0 = 398, X = (s) => x0 + (s + 150) * k, Y = (c) => y0 + c * k, out = [], H = RING.width / 2;
-  out.push(fill(line([[X(-150), Y(-H)], [X(seg + 150), Y(-H)], [X(seg + 150), Y(H)], [X(-150), Y(H)]], true), { c: '#9fd6a8', o: 0.055 }));
-  let blocks = '', parapets = '', posts = '', walls = '';
-  const turn = TAU * K.floor;
-  for (const [kind, s0, half, c0, c1] of foot.boxes) {
-    let s = s0; while (s > turn - 160) s -= turn; if (s + half < -150 || s - half > seg + 150) continue;
-    const r = `M${n(X(Math.max(-150, s - half)), 1)} ${n(Y(c0), 1)}H${n(X(Math.min(seg + 150, s + half)), 1)}V${n(Y(c1), 1)}H${n(X(Math.max(-150, s - half)), 1)}Z`;
-    if (kind === 0) blocks += r; else if (kind === 1) parapets += r; else if (kind === 4 || kind === 5) walls += r; else posts += r;
+// The lift's way as the stars see it: down the spoke at its own pace while the spoke goes round. The cars are drawn large, a rider in
+// each standing as the core says they feel the pull: along it, whichever way it comes.
+function ride(R, K) {
+  const out = [], cx = 560, cy = 282, k = 236 / K.floor, at = (m) => polar(cx, cy, m.liftR * k, K.spin * m.t - 0.45), T = R[R.length - 1].t;
+  out.push(fill(arc(cx, cy, K.floor * k + 5, 0, TAU) + arc(cx, cy, RING.rim * k, 0, TAU), { c: C.ring, o: 0.08, rule: 'evenodd' }), stroke(arc(cx, cy, RING.rim * k, 0, TAU), { w: 0.5, o: 0.6 }), glow(arc(cx, cy, K.floor * k, 0, TAU), { w: 1.6, c: C.ring, reach: 11 }), el('circle', { cx, cy, r: RING.hub * k, fill: '#0c1420', stroke: C.ink, 'stroke-width': 0.8 }));
+  out.push(glow(line(thin(R.map(at), 0.04)), { w: 1.7, c: C.path, reach: 9 }));
+  for (let t = 10; t < T; t += 10) out.push(dot(...at(R.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a))), 1.1, C.ink));
+  // the spoke itself where it stood as they set out, and as they stepped off
+  for (const [t, o] of [[0, 0.35], [T, 0.8]]) { const a = K.spin * t - 0.45; out.push(stroke(line([polar(cx, cy, RING.collar.r * k, a), polar(cx, cy, K.floor * k, a)]), { w: 1.1, o, dash: t ? undefined : '4 3' })); }
+  for (const t of [60, 120, 180, 240, 300]) {
+    const m = R.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)), [x, y] = at(m), a = K.spin * m.t - 0.45, o = [Math.sin(a), -Math.cos(a)], s = [Math.cos(a), Math.sin(a)], h = 21;
+    const corner = (i, j) => [x + s[0] * i * h + o[0] * j * h, y + s[1] * i * h + o[1] * j * h], box = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+    // the pull they feel, along the spin and outward; they stand along it, head the other way
+    const pull = [m.feltS * s[0] - m.feltH * o[0], m.feltS * s[1] - m.feltH * o[1]], L = Math.hypot(...pull), lean = (Math.atan2(-pull[0] / L, pull[1] / L) * 180) / Math.PI, off = (Math.atan2(Math.abs(m.feltS), -m.feltH) * 180) / Math.PI, feet = corner(Math.sign(m.feltS) * Math.min(0.7, Math.tan((off * Math.PI) / 180) * 0.5), 0.94);
+    out.push(fill(line(box, true), { c: '#0b1420' }), stroke(line(box, true), { w: 1.1 }), stroke(line([corner(-1, 1), corner(1, 1)]), { w: 2.6, c: '#fff' }), person(feet[0], feet[1], 33, { lean, c: '#ffd9a8' }));
+    const lab = polar(x, y, 0, 0), out9 = m.liftR * k > 150 ? -1 : 1, q = [x + o[0] * out9 * 40, y + o[1] * out9 * 40], an = q[0] > x + 8 ? 'start' : q[0] < x - 8 ? 'end' : 'middle'; out.push(text(q[0], q[1], `${(t / 60).toFixed(0)} min`, { size: 11, c: '#fff', anchor: an }), text(q[0], q[1] + 13.4, `${m.g.toFixed(2)} g, ${off.toFixed(0)}° over`, { size: 10, face: 'mono', c: C.ink, anchor: an }));
   }
-  out.push(fill(line([[X(-150), Y(-30)], [X(seg + 150), Y(-30)], [X(seg + 150), Y(30)], [X(-150), Y(30)]], true), { c: C.path, o: 0.2 }));
-  const a = RING.deck.angle * (Math.PI / 180) * K.floor, h = RING.deck.arc / 2;
-  out.push(fill(line([[X(a - h), Y(-H)], [X(a + h), Y(-H)], [X(a + h), Y(H)], [X(a - h), Y(H)]], true), { c: C.night }), fill(line([[X(a - h), Y(-H)], [X(a + h), Y(-H)], [X(a + h), Y(H)], [X(a - h), Y(H)]], true), { c: C.ring, o: 0.12 }));
-  out.push(fill(blocks, { c: '#dfe7ee', o: 0.34 }), stroke(blocks, { w: 0.25, c: '#dfe7ee', o: 0.8 }), fill(parapets, { c: C.path, o: 0.7 }), fill(posts, { c: C.ink }), fill(walls, { c: C.ink, o: 0.8 }));
-  out.push(stroke(line([[X(-150), Y(-H)], [X(seg + 150), Y(-H)]]) + line([[X(-150), Y(H)], [X(seg + 150), Y(H)]]), { w: 0.9 }));
-  for (let p = 0; p < RING.deck.pads; p++) out.push(ringAt(X(a + (p - 1) * RING.deck.padSpacing), Y(0), RING.deck.padRadius * k, { w: 0.7, c: C.ink }));
-  const lab = (s, t, an = 'middle') => out.push(text(X(s), Y(-H) - 7, t, { size: 9.2, c: C.ink, anchor: an }));
-  lab(0, 'spoke 1', 'start'); lab(seg, 'spoke 2', 'end'); lab(a, 'the flight deck'); out.push(text(X(1300), Y(-H) - 7, 'town, and a canal down the middle', { size: 9.2, anchor: 'middle' }), dim([X(3700), Y(H) + 9], [X(4700), Y(H) + 9], '1 km', { size: 8.2 }));
-  return out.join('');
+  return out;
 }
 
 // ---- the country: once as the hub sees it, bent round into the wheel, and once unrolled ----------------------------
