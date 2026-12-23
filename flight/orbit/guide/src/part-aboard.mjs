@@ -14,7 +14,7 @@ export default function aboard(book, { F, E, K }) {
   book.part('Aboard');
   const R = F.ride, foot = F.foot, FLOOR = { ring: K.floor, span: RING.deck.arc }, bottom = R[R.length - 1];
   book.page({ id: 'aboard', title: 'Aboard', plate: 'floor', at: 'left:46pt;top:40pt', where: FLOOR, now: ['on the floor', '1.4 m/s', '1.00 g'], alt: 'On the Ring’s floor, looking spinward: the ground rises ahead and closes overhead',
-    body: words(50, 104, 250, `<p>${key('Enter')}, once you are docked. The hatch opens on a room where you weigh as much as a cat. A lift takes you down five kilometres, though it never feels like down for long, and lets you out into a street.</p>`) });
+    body: words(50, 104, 250, `<p>${key('Enter')}, once you are docked. The hatch opens on a room where you weigh less than a cat. A lift takes you down five kilometres, and lets you out beside a canal, in a street that climbs away in both directions until it is overhead.</p>`) });
 
   // ---- the ride
   const y0 = lineOf(FLOOR), xs = 600, top = 62, foot0 = y0(xs), kr = (foot0 - top) / (K.floor - 0), Y = (r) => top + r * kr, A = [];
@@ -37,6 +37,9 @@ export default function aboard(book, { F, E, K }) {
     words(44, 96, 236, `<p>Five and a half minutes, hub to floor. You gain weight all the way, and all the way something leans on you from the side.</p><p>The lift is going down, but it is also being swept round, and faster the further out it gets. The wall has to speed you up. That is the push. The car goes at ${cite('16.9 m/s', 'the speed that holds it to 1.5 m/s², 16.9 m/s')} to keep it bearable.</p>`),
     words(300, 96, 200, `<p>The blue lines are a weight on a string, held up in the car: which way it hangs, and how heavy it is in your hand. Near the hub it hangs nearer sideways than down.</p>`),
   ] });
+
+  book.page({ id: 'window', title: 'The window', plate: 'lift', at: 'left:46pt;top:40pt', quietly: true, where: FLOOR, alt: 'From the lift’s car, the Ring’s floor two kilometres below',
+    body: words(50, 104, 236, `<p>The car has a window. Two kilometres to go, and you can already see that the ground runs uphill both ways.</p>`) });
 
   // ---- nothing falls straight
   book.page({ id: 'crooked', title: 'Nothing falls straight', where: FLOOR, now: ['in the lobby', '4.4 m/s', '0.03 g'], draw: art(crooked(foot, K), 'One leap in the hub’s lobby, seen from the lobby and from outside it'), body: [

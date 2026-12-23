@@ -1,7 +1,7 @@
 // part-home.mjs: the way back. Asking to go home; the ground under it on the real map; the entry's corridor; how a bank is a
 // steering wheel; the last two hundred kilometres; the last eight; and what stops a flight, or stops it starting. MIT.
 
-import { art, clock, key, metres, number, see, state, steps, table, thousands, words } from './book.mjs';
+import { art, clock, key, metres, number, say, see, state, steps, table, thousands, words } from './book.mjs';
 import { axisX, axisY, frame, limit, mark, thin, under } from './chart.mjs';
 import { cite } from './facts.mjs';
 import { flatCoasts, flatLakes } from './geo.mjs';
@@ -15,7 +15,7 @@ export default function home(book, { F, E, K, air, panels }) {
   book.part('Home');
   const H = F.loop.home, HOT = { h: E.hottest.alt };
   book.page({ id: 'home', title: 'Home', plate: 'entry', at: 'left:46pt;top:40pt', where: HOT, now: state(E.hottest), alt: 'The craft in the entry, the air glowing round it',
-    body: words(50, 104, 236, `<p>You are carrying the energy that took twenty-five tonnes of propellant to give you, and you have four tonnes left. So you will hand it to the air instead. All you need is to hit the air at the right angle, belly first, half a world early.</p>`) });
+    body: words(50, 104, 236, `<p>It took ${say((K.prop0 - E.orbit.prop) / 1000)} tonnes of propellant to get you up to this speed, and you have ${say(E.letgo.prop / 1000)} left. So you will hand it to the air instead. All you need is to hit the air at the right angle, belly first, half a world early.</p>`) });
 
   // ---- the ground under it
   const box = [-180, 180, -52, 62], k = 776 / 360, x0 = 44, y0 = 196, X = (lo) => x0 + (lo + 180) * k, Y = (la) => y0 + (box[3] - la) * k, M = [];
@@ -79,6 +79,7 @@ export default function home(book, { F, E, K, air, panels }) {
   ] });
 
   // ---- final
+  book.page({ id: 'short', title: 'Short final', plate: 'final', at: 'left:46pt;top:40pt', quietly: true, where: { h: 45 }, now: state(F.loop.home.find((m) => m.ret.phase >= 7 && m.alt < 45)), alt: 'The craft a few seconds from runway 17C before sunrise', body: [] });
   if (panels?.final) book.page({ id: 'final', title: 'Seventeen Centre', where: { h: panels.final.s.alt }, now: state(panels.final.s), draw: art(finalApproach(F, E, K, panels.final), 'The last eight kilometres, and the display that flies them'), body: [
     steps(44, 96, 250, [
       `${key('Space')} On long final, when it is lit and level. She is flying at ${E.approach.tas.toFixed(0)} m/s and wants to stay there.`,

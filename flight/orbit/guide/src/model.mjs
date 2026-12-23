@@ -24,7 +24,7 @@ export function heights(S, step = 0.25) {
     const q = [[x, z], [x + dx, z], [x + dx, z + dz], [x, z + dz]], h = q.map(([a, b]) => S.topY(a, b)), lo = Math.min(...h), hi = Math.max(...h);
     for (let c = Math.ceil(lo / step) * step; c < hi; c += step) {
       const p = [];
-      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if ((h[i] > c) !== (h[j] > c)) { const t = (c - h[i]) / (h[j] - h[i]); p.push([q[i][0] + (q[j][0] - q[i][0]) * t, c, q[i][1] + (q[j][1] - q[i][1]) * t]); } }
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if ((h[i] > c) !== (h[j] > c)) { let lo2 = 0, hi2 = 1; const at = (t) => [q[i][0] + (q[j][0] - q[i][0]) * t, q[i][1] + (q[j][1] - q[i][1]) * t]; for (let s = 0; s < 14; s++) { const t = (lo2 + hi2) / 2; if ((S.topY(...at(t)) > c) === (h[i] > c)) lo2 = t; else hi2 = t; } const [a, b] = at((lo2 + hi2) / 2); p.push([a, c, b]); } }   // the skin itself is asked, not a straight line between two places on it
       for (let i = 0; i + 1 < p.length; i += 2) for (const s of [1, -1]) out.push([p[i], p[i + 1]].map(([a, b, d]) => [a, b, d * s]));
     }
   }

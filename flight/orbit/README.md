@@ -1258,9 +1258,14 @@ whether a change moved anything (`INVARIANTS.md`, O16).
 The core is deterministic: the same inputs give the same state, and the tests check it by a hash of the
 state. Native and WebAssembly runs agree to the digits printed above, not bit for bit.
 
-The guide, a PDF for whoever comes to the sketch cold (`guide/`): `node flight/orbit/guide/build-guide.mjs`
-opens the built page in Chrome, Chromium or Edge over the DevTools protocol, takes its screenshots there
-and prints `guide/guide.html` to `guide/out/Runway-to-Ring-guide.pdf`; a quarter to half an hour in
-software GL. `--list` names the screenshots, `--only` retakes some, `--skip-shots` only prints. `guide/out/`
-is not committed. `node --test flight/orbit/guide/build-guide.test.mjs` holds the guide's figures and the
-tool's screenshots to each other.
+The flight manual, a PDF (`guide/`): `node flight/orbit/guide/build-guide.mjs` flies the core for its numbers,
+reads the instruments off the built page, takes its photographs through the page's own windows in Chrome, Chromium
+or Edge, draws the rest from the craft's and the Ring's geometry, and prints
+`guide/out/Runway-to-Ring-manual.pdf`, 12 by 8 inches, for a screen or a printer. The first run takes a quarter of
+an hour in software GL, for the photographs; after that only what has changed is made again, and a change of words is
+seconds (`--keep`). `--list` names the pages and the photographs, `--plates name,name` retakes some, `--gpu` uses the
+graphics card. A page with a word out of place, a reference to nowhere or a number the repository does not hold is not
+printed. `guide/out/` is not committed, and neither are the typefaces: `npm ci` in `guide/`, which the first run does,
+fetches them at pinned versions (`docs/provenance.md`, 1h, "The guide"). `node --test
+flight/orbit/guide/build-guide.test.mjs` holds the manual's numbers to the core and this file, its keys to
+`web/src/input.js`, and its drawings to the geometry they are drawn from.

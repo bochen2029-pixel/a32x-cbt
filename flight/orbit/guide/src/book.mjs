@@ -15,7 +15,7 @@ export const clock = (t) => { const s = Math.round(t - 20), a = Math.abs(s), h =
 export const metres = (m, d) => { const a = Math.abs(m); return a >= 99950 ? `${(m / 1000).toFixed(d ?? 0)} km` : a >= 9995 ? `${(m / 1000).toFixed(d ?? 1)} km` : a >= 1000 ? `${thousands(Math.round(m))} m` : `${Math.round(m)} m`; };
 export const thousands = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** A small whole number in words, for a sentence: 32 is thirty-two. */
-export const say = (v) => { const n9 = Math.round(v), ones = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], tens = [, , 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']; if (n9 < 0 || n9 > 99) throw new Error(`${v} is not for words`); return n9 < 20 ? ones[n9] : tens[Math.floor(n9 / 10)] + (n9 % 10 ? `-${ones[n9 % 10]}` : ''); };
+export const say = (v) => { const n9 = Math.round(v), ones = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], tens = [, , 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']; if (!(n9 >= 0 && n9 <= 99)) throw new Error(`${v} is not for words`); return n9 < 20 ? ones[n9] : tens[Math.floor(n9 / 10)] + (n9 % 10 ? `-${ones[n9 % 10]}` : ''); };
 const speed = (v) => (v >= 1000 ? `${(v / 1000).toFixed(2)} km/s` : `${v.toFixed(0)} m/s`);
 /** A moment of the flight as the strip gives it. */
 export const state = (m, { v } = {}) => [clock(m.t), metres(Math.max(0, m.alt - 3)), speed(v ?? (m.alt > 80000 ? m.vorb : m.tas)), `${m.g.toFixed(2)} g`];
@@ -49,6 +49,12 @@ function heavens(p, air) {
   }
   out.push(glow(d, { w: 0.8, c: tone, reach: k > 0.5 ? 4 : 8, light: k > 0.5 ? 0.7 : 1 }));
   return svg(PAGE.w, PAGE.h, [el('defs', {}, defs.join('')), out.join('')]);
+}
+
+// Night let in at the corner a photograph's words stand in. The photograph itself is left alone.
+function dusk(p) {
+  const x = Number(/left:\s*([\d.]+)/.exec(p.at ?? '')?.[1] ?? 0) > 400 ? PAGE.w : 0, id = `d-${p.id}`;
+  return svg(PAGE.w, PAGE.h, [el('defs', {}, `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x}" cy="0" r="1" gradientTransform="translate(${x} 0) scale(560 400) translate(${-x} 0)"><stop offset="0" stop-color="#04060a" stop-opacity="${p.dusk ?? 0.72}"/><stop offset=".55" stop-color="#04060a" stop-opacity="${n((p.dusk ?? 0.72) * 0.62)}"/><stop offset="1" stop-color="#04060a" stop-opacity="0"/></radialGradient>`), el('rect', { x: 0, y: 0, width: PAGE.w, height: PAGE.h, fill: `url(#${id})` })]);
 }
 
 // What stands on the line: the part and the page at the left, the flight's state at the right.
@@ -95,6 +101,7 @@ export class Book {
       if (p.plate) layers.push(`<img class="plate" src="${plates(p.plate)}" data-plate="${p.plate}" alt="${esc(p.alt ?? p.title)}">`);
       else if (!p.bare) layers.push(heavens(p, this.air));
       if (p.shade) layers.push(p.shade);
+      else if (p.plate && p.title && p.id !== 'cover') layers.push(dusk(p));   // the sky a little darker behind the words
       layers.push(...[].concat(p.draw));
       const head = p.title ? `<${p.level ?? (p.plate ? 'h1' : 'h2')}${p.at ? ` style="${p.at}"` : ''}>${p.titleHtml ?? esc(p.title)}</${p.level ?? (p.plate ? 'h1' : 'h2')}>` : '';
       return `<section class="page ${p.kind}${!p.plate && !p.bare && overhead(p.where, this.air) > 0.5 ? ' day' : ''}" id="${p.id}" data-title="${esc(p.title ?? p.id)}">${layers.join('')}${head}${[].concat(p.body).join('')}${p.strip === false ? '' : strip(p, i + 1)}</section>`;

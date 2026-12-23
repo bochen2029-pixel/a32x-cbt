@@ -66,6 +66,8 @@ export default function climb(book, { F, E, K, air }) {
   ] });
 
   // ---- Mach 1
+  book.page({ id: 'through', title: 'Through', plate: 'mach1', at: 'left:46pt;top:40pt', quietly: true, where: { h: E.mach1.alt }, now: state(E.mach1), alt: 'The craft going through Mach 1 as the Sun goes down',
+    body: words(50, 104, 236, `<p>Seventy-nine seconds from the brakes. The horizon has just begun to bend.</p>`) });
   book.page({ id: 'mach1', title: 'Mach 1 comes down to meet you', short: 'Mach 1', where: { h: E.mach1.alt }, now: state(E.mach1), draw: art(mach({ T, E, air }), 'The sound the craft has made, below, at and above its speed; and the speed of sound against height'), body: [
     words(44, 98, 236, `<p>Sound travels at the speed the air’s molecules already have, so it goes with the temperature and nothing else. As you climb, the air grows colder and the barrier gets lower. You reach it at ${E.mach1.tas.toFixed(0)} m/s, which would not have been enough on the runway.</p>`),
     words(584, 384, 236, `<h3>What to expect</h3><p>A rumble, a thump, and you are through. From here you leave your own noise behind you. Whoever is underneath hears you only once you have gone.</p>`),
@@ -187,7 +189,7 @@ function end2end(book, { F, E }) {
     if (Math.round((E.interface.t - E.orbit.t) / 60) !== 66) throw new Error('the words say sixty-six minutes of weighing nothing, and the flight does not');
     if (p === 1) out.push(text(180, 474, 'for sixty-six minutes you weigh nothing', { size: 9.4, c: C.ink }));
     if (p === 0) out.push(text(X(E.orbit.t) + 9, 474, 'what you weigh', { size: 9.4, c: C.ink }), text(X(0) - 5, G(1) + 3, '1 g', { size: 7.8, face: 'mono', anchor: 'end' }));
-    book.page({ id: `end${p + 1}`, title: titles[p], short: p ? titles[p] : 'End to end, four pages', quietly: p > 0, where: { h: Math.max(0, mid.alt) }, now: state(mid), draw: art(out, 'The whole flight by the clock: height, the land beneath, and weight'), body: words(p ? 44 : 566, p ? 92 : 38, p ? 300 : 254, p ? notes[p] : notes[p].replace('<p>', '<p class="fine">')) });
+    book.page({ id: `end${p + 1}`, title: titles[p], short: p ? titles[p] : 'End to end, four pages', quietly: p > 0, where: { h: Math.max(0, mid.alt) }, now: state(mid), draw: art(out, 'The whole flight by the clock: height, the land beneath, and weight'), body: words(p ? 44 : 566, p === 0 ? 38 : p === 1 ? 190 : 126, p ? 300 : 254, p ? notes[p] : notes[p].replace('<p>', '<p class="fine">')) });
   }
 }
 const near = (T, t) => { let lo = 0, hi = T.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m].t <= t) lo = m; else hi = m; } return Math.abs(T[lo].t - t) < Math.abs(T[hi].t - t) ? T[lo] : T[hi]; };

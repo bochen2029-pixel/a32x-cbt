@@ -110,7 +110,7 @@ export function drawn(m, view, { k, at: [x0, y0], res = 6, crease = 26, bias = 0
     const [[t, a, b], [s, c, d]] = list, same = m.weld[a] === m.weld[c] ? [c, d] : [d, c];
     if (dot(faceOf(t), faceOf(s)) > sharp) continue;
     if (dot(norOf(a), norOf(same[0])) > sharp && dot(norOf(b), norOf(same[1])) > sharp) continue;   // one smooth surface, coarsely cut
-    if (!inside && dot(faceOf(t), F) <= 0 && dot(faceOf(s), F) <= 0) continue;
+    if (!inside && !hidden && dot(faceOf(t), F) <= 0 && dot(faceOf(s), F) <= 0) continue;   // on the far side of it
     put(segs.edges, V(a), V(b));
   }
   // an edge with one face: a seam, or a place where a neighbour's edge is cut in two and this one is not

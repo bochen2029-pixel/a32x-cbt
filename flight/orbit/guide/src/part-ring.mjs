@@ -78,6 +78,9 @@ export default function ring(book, { F, E, K, panels, open = false }) {
     words(610, 404, 210, `<p>Green is inside what the latches take. Amber is outside. When everything is green, keep your hands still.</p>`),
   ] });
 
+  book.page({ id: 'caught', title: 'Caught', plate: 'docked', at: 'left:46pt;top:40pt', quietly: true, where: { h: 500000 }, now: state(E.docked), alt: 'The craft docked at the hub of the Ring, turning with it',
+    body: words(50, 104, 246, `<p>The latches take the head of the probe and draw you in over ${say(K.dock.DRAW_S)} seconds. You are part of the wheel now. ${key('Enter')} goes aboard; ${key('P')} lets go.</p>`) });
+
   // ---- the deck
   book.page({ id: 'deck', title: 'The flight deck', where: FLOOR, now: ['on the deck', `${floorV.toFixed(1)} m/s`, '1.00 g'], draw: art(deckPlan(K, panels, open), 'The flight deck in plan, to scale'), body: deckWords(K, open) });
 
@@ -109,6 +112,8 @@ export default function ring(book, { F, E, K, panels, open = false }) {
     ]),
     words(44, 336, 330, `<h3>Getting off again</h3><p>Open the throttle and she lifts. Or press ${key('7')}: the crew goes straight up for ${(E.away.t - E.lift.t).toFixed(0)} seconds, out through the gap, and stops at the hold point ${(E.held.t - E.lift.t).toFixed(0)} seconds later. It costs ${(E.lift.prop - E.held.prop).toFixed(0)} kg. From there ${key('R')} takes you home.</p>`),
   ] });
+  book.page({ id: 'down', title: 'Down', plate: 'pad', at: 'left:46pt;top:40pt', quietly: true, where: FLOOR, now: [clock(E.pad.t), 'on the pad', '1.00 g'], alt: 'The craft standing on its pad on the flight deck',
+    body: words(50, 104, 246, `<p>The crew put her down at ${E.pad.deck.tdSink.toFixed(2)} metres a second, ${E.pad.deck.tdOff < 1 ? 'less than a metre' : `${E.pad.deck.tdOff.toFixed(1)} metres`} from the middle of the pad. She weighs what she weighed in Texas, less what she has burnt, and the stars go round her once in ${say(Math.floor(period / 60))} minutes and ${say(period % 60)} seconds.</p>`) });
 }
 
 // ---- the drawings -----------------------------------------------------------------------------------------

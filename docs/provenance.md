@@ -457,12 +457,26 @@ method, and Abacus is run, not shipped.
 
 #### The guide
 
-`flight/orbit/guide/` (`guide.html`, `build-guide.mjs`) is ours, MIT: a guide to the sketch, printed to a
-PDF from screenshots of the built page. Neither the screenshots nor the PDF is committed (`guide/out/`). It
-drives Chrome, Chromium or Edge with this repository's own DevTools driver (`app/tools/chrome.mjs`) and
-fetches nothing. Its type is named, not shipped: Charter or Cambria (Caladea where neither is installed),
-Inter and JetBrains Mono, as the printing machine has them; the PDF embeds subsets of those it finds, each
-under its own licence (Caladea Apache-2.0; Inter and JetBrains Mono the SIL Open Font License).
+`flight/orbit/guide/` is ours, MIT: the flight manual, a PDF printed by `build-guide.mjs` from `src/`. Its drawings
+are made by code from the core's runs, its headers and the page's own geometry; its instruments are read off the
+built page's canvases as they are drawn; its photographs are the built page's own pictures. None of them, nor the
+PDF, is committed (`guide/out/`). It drives Chrome, Chromium or Edge with this repository's own DevTools driver
+(`app/tools/chrome.mjs`). The one thing it fetches is its typefaces, once, by `npm ci` in `guide/`, at the exact
+versions in `guide/package.json`: they are not committed, and the PDF embeds subsets of them, which their licence
+allows. A test holds each to its row here, its version and its licence file.
+
+| typeface | package | licence | what for |
+|---|---|---|---|
+| Encode Sans Expanded, by the Encode Project Authors (Reserved Font Name "Encode Sans") | `@fontsource/encode-sans-expanded` 5.3.1 | SIL OFL 1.1 | titles and large numbers |
+| Encode Sans, by the same | `@fontsource/encode-sans` 5.3.1 | SIL OFL 1.1 | the words |
+| Encode Sans Semi Condensed, by the same | `@fontsource/encode-sans-semi-condensed` 5.3.1 | SIL OFL 1.1 | the names on the drawings |
+| B612, by the B612 Project Authors | `@fontsource/b612` 5.3.1 | SIL OFL 1.1 | what the instruments say |
+| JetBrains Mono, by the JetBrains Mono Project Authors | `@fontsource/jetbrains-mono` 5.3.1 | SIL OFL 1.1 | what the screen and a file say in columns, and Greek |
+| B612 Mono, by the B612 Project Authors | `@fontsource/b612-mono` 5.3.1 | SIL OFL 1.1 | the three proofs of the manual's language only (`guide/proofs/`); not in the manual |
+
+Methods it uses, implemented and not ported: Ramer's, Douglas and Peucker's thinning of a line; Catmull and Rom's
+spline; a depth buffer for hidden lines. The coastlines are the page's own (Natural Earth, above), the airfield's
+runways `flight/web`'s (1f). No name, emblem, layout or quotation in it is taken from any film, game, agency or maker.
 
 The drive, 2,000 s of specific impulse at 1.2 times the take-off weight, is the sketch's one fiction,
 and its README says so. The coastlines are real; the land's colours and the clouds are not. Nothing
