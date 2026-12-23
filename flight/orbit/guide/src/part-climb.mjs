@@ -76,8 +76,14 @@ export default function climb(book, { F, E, K, air, model }) {
     body: words(50, 104, 236, `<p>Seventy-nine seconds from the brakes. The horizon has just begun to bend.</p>`) });
   book.page({ id: 'mach1', title: 'Mach 1 comes down to meet you', short: 'Mach 1', where: { h: E.mach1.alt }, now: state(E.mach1), draw: art(mach({ T, E, air }), 'The sound the craft has made, below, at and above its speed; and the speed of sound against height'), body: [
     words(44, 98, 236, `<p>Sound travels at the speed the air’s molecules already have, so it goes with the temperature and nothing else. As you climb, the air grows colder and the barrier gets lower. You reach it at ${E.mach1.tas.toFixed(0)} m/s, which would not have been enough on the runway.</p>`),
-    words(584, 400, 236, `<h3>What to expect</h3><p>A rumble, a thump, and you are through. From here you leave your own noise behind you. Whoever is underneath hears you only once you have gone.</p>`),
+    words(584, 400, 236, `<h3>What to expect</h3><p>${F.boom ? shaking(F.boom) : 'A rumble,'} a thump, and you are through. From here on you leave your own noise behind you.</p>`),
   ] });
+
+  // ---- who hears it
+  if (F.boom) { const H = heard(F.boom); book.page({ id: 'heard', title: 'Nobody at the airfield hears it', short: 'Who hears it', where: { h: H.first.alt }, now: state(H.first), draw: art(H.art, 'Where the shocks come down: the climb, and the way from it to the ground, to scale'), body: [
+    words(44, 92, 372, `<p>You are climbing too steeply. The shocks run out square to the cone, and while the nose is so high they run up and ahead. All the way from Mach 1 to Mach ${H.first.mach.toFixed(1)}, none of them comes down.</p>`),
+    words(448, 92, 372, `<p>The first that do leave you ${(H.first.alt / 1000).toFixed(0)} kilometres up. They are ${say((H.loud.boom.groundT - H.loud.t) / 60)} minutes on the way, and the loudest comes down ${(H.loud.far / 1000).toFixed(0)} kilometres from the runway, on people who have never heard of you. By then you are ${(H.when.alt / 1000).toFixed(0)} kilometres up.</p>`),
+  ] }); }
 
   // ---- above the air
   book.page({ id: 'above', title: 'Above the air', plate: 'above', at: 'left:46pt;top:40pt', where: { h: 124400 }, now: state(T.find((m) => m.t >= 330)), alt: 'The craft at 124 km, nose up, the Sun behind it',
@@ -134,6 +140,30 @@ function mach({ T, E, air }) {
   out.push(spark(...p, { r: 2.4, reach: 8 }), text(f.X(air.sound(1200)) + 6, f.Y(1.2) + 3, 'sound', { size: 9.2, c: C.ink }), text(f.X(236), f.Y(1.5), 'you', { size: 9.2, c: C.ink, anchor: 'end' }));
   out.push(leader([p, [p[0] + 40, p[1] - 6], [p[0] + 52, p[1] - 6]], `${(E.mach1.alt / 1000).toFixed(1)} km`, { size: 9.4, sub: `${E.mach1.tas.toFixed(0)} m/s`, r: 0.1 }));
   return out;
+}
+
+// The shaking aboard, in words, from the core's own buffet: from where to where, and how hard.
+function shaking(B) {
+  const on = B.filter((q) => q.boom.buffet > 0.02), most = Math.max(...B.map((q) => q.boom.buffetG));
+  return `From Mach ${on[0].mach.toFixed(2)} she shakes, for ${say(Math.round((on[on.length - 1].t - on[0].t) / 5) * 5)} seconds and by ${most.toFixed(2)} g at the worst. Then`;
+}
+// Where the shocks of the climb reach the ground, by the core's own rays (orbit_boom.h): from where each left the craft to where it
+// lands, joined by a straight line though the ray itself bends a little; when it lands, and how hard.
+function heard(B) {
+  const down = B.filter((q) => q.far !== null && q.boom.groundDp > 1 && q.t < 262), first = down[0], loud = down.reduce((a, b) => (b.boom.groundDp > a.boom.groundDp ? b : a)), when = B.reduce((a, b) => (Math.abs(b.t - loud.boom.groundT) < Math.abs(a.t - loud.boom.groundT) ? b : a)), out = [];
+  const k = 3.55, x0 = 62, y0 = 470, Rk = (RE / 1000) * k, X = (m) => x0 + (m / 1000) * k, G = (x) => y0 + Rk - Math.sqrt(Rk ** 2 - (x - x0) ** 2), Y = (m, h) => G(X(m)) - (h / 1000) * k;
+  const ground = []; for (let x = 0; x <= PAGE.w; x += 24) ground.push([x, G(x)]);
+  const path = B.filter((q) => q.t <= 262).map((q) => [X(q.downrange), Y(q.downrange, q.alt)]), one = B.find((q) => q.mach >= 1), silent = B.filter((q) => q.mach >= 1 && q.t <= first.t);
+  for (const q of down) if (Math.abs((q.t - first.t) % 3) < 0.01) out.push(stroke(line([[X(q.downrange), Y(q.downrange, q.alt)], [X(q.far), G(X(q.far))]]), { w: q === loud || Math.abs(q.t - loud.t) < 1 ? 1 : 0.4, c: C.ink, o: q.t < 212 ? 0.85 : 0.42 }));
+  out.push(stroke(line(ground), { w: 0.9, c: C.soft }), stroke(line(thin(path, 0.05)), { w: 1.5, c: C.path }), glow(line(thin(silent.map((q) => [X(q.downrange), Y(q.downrange, q.alt)]), 0.05)), { w: 2, c: C.path, reach: 8 }));
+  const p1 = [X(one.downrange), Y(one.downrange, one.alt)], pf = [X(first.downrange), Y(first.downrange, first.alt)], pl = [X(loud.far), G(X(loud.far))];
+  out.push(dot(...p1, 2.4, C.ink), dot(...pf, 2.4, C.ink), spark(...pl, { r: 2.6, reach: 10 }));
+  out.push(text(p1[0] - 10, p1[1] - 2, 'Mach 1', { size: 9.8, c: C.ink, anchor: 'end' }), text(pf[0] - 10, pf[1] - 2, `Mach ${first.mach.toFixed(1)}`, { size: 9.8, c: C.ink, anchor: 'end' }), text(pf[0] - 10, pf[1] + 10, clock(first.t), { size: 8.4, face: 'mono', anchor: 'end' }));
+  out.push(text((p1[0] + pf[0]) / 2 + 22, (p1[1] + pf[1]) / 2 + 26, 'none of this', { size: 9.8, c: C.ink }), text((p1[0] + pf[0]) / 2 + 22, (p1[1] + pf[1]) / 2 + 38, 'comes down', { size: 9.8, c: C.ink }));
+  out.push(text(X(0), y0 + 17, 'the airfield: nothing', { size: 9.8, c: C.ink, anchor: 'middle' }), text(pl[0], pl[1] + 17, `${clock(loud.boom.groundT)}, ${loud.boom.groundDp.toFixed(0)} Pa`, { size: 9, face: 'mono', c: C.ink, anchor: 'middle' }), text(pl[0], pl[1] + 29, 'the loudest place', { size: 9.8, anchor: 'middle' }));
+  const later = down.filter((q) => q.t > 222); for (const q of [later[Math.floor(later.length / 2)], later[later.length - 1]]) { const x = X(q.far); out.push(dot(x, G(x), 1.6, C.soft), text(x, G(x) + 17, clock(q.boom.groundT), { size: 8.6, face: 'mono', anchor: 'middle' }), text(x, G(x) + 28, `${q.boom.groundDp.toFixed(0)} Pa`, { size: 8.4, face: 'mono', anchor: 'middle' })); }
+  out.push(dim([44, 186], [44 + 50 * k, 186], '50 km', { size: 8.6 }));
+  return { art: out, first, loud, when };
 }
 
 // The Earth from above the orbit's plane with the flight round it, one scale for both, among the stars: the coasts where

@@ -1,20 +1,23 @@
 // part-aboard.mjs: inside the Ring, on foot. The ride down a spoke; why nothing falls straight; what walking does to your
 // weight; the floor's plan. The walker, the ball and the plan are the walk's own core (orbit_walk.h). MIT.
 
-import { art, key, number, see, steps, table, thousands, words } from './book.mjs';
+import { art, key, number, say, see, steps, table, thousands, words } from './book.mjs';
 import { axisX, axisY, frame, mark, thin, under } from './chart.mjs';
 import { cite } from './facts.mjs';
 import { PAGE, lineOf } from './horizon.mjs';
 import { C, arc, cap, clip, curve, dim, dot, el, fill, glow, leader, line, n, polar, ringAt, spark, stroke, text } from './pen.mjs';
+import { chart } from './country.mjs';
 import { RING } from './ring-art.mjs';
 
 const TAU = 2 * Math.PI;
 
-export default function aboard(book, { F, E, K }) {
+export default function aboard(book, { F, E, K, land }) {
   book.part('Aboard');
   const R = F.ride, foot = F.foot, FLOOR = { ring: K.floor, span: RING.deck.arc }, bottom = R[R.length - 1];
   book.page({ id: 'aboard', title: 'Aboard', plate: 'floor', at: 'left:46pt;top:40pt', where: FLOOR, now: ['on the floor', '1.4 m/s', '1.00 g'], alt: 'On the Ring’s floor, looking spinward: the ground rises ahead and closes overhead',
     body: words(50, 104, 250, `<p>${key('Enter')}, once you are docked. The hatch opens on a room where you weigh less than a cat. A lift takes you down five kilometres, and lets you out beside a canal, in a street that climbs away in both directions until it is overhead.</p>`) });
+
+  if (land) maps(book, land, K, FLOOR);
 
   // ---- the ride
   const y0 = lineOf(FLOOR), xs = 600, top = 62, foot0 = y0(xs), kr = (foot0 - top) / (K.floor - 0), Y = (r) => top + r * kr, A = [];
@@ -114,4 +117,36 @@ function plan(foot, K) {
   const lab = (s, t, an = 'middle') => out.push(text(X(s), Y(-H) - 7, t, { size: 9.2, c: C.ink, anchor: an }));
   lab(0, 'spoke 1', 'start'); lab(seg, 'spoke 2', 'end'); lab(a, 'the flight deck'); out.push(text(X(1300), Y(-H) - 7, 'town, and a canal down the middle', { size: 9.2, anchor: 'middle' }), dim([X(3700), Y(H) + 9], [X(4700), Y(H) + 9], '1 km', { size: 8.2 }));
   return out.join('');
+}
+
+// ---- the country: once as the hub sees it, bent round into the wheel, and once unrolled ----------------------------
+function maps(book, A, K, FLOOR) {
+  const { G, L } = A, S = G.SPOKE_S, art1 = [], kr = 0.0428, cx = 576, cy = 268, R0 = K.floor * kr;
+  // the port's side of the floor is the outer edge: from the port it is the nearer, and so the larger circle
+  const T = (s, c) => { const a = s / K.floor, r = R0 - c * kr; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; }, inner = R0 - G.EDGE * kr;
+  art1.push(glow(arc(cx, cy, R0, 0, TAU), { w: 2 * G.EDGE * kr, c: C.ring, reach: 12, light: 0.5, core: null, o: 0.05 }), chart(A, T, { k: kr, bend: 60 }));
+  for (let i = 0; i < RING.spokes; i++) { const a = (i * S) / K.floor, p = polar(cx, cy, inner - 3, a), q = polar(cx, cy, inner - 13, a); art1.push(stroke(line([p, q]), { w: 0.7, c: C.soft })); const t = polar(cx, cy, inner - 21, a); art1.push(text(t[0], t[1] + 3, String(i + 1), { size: 8.4, face: 'mono', anchor: 'middle' })); }
+  G.REACHES.forEach((r, i) => { const a = ((i + 0.5) * S) / K.floor, [x, y] = polar(cx, cy, inner - 11, a), side = Math.sin(a) > 0; art1.push(text(x + (side ? -3 : 3), y + (Math.abs(Math.cos(a)) < 0.3 ? 4 : Math.cos(a) > 0 ? 10 : 0), r.name, { size: 13, face: 'title', c: '#fff', anchor: side ? 'end' : 'start' })); });
+  const pad = T(G.DECK_S, 0), out9 = polar(cx, cy, R0 + G.EDGE * kr + 8, G.DECK_S / K.floor);
+  art1.push(text(out9[0] + 4, out9[1] + 2, 'the flight deck', { size: 9.4, c: C.ink }), stroke(arc(cx, cy, inner - 62, -0.22, 0.2), { w: 0.6, c: C.soft }), fill(line([polar(cx, cy, inner - 65, 0.2), polar(cx, cy, inner - 59, 0.2), polar(cx, cy, inner - 62, 0.24)], true), { c: C.soft }), text(cx, cy - inner + 78, 'spinward', { size: 9, anchor: 'middle' }));
+  art1.push(dim([cx - 1000 * kr, cy + 62], [cx + 1000 * kr, cy + 62], '2 km', { size: 8.4 }));
+  book.page({ id: 'country', title: 'A country with no ends', where: FLOOR, draw: art(art1, 'The whole floor of the Ring as a map, bent round as it is seen from the hub: six reaches, one river, the towns lit'), body: [
+    `<div class="t" style="left:44pt;top:158pt;width:214pt"><p>The floor of the Ring, as it reads from the hub: like a dial. It is ${(G.ROUND / 1000).toFixed(1)} kilometres round and ${Math.round(2 * G.EDGE)} metres across, and if you set out along it after breakfast you will be back for dinner, from the other side.</p><p>One river runs the whole way round. It cannot run downhill for ever, so at the foot of each spoke a weir lifts it and lets it start again.</p></div>`,
+    number(44, 330, thousands(L.houses.length), '', `roofs, in two towns and ${say(new Set(A.villages.map((v) => v.name).filter((q) => !/^the /.test(q))).size)} villages`, { w: 100, kind: 'chosen' }), number(156, 330, String(L.bridges.length), '', 'bridges, and one river', { w: 100, kind: 'chosen' }),
+  ] });
+  // unrolled: three reaches to a page, walking spinward from spoke 1
+  const k = 776 / S, E9 = G.LAND + 12, tall = 2 * E9 * k, lakes = G.LAKES.filter((l) => !/pool/.test(l.name)), said = new Set();
+  [[0, 1, 2], [3, 4, 5]].forEach((three, p) => {
+    const D = [];
+    three.forEach((i, r) => {
+      const y0 = 91 + r * (tall + 5.5), s0 = i * S, U = (s, c) => [44 + (s - s0) * k, y0 + (c + E9) * k], id = `reach-${i}`, at9 = (s) => 44 + (s - s0) * k;
+      D.push(`<defs>${clip(id, `M44 ${n(y0 - 1)}h776v${n(tall + 2)}h-776Z`)}</defs><g clip-path="url(#${id})">${chart(A, U, { s0, s1: s0 + S, k, edge: E9 })}</g>`);
+      const name = (x, y, t, o) => D.push(text(x, y, t, { size: 8.8, ...o }).replace('<text', '<text stroke="#0c1712" stroke-width="2.2" stroke-opacity="0.75" paint-order="stroke"'));
+      D.push(text(52, y0 + 20, G.REACHES[i].name, { size: 14, face: 'title', c: '#fff' }).replace('<text', '<text stroke="#0c1712" stroke-width="2.6" stroke-opacity="0.8" paint-order="stroke"'));
+      for (const l of lakes) if (l.s >= s0 && l.s < s0 + S && l.a > 60 && !said.has(l.name + l.s)) { said.add(l.name + l.s); const [x, y] = U(l.s, l.c); if (l.a * k > 15) name(x, y + 3 + (l.name === 'the round basin' ? 30 : l.name === 'the basin' ? 34 : /Lake$/.test(l.name) ? 14 : 0), l.name, { c: '#a9d6f5', anchor: 'middle' }); }
+      for (const v of A.villages) if (v.s >= s0 && v.s < s0 + S && !lakes.some((l) => l.name === v.name)) { const [x, y] = U(v.s, v.c < 0 ? v.foot : v.top); name(x, y + (v.c < 0 ? 15 : -8), v.name, { c: '#ffe0b0', anchor: 'middle' }); }
+      if (i === 0) { name(at9(G.DECK_S), y0 + tall / 2 - 13, 'the flight deck', { c: C.ink, anchor: 'middle' }); }
+    });
+    book.page({ id: `walkmap${p + 1}`, title: p ? 'And home again' : 'Setting out spinward', short: p ? undefined : 'The map, two pages', quietly: p > 0, where: FLOOR, now: [`one to ${thousands(Math.round(72 / 0.0254 / k / 100) * 100)}`], draw: art(D, `The floor of the Ring unrolled, from spoke ${three[0] + 1} to spoke ${(three[2] + 1) % 6 + 1}`), body: words(p ? 330 : 420, 40, p ? 490 : 400, p ? `<p class="fine">From the Round Town by the woods and the gardens to the canal you started on. The left end of the first strip on the page before joins the right end of the last one here.</p>` : `<p class="fine">Half the way round, three reaches of ${(S / 1000).toFixed(1)} kilometres, one under another. The end of each strip is the start of the next. The town faces the deck as a theatre faces its stage: the ground rises behind it, so every row sees the landings.</p>`) });
+  });
 }

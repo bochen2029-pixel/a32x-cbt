@@ -71,10 +71,11 @@ export const HELPER = `window.guide = {
     const half = Math.tan((across * Math.PI) / 360) / a, dip = Math.acos(RE / (RE + Math.max(0, s.alt)));
     this.lens((2 * Math.atan(half) * 180) / Math.PI, sx, 0.5 + 0.5 * (Math.tan(dip) / half) - y);
   },
-  glare(ghosts) {   // the Sun's glare without the lens's ghosts and spikes, which belong to a film, not to a plate
+  glare(ghosts, keep = 0.3) {   // the Sun's glare as through a hooded lens: no ghosts, no spikes, and only \`keep\` of the veil it lays on the night
     window.orbitSketch.ctx.far.traverse((m) => {
-      const u = m.material && m.material.uniforms && m.material.uniforms.uOnScreen;
+      const all = m.material && m.material.uniforms, u = all && all.uOnScreen, w = all && u && all.uStrength;
       if (u) Object.defineProperty(u, 'value', { get: () => (ghosts ? 1 : 0), set: () => {}, configurable: true });
+      if (w) { let v = w.value; Object.defineProperty(w, 'value', { get: () => v * keep, set: (x) => { v = x; }, configurable: true }); }
     });
   },
   roll(deg = 0) {

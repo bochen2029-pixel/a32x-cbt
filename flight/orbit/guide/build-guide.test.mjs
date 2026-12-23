@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { PDF_NAME, plateMark } from './build-guide.mjs';
 import { EMBEDDED, FACES, fontCss, pdfFonts, pdfPages, print, sheet } from './src/bind.mjs';
 import { Book, clock, say } from './src/book.mjs';
+import { country } from './src/country.mjs';
 import { cite, facts } from './src/facts.mjs';
 import { header, defined } from './src/flight.mjs';
 import { ACROSS_DEG, LINE_Y, PAGE, lineOf } from './src/horizon.mjs';
@@ -28,9 +29,9 @@ import { Input } from '../web/src/input.js';
 const here = dirname(fileURLToPath(import.meta.url)), orbit = join(here, '..');
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}, more than ${tol} apart`);
 const quiet = () => {}, out = join(here, 'out');
-const have = await facts({ out, log: quiet }), { F, E, K } = have, model = await craftModel(process.env.MANUAL_CRAFT);
+const have = await facts({ out, log: quiet }), { F, E, K } = have, model = await craftModel();
 const panels = existsSync(join(out, 'panels.json')) ? JSON.parse(readFileSync(join(out, 'panels.json'), 'utf8')) : null;
-const whole = await manual(have, { extra: { panels, model } });
+const land = await country({ out: existsSync(out) ? out : undefined }), whole = await manual(have, { extra: { panels, model, out: existsSync(out) ? out : undefined } });
 const words = (html) => html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<defs>[\s\S]*?<\/defs>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 // ---- the numbers ------------------------------------------------------------------------------------------
@@ -146,6 +147,15 @@ test('nothing falls straight: the leap is straight from outside, to a millimetre
   const p = F.foot.lobby.path.slice(1, -1), out2 = p.map((m) => { const a = m.a + K.spin * m.t; return [m.r * Math.sin(a), m.r * Math.cos(a)]; }), inn = p.map((m) => [m.r * Math.sin(m.a), m.r * Math.cos(m.a)]);
   const off = (q) => { const [a, b] = [q[0], q[q.length - 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return Math.max(...q.map((c) => Math.abs((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / L)); };
   assert.ok(off(out2) < 0.001, `straight to ${off(out2)} m`); assert.ok(off(inn) > 20, `an arch ${off(inn)} m high`);
+});
+
+test('the map is the land: its shores lie on the shore, and it has as much water and wood as the plan', () => {
+  const { G } = land, inside = (l) => { let s = 0; for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }, area = (loops) => Math.abs(loops.reduce((s, l) => s + inside(l), 0));
+  let water = 0, wood = 0; const col = new G.Column(), d = 23; for (let s = d / 2; s < G.ROUND; s += d) { col.set(s); for (let c = -G.LAND + d / 2; c < G.LAND; c += d) { const w = col.water(c); if (w > 0) water += d * d; else if (col.ground(c, w) === G.KIND.wood) wood += d * d; } }
+  near(area(land.shores) / water, 1, 0.02, 'the water'); near(area(land.woods) / wood, 1, 0.03, 'the woods');
+  const off = (by) => { const e = []; for (const l of land.shores) for (let i = 0; i < l.length; i += 7) { const [s, c] = l[i]; if (Math.abs(c) < G.LAND - 12 && s > 12 && s < G.ROUND - 12 && Math.abs(G.along(s, G.DECK_S)) > 790) e.push(Math.abs(G.waterAt(s + by, c))); } return e.sort((x, y) => x - y)[Math.floor(e.length * 0.95)]; };
+  assert.ok(off(0) < 3, `the shore drawn is within 3 m of the shore, not ${off(0).toFixed(1)}`); assert.ok(off(60) > 8, 'and a map laid sixty metres out would be seen');
+  assert.ok(land.villages.length >= 9 && land.villages.every((v) => G.land().houses.some((h) => Math.hypot(G.along(h.s, v.s), h.c - v.c) < 700)), 'every village named has houses');
 });
 
 // ---- the controls -----------------------------------------------------------------------------------------

@@ -44,7 +44,7 @@ export const plateMark = (pageMark, name) => { const s = PLATES.find((q) => q.sh
 /** The whole book, from what is in out/: a Book. */
 export async function bookFrom({ out, log = console.log }) {
   const panels = JSON.parse(readFileSync(join(out, 'panels.json'), 'utf8'));
-  return manual(await facts({ out, log }), { extra: { panels } });
+  return manual(await facts({ out, log }), { extra: { panels, out } });
 }
 export const htmlOf = (book, { out, loose = false }) => book.html({ css: fontCss() + sheet(), title: TITLE, loose, plates: (n) => pathToFileURL(join(out, 'plates', `${n}.jpg`)).href });
 

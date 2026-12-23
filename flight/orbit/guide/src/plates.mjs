@@ -58,7 +58,7 @@ export const PLATES = [
 export const PLATE_NAMES = PLATES.flatMap((s) => s.shots.map((x) => x.name));
 
 /** Take the plates (or only some) into <out>/plates. Returns the names taken. */
-export async function takePlates({ pagePath, out, only = null, gpu = false, browserPath, size = SIZE, quality = 90, log = console.log }) {
+export async function takePlates({ pagePath, out, only = null, gpu = false, browserPath, tier = 'high', size = SIZE, quality = 90, log = console.log }) {
   const dir = join(out, 'plates');
   mkdirSync(dir, { recursive: true });
   const want = (x) => !only || only.includes(x.name), taken = [];
@@ -66,7 +66,7 @@ export async function takePlates({ pagePath, out, only = null, gpu = false, brow
   try {
     for (const s of PLATES) {
       if (!s.shots.some(want)) continue;
-      await open(page, pagePath, `q=high&res=fixed&${s.query}`, size);
+      await open(page, pagePath, `q=${tier}&res=fixed&${s.query}`, size);
       await run(page, 'guide.freeze(); guide.help(false); guide.glare(false);');
       for (const x of s.shots) {
         const t = Date.now();

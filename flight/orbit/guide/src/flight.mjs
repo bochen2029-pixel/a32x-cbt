@@ -202,3 +202,21 @@ export async function starts() {
   for (const [name, n] of Object.entries(SCENE)) { const ok = core.m._oc_scene(n); core.read(); out[name] = ok ? { t: core.s.t, auto: Math.round(core.s.auto), alt: core.s.alt, tas: core.s.tas, vorb: core.s.vorb, prop: core.s.prop, throttle: core.s.throttle, g: core.s.g } : null; }
   return out;
 }
+
+/** The crew's climb as the ground hears it (orbit_boom.h): each half second, whether the shocks leaving the craft now will come
+    down, where, when and how hard; the shaking aboard; and the ear beside the runway. null in a build without that part. */
+export async function boom() {
+  const core = await fresh();
+  if (!core.m._oc_boom_out) return null;
+  const names = readoutNames(header('orbit_boom.h'), 'OC_BOOM_MACH = 0', 'OC_BOOM_COUNT', 'OC_BOOM_'), ear = readoutNames(header('orbit_boom.h'), 'OC_BOOM_EAR_ON = 0', 'OC_BOOM_EAR_COUNT', 'OC_BOOM_EAR_'), h = () => core.m.HEAPF64;
+  const read = (at, list) => Object.fromEntries(list.map((k, i) => [k, h()[(at >> 3) + i]]));
+  const out = [];
+  while (core.s.t < 420) {
+    core.step(25);
+    const b = read(core.m._oc_boom_out(), names), e = read(core.m._oc_boom_ears_out(), ear);
+    if (core.s.t < 40) continue;
+    const [la0, lo0, la1, lo1] = [START.lat, START.lon, b.groundLat, b.groundLon].map((v) => (v * Math.PI) / 180), far = b.reaches > 0.5 ? 2 * RE * Math.asin(Math.sqrt(Math.sin((la1 - la0) / 2) ** 2 + Math.cos(la0) * Math.cos(la1) * Math.sin((lo1 - lo0) / 2) ** 2)) : null;
+    out.push({ ...moment(core), boom: b, ear: e, far });
+  }
+  return out;
+}
