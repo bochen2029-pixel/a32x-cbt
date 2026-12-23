@@ -1,0 +1,297 @@
+// The open Ring's ground: the band's floor from the deck's one end round to its other, in patches, each drawn fine
+// near the eye and coarse far off, raised to the plan's heights in the vertex shader and coloured in the fragment
+// shader from the three maps (ring-land-paint.js). Water, ways, crops, paving, the woods' crowns and the shadows of
+// everything that stands are all the one shader's, so the whole land is three draws however far one looks. MIT.
+
+import * as THREE from 'three';
+import { CODE } from './ring-land-paint.js';
+import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M } from './ring-land.js';
+import { RING_LIGHT, RING_OUT } from './ring-light.js';
+
+const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
+const decode = (code, v) => `(${v} * ${f(code.span)} + ${f(code.from)})`;
+
+export const PLAN = /* glsl */ `
+  uniform sampler2D uDistance;
+  const float WATER = ${f(WATER_M)};
+  vec2 planUv(vec2 sc) { return vec2(sc.x * ${f(1 / ROUND)}, sc.y * ${f(1 / (2 * EDGE))} + 0.5); }
+`;
+
+const VERTEX = /* glsl */ `
+  attribute vec4 aAt;          // the patch: its s and c, and the sine and cosine of its angle round the Ring
+  uniform vec2 uPatch;         // its length and width
+  varying vec2 vPlan;
+  varying vec3 vPos;
+  ${PLAN}
+  void main() {
+    vec2 sc = aAt.xy + position.xy * uPatch;
+    vec4 D = textureLod(uDistance, planUv(sc), 0.0);
+    float wet = ${decode(CODE.water, 'D.r')}, g = ${decode(CODE.ground, 'D.a')};
+    float h = mix(g, WATER, smoothstep(-1.0, 1.0, wet)) - 7.0 * position.z;   // position.z: 1 along the skirt that hides the cracks between a fine patch and a coarse one
+    float da = position.x * uPatch.x / ${f(RF)}, sn = sin(da), cs = cos(da), r = ${f(RF)} - h;
+    vPlan = sc;
+    vPos = vec3(r * (aAt.z * cs + aAt.w * sn), sc.y, r * (aAt.w * cs - aAt.z * sn));
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  ${RING_LIGHT}
+  ${PLAN}
+  uniform sampler2D uColour;
+  uniform sampler2D uDetail;
+  uniform vec3 uCraft;         // the craft, for its own shadow on the land, and its nose and right wing
+  uniform vec3 uNose;
+  uniform vec3 uWing;
+  varying vec2 vPlan;
+  varying vec3 vPos;
+
+  // How much of the Sun what stands on the land lets by: a walk toward the Sun over the map of heights, as far as the
+  // tallest thing there could throw a shadow. el: the Sun's climb over the floor for a metre along it; way: which way.
+  float landReach(vec2 sc, float h, float el, vec2 way, float lod) {
+  #if TIER == 0
+    const int N = 2;
+  #elif TIER == 1
+    const int N = 5;
+  #else
+    const int N = 9;
+  #endif
+    float far = min(22.0 / max(el, 0.05), 150.0), dim = 0.0;
+    for (int i = 0; i < N; i++) {
+      float x = (float(i) + 0.75) / float(N), d = far * x * (0.35 + 0.65 * x);
+      float top = textureLod(uDistance, planUv(sc + way * d), lod).b * ${f(CODE.top.span)};
+      dim = max(dim, smoothstep(0.2, 1.6 + 0.05 * d, top - (h + d * el)));
+    }
+    return 1.0 - 0.9 * dim;
+  }
+
+  // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
+  float craftReach(vec3 p) {
+    vec3 d = uCraft - p;
+    float t = dot(d, uSun);
+    if (t < 0.0 || t > 6000.0) return 1.0;
+    vec3 m = p + t * uSun - uCraft;
+    if (dot(m, m) > 900.0) return 1.0;
+    vec3 roof = cross(uWing, uNose);
+    float k = dot(uSun, roof);
+    m -= uSun * (dot(m, roof) / (abs(k) > 0.15 ? k : 0.15 * sign(k + 1e-6)));    // onto the plane of the wings
+    float x = dot(m, uNose), y = abs(dot(m, uWing)), soft = 0.25 + 0.0047 * t;
+    float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));              // the wing's half-width there
+    float in_ = min(min(half_ - y, x + 17.0), 17.0 - x);
+    return 1.0 - 0.92 * smoothstep(-soft, soft, in_);
+  }
+
+  // A line of half-width w every period along x, filtered to a pixel b wide.
+  float bars(float x, float period, float w, float b) {
+    float d = abs(x - period * floor(x / period + 0.5));
+    b = max(b, 1e-3);
+    float one = clamp((min(d + b * 0.5, w) - max(d - b * 0.5, -w)) / b, 0.0, 1.0);
+    return mix(one, 2.0 * w / period, smoothstep(period * 0.25, period, b));
+  }
+
+  // The crowns of a wood from above: a dome to a tree, one in each cell of a wandering grid. xy the dome's slope, z
+  // how deep between crowns, w the tree's own shade.
+  vec4 crowns(vec2 q) {
+    vec2 id = floor(q), u = fract(q);
+    float best = 9.0;
+    vec2 at = vec2(0.0), who = vec2(0.0);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j)), o = hash22(id + g) * 0.8 + 0.1, d = g + o - u;
+      float l = dot(d, d) * (0.8 + 0.5 * hash12(id + g + 7.0));
+      if (l < best) { best = l; at = d; who = id + g; }
+    }
+    float r = sqrt(best);
+    return vec4(-at * 1.5, smoothstep(0.35, 0.8, r), hash12(who + 3.0));
+  }
+
+  // Water at p, d metres from its shore: its own colour lit through it, and what it mirrors: the walls, the other side
+  // of the wheel ten kilometres up, the Earth going by, the Sun.
+  vec3 waterLight(vec3 p, vec3 up, vec3 spin, float d, float quay, float vis, vec3 glow, float foot) {
+    vec3 v = normalize(uEye - p);
+    vec2 q = vPlan, w = vec2(0.0);
+    float t = uTime, fine = 1.0 - smoothstep(0.4, 3.0, foot), slow = 1.0 - smoothstep(3.0, 26.0, foot);
+    vec2 e = vec2(0.35, 0.0);
+    vec2 q1 = q * 0.55 + vec2(t * 0.35, -t * 0.22), q2 = q * 0.19 + vec2(-t * 0.1, t * 0.13);
+    float a0 = vnoise(q1), b0 = vnoise(q2);
+    w += fine * 0.042 * vec2(vnoise(q1 + e.xy) - a0, vnoise(q1 + e.yx) - a0) / e.x;
+    w += slow * 0.03 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
+  #if TIER > 0
+    float close = 1.0 - smoothstep(0.08, 0.9, foot);                                          // and small ones over them, close to
+    if (close > 0.0) {
+      vec2 q3 = q * 2.3 + vec2(t * 0.9, t * 0.7) + 3.0 * vec2(a0, b0), q4 = q * 5.9 - vec2(t * 1.4, t * 0.8);
+      float c0 = vnoise(q3), d0 = vnoise(q4);
+      w += close * (0.02 * vec2(vnoise(q3 + e.xy) - c0, vnoise(q3 + e.yx) - c0) + 0.011 * vec2(vnoise(q4 + e.xy) - d0, vnoise(q4 + e.yx) - d0)) / e.x;
+    }
+  #endif
+    vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
+    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * graze(cs);
+    float deep = d + 14.0 * quay + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d) + 5.0 * (vnoise(q * 0.05) - 0.5);        // the bed is not level
+    vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.019, 0.033), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
+    vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fillLight(p, up) + 0.4 * glow);
+    vec3 r = reflect(-v, n);
+    r = normalize(r + up * max(0.0, 0.02 - dot(r, up)));
+    // the Earth, 136 degrees wide
+    vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.3 * smoothstep(0.34, 0.42, dot(r, uEarth));
+  #if TIER > 0
+    // the far side of the band, or a wall on the way to it
+    float rr = max(dot(r.xz, r.xz), 1e-4), far = -2.0 * dot(p.xz, r.xz) / rr, side = r.y < 0.0 ? -1.0 : 1.0;
+    float tw = (EDGE * side - p.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4 * side);
+    if (far < tw) {
+      vec3 h = p + far * r, hu = upAt(h);
+      vec3 land = textureLod(uColour, planUv(vec2(atan(h.x, h.z) * RF, h.y)), 2.0).rgb;
+      seen = land * (uSunLight * max(dot(hu, uSun), 0.0) * wallReach(h, EDGE) + uLamp * 0.8);
+    } else {
+      vec3 h = p + tw * r;
+      float hr = length(h.xz);
+      if (hr > RIM) {
+        float under = 1.0 - smoothstep(RF - 34.0, RF - 24.0, hr);
+        vec3 stone = mix(vec3(0.05, 0.09, 0.03), vec3(0.3, 0.29, 0.27), under);
+        seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(h, EDGE) + fillLight(h, vec3(0.0, -side, 0.0)));
+        seen += (uGlow * 1.5 * wallGlow(atan(h.x, h.z) * RF, RF - hr) + vec3(0.34, 0.25, 0.15) * (1.0 - smoothstep(2.0, 20.0, abs(RF - hr - 44.0)))) * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
+      }
+    }
+  #endif
+    light = mix(light, seen, fres);
+    float hot = max(dot(r, uSun), 0.0), wide = 1.0 + foot * 0.4;
+    light += uSunLight * vis * (0.03 + fres) * (60.0 * pow(hot, 900.0 / wide) / wide + 1.4 * pow(hot, 60.0));
+    return light;
+  }
+
+  void main() {
+    vec2 sc = vPlan;
+    float r = length(vPos.xz);
+    vec3 up = vec3(-vPos.x, 0.0, -vPos.z) / r, spin = vec3(vPos.z, 0.0, -vPos.x) / r;
+    vec2 px = dFdx(sc), py = dFdy(sc);
+    float foot = max(length(px), length(py)), across = min(length(px), length(py));   // m of ground in a pixel, the long way and the short
+    vec2 uv = planUv(sc);
+    vec4 D = texture2D(uDistance, uv), E = texture2D(uDetail, uv), C = texture2D(uColour, uv);
+    float wet = ${decode(CODE.water, 'D.r')}, way = ${decode(CODE.path, 'D.g')}, h = ${decode(CODE.ground, 'D.a')};
+    vec2 slope = vec2(${decode(CODE.slope, 'E.r')}, ${decode(CODE.slope, 'E.g')});
+    float rows = E.b * 2.0 - 1.0, wood = E.a;
+
+    float sunUp = dot(up, uSun), vis = sunReach(vPos, EDGE);
+    vec3 glow = uGlow * C.a * 1.15 * dusk(vis, sunUp);   // the lamps answer to the walls' and the yokes' shadow, not to a house's or a tree's
+    vec3 colour;
+
+    float shore = max(across * 0.75, 0.15);
+    float water = smoothstep(-shore, shore, wet), quay = wet > -6.0 ? smoothstep(0.55, 0.9, rows) : 0.0;
+    if (vis > 0.0 && sunUp > 0.0) {
+      vec2 way2 = vec2(dot(uSun, spin), uSun.y);
+      float l = max(length(way2), 1e-3);
+      float stands = max(${decode(CODE.top, 'D.b')}, max(h, WATER));                         // from the top of what is here: a crown is not in its own shade
+      vis *= landReach(sc, stands, sunUp / l, way2 / l, clamp(log2(max(foot, 0.1) / 3.8), 0.0, 5.0)) * craftReach(vPos);
+    }
+
+    if (water > 0.0) colour = waterLight(vPos, up, spin, max(wet, 0.0), quay, vis, glow, foot);
+    if (water < 1.0) {
+      vec3 albedo = C.rgb;
+      float near1 = 1.0 - smoothstep(0.25, 1.6, foot), near2 = 1.0 - smoothstep(1.2, 8.0, foot), near3 = 1.0 - smoothstep(4.0, 14.0, foot);
+      float open_ = 1.0 - smoothstep(0.2, 0.5, wood);
+      vec3 n = normalize(up - spin * slope.x - vec3(0.0, slope.y, 0.0));
+      // grass and earth, a grain at three sizes
+      float g0 = vnoise(sc * 0.31), g1 = near2 > 0.0 ? vnoise(sc * 1.1 + 9.0) : 0.5, g2 = near1 > 0.0 ? vnoise(sc * 4.3 + 3.0) : 0.5;
+      albedo *= 1.0 + (0.34 * (g0 - 0.5) + 0.5 * near2 * (g1 - 0.5) + 0.7 * near1 * (g2 - 0.5)) * (0.4 + 0.6 * open_);
+      // crops in their rows, vines and beds: along the band or across it
+      if (abs(rows) > 0.15 && wet < -6.0) {
+        float x = rows > 0.0 ? sc.y : sc.x, furrow = bars(x, 2.6, 0.55, foot), wheel = bars(x, 18.0, 0.7, foot);
+        albedo *= 1.0 - 0.42 * abs(rows) * furrow - 0.3 * abs(rows) * wheel;
+      }
+  #if TIER > 0
+      // the woods: crowns, their sunny sides and the dark between them
+      if (wood > 0.55 && near3 > 0.0) {
+        vec4 k = crowns(sc / 7.6);
+        float amount = near3 * smoothstep(0.55, 0.8, wood);
+        n = normalize(mix(n, up + spin * k.x + vec3(0.0, k.y, 0.0), 0.85 * amount));
+        albedo *= mix(1.0, (0.62 + 0.75 * k.w) * (1.0 - 0.72 * k.z), amount);
+        glow *= 0.4;
+      }
+  #endif
+      // the ways: gravel, setts, stone, with a clean edge
+      float edge = max(across * 0.75, 0.12), on = smoothstep(-edge, edge, way) * (1.0 - smoothstep(6.0, 30.0, foot));
+      if (on > 0.0) {
+        float paved = smoothstep(-0.2, 0.7, rows);
+        vec2 stone = vec2(sc.x, sc.y + 0.5 * floor(sc.x / 1.2));
+        float joint = near1 * max(bars(sc.x, 1.2, 0.03, foot), bars(stone.y, 1.8, 0.03, foot));
+        vec3 setts = vec3(0.35, 0.325, 0.285) * (0.86 + 0.28 * mix(0.5, hash12(floor(vec2(sc.x / 1.2, stone.y / 1.8))), near1)) * (1.0 - 0.4 * joint);
+        vec3 gravel = vec3(0.42, 0.36, 0.27) * (0.85 + 0.3 * g1);
+        vec3 stuff = mix(gravel, setts, paved) * (0.9 + 0.2 * g0);
+        stuff *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.35, way)) * near1;                       // a kerb's line
+        albedo = mix(albedo, stuff, on);
+        n = normalize(mix(n, up, on));
+      }
+      // the water's edge: stone in a town, mud and reed in the country
+      float strand = smoothstep(-3.4, -0.4, wet) * (1.0 - on);
+      albedo = mix(albedo, mix(mix(vec3(0.2, 0.17, 0.11), vec3(0.11, 0.13, 0.05), g1), vec3(0.4, 0.37, 0.32), quay), strand * 0.85);
+      vec3 land = shine(albedo, vPos, n, vis, glow);
+      colour = water > 0.0 ? mix(land, colour, water) : land;
+    }
+    ${RING_OUT}
+  }
+`;
+
+// A patch, nx by ny cells over the unit square, with a skirt round it (z: 1 at the skirt's foot) or without.
+function patch(nx, ny, skirt = 1) {
+  const pos = [], idx = [], w = nx + 1 + 2 * skirt, h = ny + 1 + 2 * skirt;
+  for (let j = -skirt; j <= ny + skirt; j++) for (let i = -skirt; i <= nx + skirt; i++) {
+    const out = i < 0 || i > nx || j < 0 || j > ny;
+    pos.push(Math.min(1, Math.max(0, i / nx)), Math.min(1, Math.max(0, j / ny)), out ? 1 : 0);
+  }
+  for (let j = 0; j + 1 < h; j++) for (let i = 0; i + 1 < w; i++) {
+    const a = j * w + i, b = a + 1, c = a + w, d = c + 1;
+    idx.push(a, c, b, b, c, d);   // wound to face the axis
+  }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+const LONG = 92, WIDE = 3;   // patches round the band, and across it
+const SPAN = ROUND - (DECK_S1 - DECK_S0), PATCH = [SPAN / LONG, (2 * LAND) / WIDE];
+
+export class Ground {
+  // light: openLight()'s uniforms; maps: { colour, distance, detail } textures; q: the tier's (OPEN_TIERS)
+  constructor(light, maps, q, tier) {
+    this.group = new THREE.Group();
+    this.q = q;
+    this.craft = { uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uWing: { value: new THREE.Vector3(1, 0, 0) } };
+    this.material = new THREE.ShaderMaterial({
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier },
+      uniforms: { ...light, ...this.craft, uColour: { value: maps.colour }, uDistance: { value: maps.distance }, uDetail: { value: maps.detail }, uPatch: { value: new THREE.Vector2(...PATCH) } },
+    });
+    this.levels = q.ground.map(([nx, ny], level) => {   // the last level needs no skirt: the one before it hides the crack between them
+      const g = patch(nx, ny, level < 2 ? 1 : 0), at = new THREE.InstancedBufferAttribute(new Float32Array(LONG * WIDE * 4), 4);
+      at.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute('aAt', at);
+      g.instanceCount = 0;
+      const m = new THREE.Mesh(g, this.material);
+      m.frustumCulled = false;
+      m.name = 'open.ground';
+      this.group.add(m);
+      return m;
+    });
+    this.patches = [];
+    for (let i = 0; i < LONG; i++) for (let j = 0; j < WIDE; j++) {
+      const s = DECK_S1 + i * PATCH[0], c = -LAND + j * PATCH[1], a = s / RF, mid = (s + PATCH[0] / 2) / RF, y = c + PATCH[1] / 2;
+      this.patches.push({ at: [s, c, Math.sin(a), Math.cos(a)], mid: [RF * Math.sin(mid), y, RF * Math.cos(mid)] });
+    }
+    this.last = null;
+  }
+
+  // eye: the Ring's frame, m. Each patch to the level its distance asks for.
+  refresh(eye) {
+    if (this.last && Math.hypot(eye.x - this.last.x, eye.y - this.last.y, eye.z - this.last.z) < 15) return;
+    this.last = eye.clone();
+    const n = this.levels.map(() => 0), [d0, d1] = this.q.groundFar;
+    for (const p of this.patches) {
+      const d = Math.hypot(p.mid[0] - eye.x, p.mid[1] - eye.y, p.mid[2] - eye.z), l = d < d0 ? 0 : d < d1 ? 1 : 2;
+      this.levels[l].geometry.attributes.aAt.array.set(p.at, 4 * n[l]++);
+    }
+    this.levels.forEach((m, i) => { m.geometry.instanceCount = n[i]; m.visible = n[i] > 0; m.geometry.attributes.aAt.needsUpdate = true; });
+  }
+
+  dispose() {
+    for (const m of this.levels) m.geometry.dispose();
+    this.material.dispose();
+  }
+}

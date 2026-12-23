@@ -418,6 +418,7 @@ export class Engine {
     const ceiling = new Float32Array(4097);
     for (let i = 0; i < ceiling.length; i++) ceiling[i] = 0.87 * Math.tanh(1.15 * 4 * ((2 * i) / (ceiling.length - 1) - 1));
     this.master = gainOf(ac);
+    this.limiter = comp;   // for a part of the page with a voice of its own that the mix must not move (boom-sound.js)
     wire(mixBus, comp, gainOf(ac, 0.25 * TRIM.makeup), shaper(ac, ceiling, '2x'), this.master, ac.destination);
     follow('master', this.master.gain);
     this.ui = gainOf(ac);
@@ -1044,8 +1045,10 @@ function play(ctx, owned) {
   const t = now + 0.005;
   if (ev.ignition) e.ignition(t, ev.ignition);
   if (ev.shutdown) e.shutdown(t, ev.shutdown);
-  if (ev.boom && !i.outside) e.boom(t, 1);
-  if (st.boomOut > 0) e.nwave(t, st.boomOut, st.boomSec);
+  if (!ctx.boom) {   // the sound barrier's own part has it, where the page has that (boom-sound.js)
+    if (ev.boom && !i.outside) e.boom(t, 1);
+    if (st.boomOut > 0) e.nwave(t, st.boomOut, st.boomSec);
+  }
   if (ev.gear) e.gear(t, ev.gear > 0);
   if (ev.touchdown) e.touchdown(t, ev.touchdown, ev.screech);
   if (ev.crash) e.crash(t);

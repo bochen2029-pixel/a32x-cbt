@@ -200,29 +200,6 @@ test('the readouts: where the runway is, the heat and the load, the guidance, th
   for (const r of phone) for (const line of view.returnHud(r, air, true)) assert.ok(line.length <= 30, `a phone's line: ${line}`);
 });
 
-test('the air glows brighter and whiter with the heat', { skip: noThree }, () => {
-  let last = view.plasma(0);
-  assert.equal(last.strength, 0);
-  for (let g = 0.1; g <= 1.0001; g += 0.1) {
-    const c = view.plasma(g);
-    assert.ok(c.strength > last.strength && c.g > last.g && c.b >= last.b, `at ${g}`);
-    last = c;
-  }
-  assert.deepEqual(view.plasma(7), view.plasma(1));
-});
-
-test('the trail keeps where the craft glowed, fading, and forgets a restart', { skip: noThree }, () => {
-  const log = new view.TrailLog({ max: 10, every: 0.5, life: 20 });
-  log.add(0, [0, 0, 0], 0);                         // not glowing: nothing
-  assert.equal(log.points.length, 0);
-  for (let t = 0; t <= 10; t += 0.1) log.add(t, [t * 7000, 0, 70000], 0.8);
-  assert.equal(log.points.length, 10, 'at most max, one each half second');
-  const live = log.live(10);
-  assert.ok(live[0].age < live.at(-1).age && live[0].light > live.at(-1).light, 'newest first, brightest');
-  assert.equal(log.live(40).length, 0, 'all faded');
-  log.add(5, [0, 0, 0], 0.8);                       // time went back: a new flight
-  assert.equal(log.points.length, 1);
-});
 
 test('the core\'s block reads through the page, and RETURN\'s plan shows in it', { skip: noThree || (!existsSync(built) && `no module at ${built}: build it first`) }, async () => {
   const core = new Core(await createRequire(import.meta.url)(built)());

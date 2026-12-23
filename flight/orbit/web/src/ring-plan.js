@@ -29,6 +29,9 @@ export const TILES = 4;                            // the floor's town repeats t
 export const TILE = (2 * Math.PI * RING.floor) / TILES;   // m of floor in one repeat
 export const SIDE_COLOURS = { [-1]: [1.0, 0.16, 0.1], 1: [0.15, 1.0, 0.35] };   // the port side's rims red, the far side's green
 
+// The open world's yokes, a beam across the band at each spoke's end (core.js, held equal to orbit_core.h).
+export const YOKE = RING.yoke;
+
 // The open flight deck: a sector of the band with no roof, where a craft that can land upright sets down
 // on pads under the spin's 1 g. Its numbers are RING.deck where core.js has them (orbit_core.h's
 // OC_DECK_*), else these, the same: centred `angle` degrees round in the spokes' own convention (midway
@@ -75,11 +78,12 @@ export function bulkheads() {
 // A member: a box from a to b, w across along `up` (made square to the length), t through the third way.
 function member(a, b, w, t, up, shade = 1) { return { a, b, w, t, up, shade }; }
 
-// The members, by kind: each a list of member(). settings: a tier's ring settings (quality.js).
-export function structure(settings) {
+// The members, by kind: each a list of member(). settings: a tier's ring settings (quality.js). open: in the open
+// world, where the spokes end in the yokes.
+export function structure(settings, open = false) {
   const out = { spokes: [], yokes: [], rims: [], ribs: [], stringers: [], hub: [] };
   const S = RING.spoke, h = S / 2;
-  const r0 = COLLAR.r, r1 = RING.roof;   // to the roof, where the band's solid starts: the lift runs on down to the floor
+  const r0 = COLLAR.r, r1 = open ? YOKE.r0 : RING.roof;   // to the roof, where the band's solid starts: the lift runs on down to the floor
   // the spokes: square trusses, four chords, a batten round each station and a diagonal on each face
   for (let k = 0; k < RING.spokes; k++) {
     const a = spokeAngle(k), e = round(a), d = [Math.sin(a), 0, Math.cos(a)];
@@ -145,8 +149,8 @@ export function radiators() {
 
 // Lights: { p, c (linear, brighter than white where they should glow), size (px), blink: [period s,
 // phase, duty] or null, night: lit only out of the Sun }. `spin`: the lights on what turns; `still`:
-// on the solar mast, which does not.
-export function lights(settings) {
+// on the solar mast, which does not. open: in the open world, which has no bulkheads to carry any.
+export function lights(settings, open = false) {
   const spin = [], still = [];
   const add = (list, p, c, size, blink = null, night = false) => list.push({ p, c, size, blink, night });
   const radii = [RING.rim + 6, RING.hull - 6, RING.roof, RING.floor - 60, RING.floor - 160].slice(0, settings.lightRings);
@@ -185,7 +189,7 @@ export function lights(settings) {
   for (let s = -DECK.arc / 2 + 25; s <= DECK.arc / 2 - 25; s += 50) {
     for (const side of [-1, 1]) add(spin, at(RING.floor - 1.5, DECK_A + s / RING.floor, side * (INNER - 40)), [4, 6, 9], 1.8);
   }
-  for (const b of bulkheads()) {
+  for (const b of open ? [] : bulkheads()) {
     const pull = -b.side * (2 / RING.floor);   // a couple of metres out from the face, over the deck
     for (let y = -DECK_DOOR.half; y <= DECK_DOOR.half; y += 20) add(spin, at(DECK_DOOR.top - 3, b.face + pull, y), [9, 7, 3.5], 1.8);
     for (let r = DECK_DOOR.top; r < RING.floor - 4; r += 20) for (const y of [-DECK_DOOR.half, DECK_DOOR.half]) add(spin, at(r, b.face + pull, y), [9, 7, 3.5], 1.8);

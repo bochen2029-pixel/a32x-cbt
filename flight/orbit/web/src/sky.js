@@ -17,6 +17,7 @@
 
 import * as THREE from 'three';
 import { STARS } from '../data/stars.js';
+import { dayOfYear } from './earth-map.js';
 import { RE, add, dot, inSight, scale, sub, three, unit } from './frames.js';
 import { ALBEDO_SCALE, paintMoon } from './moon-face.js';
 import {
@@ -167,6 +168,11 @@ export const sky = {
       m._oc_step(0);   // the readouts again, for the date
     }
     this.k = ctx.core.addBlock('sky', '_oc_sky_out', '_oc_sky_out_len', SKY);
+    // the seasons, the snow and the weather go by the flight's date
+    if (ctx.earth && ctx.earth.setDay) ctx.earth.setDay(dayOfYear(this.k.jd));
+    // the airfield's own flat square of grass gives way to the globe's country, which goes on under it and past it
+    const grass = ctx.airport && ctx.airport.group.children.find((m) => m.isMesh);
+    if (grass) grass.visible = false;
 
     // the Moon
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -278,6 +284,10 @@ export const sky = {
     u.uLight.value = (SUN_LIGHT / Math.PI) * phaseLaw(alpha) ** PHASE_EYE * MOON_EXPOSURE;
     u.uShine.value = (SUN_LIGHT / Math.PI) * earthshine(k) * EARTHSHINE_LIFT * dark * MOON_EXPOSURE;
     this.seen = { moon: seen, alpha, up };
+
+    // the airfield's lights, turned down by day as they are: at one brightness they flare on a sunlit field
+    const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
+    if (lamps) lamps.value = 0.16 + 0.84 * clamp01((0.1 - up0) / 0.16);
 
     // the stars: their J2000.0 axes from the core, faded by day as earth.js's were
     const X = three([k.j2000Xe, k.j2000Xn, k.j2000Xu]), Y = three([k.j2000Ye, k.j2000Yn, k.j2000Yu]), Z = three([k.j2000Ze, k.j2000Zn, k.j2000Zu]);

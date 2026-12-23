@@ -768,6 +768,7 @@ void writeOut() {
     autolandWriteOut(s);
     tvWriteOut(s);
     boomWriteOut(s);
+    craftWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)

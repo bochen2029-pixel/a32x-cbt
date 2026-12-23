@@ -173,7 +173,7 @@ export const dock = {
     this.seen = { cT: this.d.cT, hit: this.d.hit };
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     ctx.ring.spin.add(portMarks());
-    ctx.craft.group.add(probe());
+    if (!ctx.craft.swivels) ctx.craft.group.add(probe());   // the craft has a probe of its own, stowed in the air (craft-parts.js)
     const hud = document.getElementById('hud');
     if (!hud) throw new Error('the page has no #hud for the docking reticle');
     this.canvas = document.createElement('canvas');

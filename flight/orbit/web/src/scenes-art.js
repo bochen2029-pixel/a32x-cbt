@@ -3,7 +3,7 @@
 // (core.js, RING), both put through a small camera and painted far to near, so that a card shows the thing it goes to.
 // The skies, the light and the glow are painted. Nothing is fetched, and the only chance is seeded. MIT.
 
-import { BELL, ENGINES, FIN, TAIL, WINDOWS, finRoot, loft, surfaces } from './craft-shape.js';
+import { BELL, ENGINES, MOUTH, NOSE, TAIL, canopyProud, finAt, halfSpan, surfaces } from './craft-shape.js';
 import { RING } from './core.js';
 
 const D2R = Math.PI / 180;
@@ -84,7 +84,23 @@ class Shot {
 
 // ---- the craft -----------------------------------------------------------------------------------------------------
 
-const SKIN = loft(20, 9);
+const ORANGE = [224, 102, 46];   // the livery's (craft-skin.js), on the fins' tips
+
+// The craft's skin, thinned for a card: a ring of points at each station from the tail to the nose, over the top from
+// the right edge to the left and back under it, closer together toward the nose and the edges, where the shape turns.
+function skin(stations, across) {
+  const positions = [], top = [];
+  for (let i = 0; i <= stations; i++) {
+    const x = TAIL + (NOSE - TAIL) * (1 - Math.pow(1 - i / stations, 1.35)), s = Math.max(halfSpan(x), 1e-4);
+    for (let k = 0; k < 2 * across; k++) {
+      const over = k < across, z = Math.sin(Math.PI * ((over ? k : k - across) / across - 0.5)) * (over ? -s : s), h = surfaces(x, z);
+      positions.push(x, over ? h.top : h.bottom, z);
+      top.push(over);
+    }
+  }
+  return { positions, top, stations: stations + 1, ring: 2 * across };
+}
+const SKIN = skin(22, 11);
 
 // How the craft stands: its nose, its top and its right wing in the picture's axes, from a heading (0 away from the eye,
 // + to the right), a climb and a bank (+ right wing down), degrees.
@@ -119,18 +135,25 @@ function craft(shot, at, { fwd, up, right }, { gear = false, belly = [44, 47, 54
     for (let k = 0; k < 12; k++) {
       const t0 = (k / 12) * 2 * Math.PI, t1 = ((k + 1) / 12) * 2 * Math.PI, r0 = BELL.throat + 0.25, r1 = BELL.exit;
       const rim = (t, r, x) => put(x, e.y + r * Math.cos(t), e.z + r * Math.sin(t));
-      shot.face([rim(t0, r0, TAIL), rim(t1, r0, TAIL), rim(t1, r1, TAIL - BELL.length), rim(t0, r1, TAIL - BELL.length)], [96, 102, 112], { bias: -0.6 });
+      shot.face([rim(t0, r0, TAIL), rim(t1, r0, TAIL), rim(t1, r1, MOUTH), rim(t0, r1, MOUTH)], [96, 102, 112], { bias: -0.6 });
     }
   }
-  for (const side of [-1, 1]) {   // the fins, canted out
-    const foot = finRoot(), lean = FIN.cant, pts = FIN.outline.map(([x, y]) => put(x, foot + y * Math.cos(lean), side * (FIN.z + y * Math.sin(lean))));
-    const n = mul(unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))), 1), out = seen(n, pts[0]) ? n : mul(n, -1);
-    shot.face(pts, white, { n: out, bias: -0.8 });
+  for (const side of [-1, 1]) {   // the fins, their tips in the livery's orange
+    const at = (c, h) => { const [x, y, z] = finAt(c, h); return put(x, y, side * z); };
+    for (const [hs, colour] of [[[0, 0.14, 0.28, 0.42, 0.72], white], [[0.72, 1], ORANGE]]) {
+      const pts = [...hs.map((h) => at(0, h)), ...hs.map((h) => at(1, h)).reverse()];
+      const n = unit(cross(sub(pts[1], pts[0]), sub(pts[pts.length - 1], pts[0]))), out = seen(n, pts[0]) ? n : mul(n, -1);
+      shot.face(pts, colour, { n: out, bias: -0.8 });
+    }
   }
-  for (const [x0, x1, z0, z1] of WINDOWS) {
-    const pts = [[x1, z0], [x1, z1], [x0, z1], [x0, z0]].map(([x, z]) => put(x, surfaces(x, z).top + 0.05, z));
-    const n = unit(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0]))), out = dot(n, up) > 0 ? n : mul(n, -1);
-    if (seen(out, pts[0])) shot.face(pts, [20, 26, 38], { n: out, bias: -0.7 });
+  for (let i = 0; i < 6; i++) {   // the canopy's glass: where it stands proud of the body
+    for (let j = 0; j < 6; j++) {
+      const x0 = 7.7 + 0.86 * i, x1 = x0 + 0.86, z0 = -1.11 + 0.37 * j, z1 = z0 + 0.37;
+      if (canopyProud((x0 + x1) / 2, (z0 + z1) / 2) < 0.05) continue;
+      const pts = [[x1, z0], [x1, z1], [x0, z1], [x0, z0]].map(([x, z]) => put(x, surfaces(x, z).top + 0.04, z));
+      const n = unit(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0]))), out = dot(n, up) > 0 ? n : mul(n, -1);
+      if (seen(out, pts[0])) shot.face(pts, [20, 26, 38], { n: out, bias: -0.7 });
+    }
   }
   if (gear) {
     for (const [x, z] of [[10, 0], [-3, -3.5], [-3, 3.5]]) {
@@ -147,7 +170,7 @@ function plume(shot, put, len, { way = [-1, 0], from = null, wide = 1, colour = 
   g.save();
   g.globalCompositeOperation = 'lighter';
   for (const e of ENGINES) {
-    const start = from ? from(e) : [TAIL - BELL.length, e.y, e.z];
+    const start = from ? from(e) : [MOUTH, e.y, e.z];
     const a = shot.at(put(...start)), b = shot.at(put(start[0] + way[0] * len, start[1] + way[1] * len, start[2]));
     if (!a || !b) continue;
     const r0 = (shot.k * 1.05) / a[2], r1 = ((shot.k * 2.4) / b[2]) * wide, dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n;

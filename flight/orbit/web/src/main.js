@@ -402,9 +402,10 @@ async function main() {
         state.debt = 0;
       }
     } else {
-      state.debt += dt * state.warp;
+      const warp = state.running = Math.min(state.warp, ...FEATURES.map((f) => (f.slow ? f.slow(ctx) : Infinity)));   // a feature may hold the time back for a while (Mach 1)
+      state.debt += dt * warp;
       let n = Math.floor(state.debt / DT);
-      const cap = Math.max(5, Math.ceil((state.warp * 0.1) / DT));   // past this the debt is dropped, not run
+      const cap = Math.max(5, Math.ceil((warp * 0.1) / DT));   // past this the debt is dropped, not run
       if (n > cap) { n = cap; state.debt = 0; } else state.debt -= n * DT;
       s = core.step(n);
     }
@@ -421,7 +422,8 @@ async function main() {
     const P = [s.siteE, s.siteN, s.siteU];
     const up = unit(add(P, [0, 0, RE]));
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
-    const pose = cameraPose(s, axes, P, up);
+    let pose = cameraPose(s, axes, P, up);
+    for (const f of FEATURES) if (f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;   // a feature may place the eye itself
     const cam = pose.eye;
     const rel = (p) => three(sub(p, cam));
 
@@ -518,6 +520,7 @@ async function main() {
         camera.updateProjectionMatrix();
         renderer.render(slice.scene, camera);
       }
+      for (const f of FEATURES) if (f.over) f.over(ctx);   // drawn over the finished scenes, the frame's own target still bound
     });
 
     // where the craft is going (through the air, or relative to the Ring when it is near) and the Ring
@@ -530,7 +533,7 @@ async function main() {
       if (s.qbar < AIR_LAW_PA) vel = inertialVelocity(scale(vel, s.tas), P, START.lat);
     }
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
-    hud.draw(s, { warp: state.skipping ? 'MAX' : state.warp, view: VIEWS[state.view], hands: input.hands }, {
+    hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,
       ring: screenOf(ringRel),
     }, now, {

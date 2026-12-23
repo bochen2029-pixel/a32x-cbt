@@ -784,7 +784,7 @@ void readoutsAreDerived() {
 // and the sound barrier's (which is in no hash: it only looks) are listed here; the deck's, the flight home's,
 // the flight director's and the wind's are folded in by the parts' own hashes, which hash_covers_the_deck,
 // hash_covers_the_return, hash_covers_the_fd and test_wind's hash_covers_the_wind prove cover every field of
-// theirs, one changed at a time; the open Ring's, the autoland's and thrust vectoring's by theirs.
+// theirs, one changed at a time; the open Ring's, the autoland's, thrust vectoring's and the sound barrier's by theirs.
 unsigned digest() {
     const oc::State& s = oc::g;
     const oc::Controls& c = oc::hands;
@@ -800,15 +800,13 @@ unsigned digest() {
     oc::hashDoubles(h, d, (int)(sizeof d / sizeof d[0]));
     const double w[] = {(double)s.wind.seed, s.wind.strength};
     oc::hashDoubles(h, w, 2);
-    static_assert(sizeof(oc::BoomState) == 48, "boom_state.h has changed: list its fields below");
-    const double b[] = {(double)s.boom.valid, s.boom.machLast, (double)s.boom.crossings, (double)s.boom.crossUp, s.boom.crossT, s.boom.crossAlt, s.boom.crossTas};
-    oc::hashDoubles(h, b, 7);
     oc::returnHash(s, h);
     oc::deckHash(s, h);
     oc::fdHash(s, h);
     oc::ringAirHash(s, h);
     oc::autolandHash(s, h);
     oc::tvHash(s, h);
+    oc::boomHash(s, h);   // the sound barrier's, in no hash of the flight's (test_boom's hash_covers_the_boom)
     return h;
 }
 

@@ -4,18 +4,21 @@
 // windows, a triangular girder round each rim, trusses for spokes with their lift tubes, a glazed roof
 // on frames, the town under it with its canal, and at the hub radiators and a mast of solar arrays held
 // still to face the Sun. Thousands of small lights, for the size. Every texture is painted by code
-// (paint.js); how much is drawn is the tier's (quality.js). MIT.
+// (paint.js); how much is drawn is the tier's (quality.js). In the open world (setOpen; orbit_ring_air.h) there is
+// no roof and no bulkhead, and what is inside the band is another land altogether: ring-open.js draws it, and
+// this file the hull, the spokes and the hub that the two worlds share. MIT.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HUB_PORT_M } from './core.js';
 import { lightPoints, lightsMaterial } from './glow.js';
 import { mergeStatic } from './merge.js';
+import { OpenRing } from './ring-open.js';
 import { Paint, rng } from './paint.js';
 import {
   ARRAYS, CANAL, COLLAR, DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL, FOOT, HALF, INNER, MAST, PORT, QUAY, RING, SQUARE, SQUARES,
-  TILE, TILES, bulkheads, lights as planLights, radiators as planRadiators, spokeAngle, standing, structure, town,
-wallFaces, } from './ring-plan.js';
+  TILE, TILES, YOKE, bulkheads, lights as planLights, radiators as planRadiators, spokeAngle, standing, structure, town, wallFaces,
+} from './ring-plan.js';
 
 export { RING };
 
@@ -615,13 +618,29 @@ export class Ring {
     };
     this.envMap = null;
     this.sunLocal = new THREE.Vector3(0, -0.4, 0.9);
+    this.air = null;            // the open world's air by height (ring-air.js), null in the roofed one
+    this.open = null;           // and what is inside the band there (ring-open.js)
     this.setQuality(quality || DEFAULT);
   }
 
-  // Builds (or rebuilds, for another tier) everything this module draws; what other parts of the page
-  // have added to spin is left where it is.
+  // Asks for a tier. It is built when the Ring is next placed (update), so that a page that starts in the open
+  // world, or changes world and tier at once, does not first build what it will not draw.
   setQuality(quality) {
     this.dispose();
+    this.tier = quality;
+    this.stale = true;
+  }
+
+  // The world the core says the Ring is in: air, its air by height, in the open one; null in the roofed one.
+  setOpen(air) {
+    if (Boolean(air) === Boolean(this.air)) return;
+    this.air = air;
+    this.setQuality(this.tier);
+  }
+
+  // Builds everything this module draws; what other parts of the page have added to spin is left where it is.
+  build(quality = this.tier) {
+    this.stale = false;
     const q = quality.ring || quality, aniso = quality.anisotropy || 4;
     this.quality = q;
     this.body = new THREE.Group();
@@ -635,12 +654,13 @@ export class Ring {
 
     const hull = textures(paintHull(T, 11), q, aniso, { normal: 2 });
     const wall = textures(paintWall(T, 12), q, aniso, { normal: 2.5 });
-    const inner = textures(paintInner(T, 13), q, aniso, { normal: 2 });
+    const open = Boolean(this.air);
+    const inner = open ? {} : textures(paintInner(T, 13), q, aniso, { normal: 2 });
     const hub = textures(paintHub(T, 14), q, aniso, { normal: 2 });
     const rad = textures(paintRadiator(T, 15), q, aniso, { normal: 3 });
     const cells = textures(paintArray(T, 16), q, aniso, { normal: 1 });
-    const plan = town();
-    const floorMaps = textures(paintFloor(T, plan, 17), q, aniso, { normal: 1.5, glowInAlpha: true });
+    const plan = open ? null : town();
+    const floorMaps = open ? {} : textures(paintFloor(T, plan, 17), q, aniso, { normal: 1.5, glowInAlpha: true });
     this.textures = [hull, wall, inner, hub, rad, cells, floorMaps].flatMap((t) => [t.map, t.normalMap, t.mask]).filter(Boolean);
 
     const hullM = surface({ maps: hull, shared: S });
@@ -664,53 +684,15 @@ export class Ring {
     const [thick] = wallFaces();   // (not `town`: that is the plan's, imported)
     for (const side of [-1, 1]) {
       add(annulus({ r0: RING.rim, r1: RING.hull, y: side * HALF, segs, facing: side, uTiles: 120 }), wallM);
-      for (const f of wallFaces()) add(annulus({ r0: RING.rim, r1: RING.floor, y: side * f.y, segs, facing: -side, uTiles: 120, a0: f.a0, a1: f.a1 }), innerM);
+      if (!open) for (const f of wallFaces()) add(annulus({ r0: RING.rim, r1: RING.floor, y: side * f.y, segs, facing: -side, uTiles: 120, a0: f.a0, a1: f.a1 }), innerM);
       add(cylinder({ r: RING.rim, y0: side > 0 ? INNER : -HALF, y1: side > 0 ? HALF : -INNER, segs, inward: true, uTiles: 240, vTiles: 0.12, a0: thick.a0, a1: thick.a1 }), hullM);   // the thick walls' lips
     }
-    // the floor, but for the deck's sector and its bulkheads; the roof, but for the deck
-    const open = DECK_HALF + DECK_WALL;
-    add(cylinder({ r: RING.floor, y0: -INNER, y1: INNER, segs, inward: true, uTiles: TILES, a0: DECK_A + open, a1: DECK_A - open + TAU }), floorM);
-    const roof = add(cylinder({ r: RING.roof, y0: -INNER, y1: INNER, segs: segs * 2, inward: true, uTiles: Math.round((TAU * RING.roof) / 50), vTiles: (2 * INNER) / 94, a0: DECK_A + DECK_HALF, a1: DECK_A - DECK_HALF + TAU }), glassM);
-    roof.renderOrder = 1;
-    // the flight deck, open to space, and the bulkheads that seal the town from it
-    const deck = textures(paintDeck(T, 19), q, aniso, { normal: 1.5 });
-    const door = textures(paintBulkhead(T, 20), q, aniso, { normal: 2 });
-    this.textures.push(...[deck, door].flatMap((t) => [t.map, t.normalMap, t.mask]).filter(Boolean));
-    const deckM = surface({ maps: deck, shared: S, floor: true });
-    const doorM = surface({ maps: door, shared: S });
-    this.materials.push(deckM, doorM);
-    add(cylinder({ r: RING.floor, y0: -HALF, y1: HALF, segs: segs * 4, inward: true, a0: DECK_A - open, a1: DECK_A + open, local: true }), deckM);   // the band's whole width, as the core's deck
-    for (const b of bulkheads()) {
-      // the face toward the deck, with its door: a quad standing radially, across the band
-      const f = b.face, n = [-b.side * Math.cos(f), 0, b.side * Math.sin(f)];
-      const P = (radius, y) => [radius * Math.sin(f), y, radius * Math.cos(f)];
-      const pos = [...P(b.r0, -INNER), ...P(b.r0, INNER), ...P(b.r1, INNER), ...P(b.r1, -INNER)];
-      const g = build(pos, [...n, ...n, ...n, ...n], [0, 0, 1, 0, 1, 1, 0, 1], b.side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
-      add(g, doorM);
-    }
-    // the bulkheads' bodies, standing a few metres back from the door faces so the two do not fight
-    const bodies = bulkheads().map((b) => {
-      const a = b.face + b.side * (12 / RING.floor), rm = (b.r0 + b.r1) / 2;
-      const radial = [Math.sin(a), 0, Math.cos(a)];
-      return { a: [rm * radial[0], -b.y, rm * radial[2]], b: [rm * radial[0], b.y, rm * radial[2]], w: b.r1 - b.r0, t: DECK.bulkhead - 2, up: radial, shade: 0.8 };
-    });
-    add(membersGeometry(bodies, 0), plain);
+    if (open) this.buildOpen(quality);
+    else this.buildRoofed(q, segs, add, aniso, { plan, floorM, glassM, plain });
 
-    // the town's buildings, standing up toward the axis, where the tier builds them
-    if (q.city >= 2) {
-      const b = buildingsGeometry(standing(plan));
-      const facade = textures(paintFacade(18), { normalMaps: false }, aniso, { glowInAlpha: true });
-      this.textures.push(facade.map, facade.mask);
-      const facadeM = surface({ maps: { map: facade.map }, shared: S, floor: true, glowInAlpha: true });
-      const roofM = surface({ maps: {}, color: 0x6d6a66, roughness: 0.8, metalness: 0.1, shared: S, floor: true });
-      this.materials.push(facadeM, roofM);
-      add(b.walls, facadeM);
-      add(b.roofs, roofM);
-    }
-
-    // trusses, ribs, yokes, the lift tubes and their towers
-    const st = structure(q);
-    const members = [...st.yokes, ...st.ribs, ...st.stringers, ...st.rims, ...st.hub, ...(q.struts ? st.spokes : [])];
+    // trusses, ribs, yokes, the lift tubes and their towers (in the open world the yokes are ring-walls.js's)
+    const st = structure(q, open), spokeEnd = open ? YOKE.r0 : RING.roof;
+    const members = [...(open ? [] : st.yokes), ...st.ribs, ...st.stringers, ...st.rims, ...st.hub, ...(q.struts ? st.spokes : [])];
     add(membersGeometry(members), metal);
     if (!q.struts) {   // the spokes as boxes with the truss painted on, its gaps cut out
       const lattice = paintLattice();
@@ -722,17 +704,18 @@ export class Ring {
     }
     const tubes = [], towers = [];
     for (let k = 0; k < RING.spokes; k++) {
-      const a = spokeAngle(k), len = RING.roof - COLLAR.r;
+      const a = spokeAngle(k), len = spokeEnd - COLLAR.r;
       const dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
       const tube = new THREE.CylinderGeometry(9, 9, len, 16, 1, true).rotateX(Math.PI / 2).rotateY(a);
       tube.translate(...dir.clone().multiplyScalar(COLLAR.r + len / 2).toArray());
       tubes.push(tube);
+      if (open) continue;   // under the yokes the band is clear all the way round
       const tower = new THREE.CylinderGeometry(22, 16, RING.floor - RING.roof + 10, 16, 1, false).rotateX(Math.PI / 2).rotateY(a);
       tower.translate(...dir.clone().multiplyScalar((RING.floor + RING.roof) / 2).toArray());
       towers.push(tower);
     }
     add(mergeGeometries(tubes.map(strip)), dark);
-    add(mergeGeometries(towers.map(strip)), plain);
+    if (towers.length) add(mergeGeometries(towers.map(strip)), plain);
     // the lift cars, two a spoke, one going each way: one mesh drawn twelve times, each where update() puts it
     this.cars = [];
     const carG = new THREE.BoxGeometry(14, 14, 22);
@@ -800,7 +783,7 @@ export class Ring {
     this.tiltWings(0);
 
     // the lights
-    const L = planLights(q);
+    const L = planLights(q, open);
     this.lightPoints = lightPoints(L.spin, lightM);
     this.body.add(this.lightPoints);
     this.owned.push(this.lightPoints);
@@ -821,12 +804,64 @@ export class Ring {
     if (this.envMap) this.setEnvMap(this.envMap);
   }
 
+  // What the band holds in the roofed world: the town on its floor under the glazed roof, and the flight deck,
+  // open to space between its bulkheads.
+  buildRoofed(q, segs, add, aniso, { plan, floorM, glassM, plain }) {
+    const S = this.shared, T = q.texture;
+    // the floor, but for the deck's sector and its bulkheads; the roof, but for the deck
+    const open = DECK_HALF + DECK_WALL;
+    add(cylinder({ r: RING.floor, y0: -INNER, y1: INNER, segs, inward: true, uTiles: TILES, a0: DECK_A + open, a1: DECK_A - open + TAU }), floorM);
+    const roof = add(cylinder({ r: RING.roof, y0: -INNER, y1: INNER, segs: segs * 2, inward: true, uTiles: Math.round((TAU * RING.roof) / 50), vTiles: (2 * INNER) / 94, a0: DECK_A + DECK_HALF, a1: DECK_A - DECK_HALF + TAU }), glassM);
+    roof.renderOrder = 1;
+    // the flight deck, open to space, and the bulkheads that seal the town from it
+    const deck = textures(paintDeck(T, 19), q, aniso, { normal: 1.5 });
+    const door = textures(paintBulkhead(T, 20), q, aniso, { normal: 2 });
+    this.textures.push(...[deck, door].flatMap((t) => [t.map, t.normalMap, t.mask]).filter(Boolean));
+    const deckM = surface({ maps: deck, shared: S, floor: true });
+    const doorM = surface({ maps: door, shared: S });
+    this.materials.push(deckM, doorM);
+    add(cylinder({ r: RING.floor, y0: -HALF, y1: HALF, segs: segs * 4, inward: true, a0: DECK_A - open, a1: DECK_A + open, local: true }), deckM);   // the band's whole width, as the core's deck
+    for (const b of bulkheads()) {
+      // the face toward the deck, with its door: a quad standing radially, across the band
+      const f = b.face, n = [-b.side * Math.cos(f), 0, b.side * Math.sin(f)];
+      const P = (radius, y) => [radius * Math.sin(f), y, radius * Math.cos(f)];
+      const pos = [...P(b.r0, -INNER), ...P(b.r0, INNER), ...P(b.r1, INNER), ...P(b.r1, -INNER)];
+      const g = build(pos, [...n, ...n, ...n, ...n], [0, 0, 1, 0, 1, 1, 0, 1], b.side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
+      add(g, doorM);
+    }
+    // the bulkheads' bodies, standing a few metres back from the door faces so the two do not fight
+    const bodies = bulkheads().map((b) => {
+      const a = b.face + b.side * (12 / RING.floor), rm = (b.r0 + b.r1) / 2;
+      const radial = [Math.sin(a), 0, Math.cos(a)];
+      return { a: [rm * radial[0], -b.y, rm * radial[2]], b: [rm * radial[0], b.y, rm * radial[2]], w: b.r1 - b.r0, t: DECK.bulkhead - 2, up: radial, shade: 0.8 };
+    });
+    add(membersGeometry(bodies, 0), plain);
+
+    // the town's buildings, standing up toward the axis, where the tier builds them
+    if (q.city >= 2) {
+      const b = buildingsGeometry(standing(plan));
+      const facade = textures(paintFacade(18), { normalMaps: false }, aniso, { glowInAlpha: true });
+      this.textures.push(facade.map, facade.mask);
+      const facadeM = surface({ maps: { map: facade.map }, shared: S, floor: true, glowInAlpha: true });
+      const roofM = surface({ maps: {}, color: 0x6d6a66, roughness: 0.8, metalness: 0.1, shared: S, floor: true });
+      this.materials.push(facadeM, roofM);
+      add(b.walls, facadeM);
+      add(b.roofs, roofM);
+    }
+  }
+
+  // What it holds in the open one.
+  buildOpen(quality) {
+    this.open = new OpenRing(quality.ring ? quality : { ...quality, ring: quality }, this.air.sigma, this.shared.uPixelRatio);
+    this.spin.add(this.open.group);
+  }
+
   // The lift cars at time t, s: up and down their tubes, a few minutes a trip.
   placeCars(t) {
     const m = this.carMatrix || (this.carMatrix = new THREE.Matrix4());
     this.cars.forEach((c, i) => {
       const f = 0.5 + 0.5 * Math.sin(t * 0.012 * c.dir + c.phase * TAU);
-      const r = COLLAR.r + 40 + f * (RING.roof - COLLAR.r - 80);
+      const r = COLLAR.r + 40 + f * ((this.air ? YOKE.r0 : RING.roof) - COLLAR.r - 80);
       m.makeRotationY(c.a).setPosition(Math.sin(c.a) * r, 0, Math.cos(c.a) * r);
       this.carMesh.setMatrixAt(i, m);
     });
@@ -860,6 +895,7 @@ export class Ring {
   // with the Ring; t: seconds, for the lights; sun: unit, three.js axes (optional); daylight: 1 in the
   // Sun, 0 in the Earth's shadow; pixelRatio: the drawing buffer's.
   update(rel, axis, ref, t, sun = null, daylight = 1, pixelRatio = null) {
+    if (this.stale) this.build();
     const y = new THREE.Vector3(axis[0], axis[1], axis[2]);
     const x = new THREE.Vector3(ref[0], ref[1], ref[2]);
     const z = new THREE.Vector3().crossVectors(x, y);
@@ -879,9 +915,20 @@ export class Ring {
     this.mast.rotation.set(0, Math.atan2(sl.x, sl.z), 0);
     this.tiltWings(Math.atan2(sl.y, Math.hypot(sl.x, sl.z)));
     this.placeCars(t);
+    this.daylight = daylight;
+    if (this.open) this.open.update({ sun: this.sunLocal, daylight, t, ...this.scene });
+  }
+
+  // What the open world's picture needs that update is not told (ring-view.js, each frame): { earth: the unit way to the
+  // Earth's middle; t: the flight's clock, s; craft: { at, nose, wing } }, all in the Ring's frame.
+  setScene(scene) {
+    this.scene = scene;
+    if (this.open) this.open.update({ sun: this.sunLocal, daylight: this.daylight, ...scene });
   }
 
   dispose() {
+    if (this.open) this.open.dispose();
+    this.open = null;
     for (const o of this.owned || []) { o.parent?.remove(o); o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
     for (const m of this.materials || []) m.dispose();
     for (const t of this.textures || []) t.dispose();

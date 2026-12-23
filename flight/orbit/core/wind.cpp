@@ -277,6 +277,14 @@ V3 windAt(const WindState& w, V3 r, double t) {
     return fromEarth(earth, t);
 }
 
+void windMean(const WindState& w, double lat, double lon, double alt, double t, double* e, double* n) {
+    *e = *n = 0;
+    if (!(w.strength > 0) || alt >= OC_WIND_TOP_M) return;
+    const EN m = meanWind(dayOf(w.seed), alt, lat, lon, t);
+    *e = m.e * w.strength;
+    *n = m.n * w.strength;
+}
+
 void windReset(State& s) { s.wind = WindState{}; }
 
 void windWriteOut(const State& s) {

@@ -46,6 +46,17 @@ export function agxLook(chunks = THREE.ShaderChunk) {
   looked = true;
 }
 
+// Bent light: what lies behind hot air, or behind a shock, is seen a little out of its place. Whatever bends light draws
+// into `bend`, a scene of its own, seen by the frame's own camera (at the origin, as everything is), into a small
+// buffer that starts at nought: each fragment writes how far to look aside, x right and y up, in shares of the
+// picture's height, and they add up (additive blending; red and green). The whole picture is then read through the
+// buffer, once, as it goes to the screen. With nothing visible in the scene there is no pass and no cost; at low,
+// where there is no picture to read back, nothing bends.
+const BENT = /* glsl */ `
+  vec2 aside = uBent > 0.5 ? texture2D( tBend, vUv ).xy * vec2( uAspect, 1.0 ) : vec2( 0.0 );
+  gl_FragColor = vec4( texture2D( tDiffuse, clamp( vUv + aside, 0.001, 0.999 ) ).rgb, 1.0 );`;
+const BEND_DIVIDE = 3;
+
 export class Pipeline {
   constructor(renderer) {
     agxLook();
@@ -59,7 +70,12 @@ export class Pipeline {
     // Earth's ground 0): a canvas that is composited by its alpha would let the page show through
     const read = 'gl_FragColor = texture2D( tDiffuse, vUv );';
     if (!this.output.material.fragmentShader.includes(read)) throw new Error('three.js\'s output pass has changed: its alpha cannot be made opaque');
-    this.output.material.fragmentShader = this.output.material.fragmentShader.replace(read, 'gl_FragColor = vec4( texture2D( tDiffuse, vUv ).rgb, 1.0 );');
+    this.output.material.fragmentShader = this.output.material.fragmentShader.replace(read, BENT)
+      .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\nuniform sampler2D tBend;\nuniform float uBent;\nuniform float uAspect;');
+    Object.assign(this.output.material.uniforms, { tBend: { value: null }, uBent: { value: 0 }, uAspect: { value: 1 } });
+    this.bend = new THREE.Scene();
+    this.bendTarget = null;
+    this.eye = null;   // the frame's camera, given afresh each frame by whoever placed what bends light (fx.js)
     this.width = 1;
     this.height = 1;
     this.divide = 1;
@@ -105,10 +121,17 @@ export class Pipeline {
     this.height = Math.max(1, Math.floor(height));
     if (this.target) this.target.setSize(this.width, this.height);
     if (this.bloom) this.bloom.setSize(this.width / this.divide, this.height / this.divide);
+    if (this.bendTarget) this.bendTarget.setSize(Math.max(1, Math.floor(this.width / BEND_DIVIDE)), Math.max(1, Math.floor(this.height / BEND_DIVIDE)));
   }
 
-  // draw(): renders the scenes into whatever target is bound; it clears depth between its passes itself.
+  // Whether anything asks for the light to be bent this frame, where it can be.
+  bending() { return this.target !== null && this.bend.children.some((o) => o.visible); }
+
+  // draw(): renders the scenes into whatever target is bound; it clears depth between its passes itself. The eye is used
+  // up: a frame that is not the flight's (the walk's) sets none, and bends nothing with what the last flight frame left.
   render(draw) {
+    const camera = this.eye;
+    this.eye = null;
     const r = this.renderer;
     r.info.reset();
     r.setClearColor(0x000000, 1);
@@ -121,6 +144,25 @@ export class Pipeline {
     r.setRenderTarget(this.target);
     r.clear();
     draw();
+    const u = this.output.material.uniforms, bent = camera !== null && this.bending();
+    if (bent) {
+      if (!this.bendTarget) {
+        this.bendTarget = new THREE.WebGLRenderTarget(Math.max(1, Math.floor(this.width / BEND_DIVIDE)), Math.max(1, Math.floor(this.height / BEND_DIVIDE)), { type: THREE.HalfFloatType, depthBuffer: false });
+        this.bendTarget.texture.name = 'orbit.bend';
+      }
+      r.setClearColor(0x000000, 0);
+      r.setRenderTarget(this.bendTarget);
+      r.clear();
+      camera.near = 0.5;
+      camera.far = 3.6e5;
+      camera.updateProjectionMatrix();
+      r.render(this.bend, camera);
+      r.setRenderTarget(this.target);
+      r.setClearColor(0x000000, 1);
+    }
+    u.uBent.value = bent ? 1 : 0;
+    u.tBend.value = bent ? this.bendTarget.texture : null;
+    u.uAspect.value = this.height / this.width;
     if (this.bloom) this.bloom.render(r, null, this.target, 0, false);
     this.output.render(r, null, this.target);
     r.setRenderTarget(null);
@@ -132,6 +174,7 @@ export class Pipeline {
     const px = this.width * this.height;
     const samples = Math.max(1, this.target.samples);
     let b = px * 8 + (samples > 1 ? px * samples * (8 + 4) : px * 4);   // resolved colour; multisampled colour and depth-stencil
+    if (this.bendTarget) b += this.bendTarget.width * this.bendTarget.height * 8;
     if (this.bloom) {
       let w = this.width / this.divide / 2, h = this.height / this.divide / 2;
       b += w * h * 8;
@@ -143,8 +186,10 @@ export class Pipeline {
   dispose() {
     if (this.target) this.target.dispose();
     if (this.bloom) this.bloom.dispose();
+    if (this.bendTarget) this.bendTarget.dispose();
     this.target = null;
     this.bloom = null;
+    this.bendTarget = null;
     this.divide = 1;
   }
 }

@@ -280,6 +280,7 @@ void fdHash(const State& s, unsigned& h);
 // (localOf, deriv) and nothing else reads it: the crew learns the wind from its instruments. windCalls
 // counts its evaluations, for tests; nothing in flight reads it.
 V3 windAt(const WindState& w, V3 r, double t);
+void windMean(const WindState& w, double lat, double lon, double alt, double t, double* e, double* n);   // its mean part alone, m/s east and north, at a place (rad, m): what carries a sound through the layers (boom_ray.cpp)
 void windReset(State& s);
 void windWriteOut(const State& s);
 void windHash(const State& s, unsigned& h);   // folds nothing in with the wind off, so the hash is what it was
@@ -324,6 +325,10 @@ void tvHash(const State& s, unsigned& h);          // folds nothing in with the 
 void boomReset(State& s);
 void boomSee(State& s, const Local& L);            // at the start of each step the craft flies
 void boomWriteOut(const State& s);
+void boomHash(const State& s, unsigned& h);        // its own hash's (oc_boom_hash), not the flight's
+
+// craft.cpp: what the craft's own parts are doing (orbit_craft.h), read from the state; it too only observes.
+void craftWriteOut(const State& s);
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)

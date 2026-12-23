@@ -1,79 +1,214 @@
-// The spaceplane's shape: its size, its wheels where the core's contact points are and lowest of all,
-// its skin wound outward, its lights on the right sides, and its plume as the air says. MIT.
+// The spaceplane: its size; its wheels where the core's contact points are; its hard points where the core's are; a skin
+// with no hole in it; a gear that stows inside it, doors first; a drive that points where it says; its parts moving by
+// the flight's clock. The core's numbers are read from its own source, so a change on either side fails here. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cross3, dot3, len3, moved, sub3, turned } from '../src/craft-mesh.js';
+import { CRAFT_OUT, Motion, THROW, TIMES, pressed } from '../src/craft-motion.js';
+import { DETAIL, ZONE, buildCraft } from '../src/craft-parts.js';
 import {
-  BELL, BELLY, ENGINES, FIN, GEAR, GROUND, LENGTH, NOSE, SPAN, TAIL, finRoot, halfSpan, loft, navLights, plume, section, surfaces,
-  thrusterQuads,
+  BELLY, BONE, BONES, DOORS, GEAR, GROUND, LENGTH, MOUTH, NOSE, PROBE, SPAN, gearTravel, lowY, mouth, navLights, pose, section, thrusters, topY,
 } from '../src/craft-shape.js';
 
-test('34 m from the nose to the bells\' mouths, 18 m across', () => {
+const core = (name) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'core', name), 'utf8');
+const built = DETAIL.map((_, k) => buildCraft(k));
+const posed = (shape, state) => { const m = pose(state); return Array.from({ length: shape.corners }, (_, i) => moved(m[shape.bone[i]], shape.at(i))); };
+const drawing = ([x, y, z]) => [x, -z, y];   // the core's body axes (x forward, y right, z down) to the drawing's (forward, up, right)
+
+test('34 m from the nose to the drive\'s mouths, 18 m across, whole at every tier', () => {
   assert.ok(Math.abs(LENGTH - 34) < 0.5, `${LENGTH} m`);
-  const L = loft(48, 40);
-  let zmax = 0, xmin = Infinity, xmax = -Infinity;
-  for (let i = 0; i < L.positions.length; i += 3) {
-    zmax = Math.max(zmax, Math.abs(L.positions[i + 2]));
-    xmin = Math.min(xmin, L.positions[i]);
-    xmax = Math.max(xmax, L.positions[i]);
-  }
-  assert.ok(Math.abs(2 * zmax - SPAN) < 0.1, `span ${(2 * zmax).toFixed(2)} m`);
-  assert.equal(xmin, TAIL);
-  assert.equal(xmax, NOSE);
+  built.forEach(({ craft, glass }, k) => {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (const s of [craft, glass]) for (const list of [s.pos, s.nor, s.uv, s.tone, s.surf, s.mark]) assert.ok(list.every(Number.isFinite), `a number that is not one, at detail ${k}`);
+    for (let i = 0; i < craft.corners; i++) craft.at(i).forEach((v, n) => { lo[n] = Math.min(lo[n], v); hi[n] = Math.max(hi[n], v); });
+    assert.ok(Math.abs(lo[0] - MOUTH) < 0.02 && Math.abs(hi[0] - PROBE) < 0.02, `from ${lo[0]} to ${hi[0]} m, the probe out`);
+    assert.ok(Math.abs(hi[2] - SPAN / 2) < 0.12 && Math.abs(hi[2] + lo[2]) < 1e-6, `${lo[2]} to ${hi[2]} m across, the tips' lamps with them`);
+    assert.ok(craft.bone.every((b) => b < BONES.length));
+    assert.ok(craft.triangles < [18000, 28000, 42000][k], `${craft.triangles} triangles at detail ${k}`);
+  });
+  assert.ok(built[0].craft.triangles < built[1].craft.triangles && built[1].craft.triangles < built[2].craft.triangles);
+  const s = section(0);
+  assert.ok(s.w > 1.5 && s.top > 1.5 && s.bottom > 0.9, 'and its section, for whoever shapes things round it');
 });
 
 test('the wheels touch where the core\'s contact points are, and nothing else reaches as low', () => {
-  // orbit_core.cpp's contacts, body frame x forward, y right, z down: (10, 0, 3), (-3, -3.5, 3), (-3, 3.5, 3)
-  const core = [[10, 0, 3], [-3, -3.5, 3], [-3, 3.5, 3]];
-  assert.equal(GEAR.length, core.length);
-  GEAR.forEach((g, i) => {
-    assert.deepEqual([g.x, g.z, -GROUND], core[i]);
-    assert.ok(surfaces(g.x, g.z).bottom > GROUND + 1.5, 'and the leg has room above the wheel');
+  const legs = core('internal.h').match(/const V3 GEAR\[3\] = \{(.+)\};/)[1];
+  const contact = [...legs.matchAll(/\{(-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\}/g)].map((m) => m.slice(1).map(Number));
+  assert.equal(contact.length, 3);
+  contact.forEach((c, i) => assert.deepEqual([GEAR[i].x, GEAR[i].z, -GROUND], c, `leg ${i}`));
+  const { craft } = built[1], at = posed(craft, { gear: 1, probe: 1 }), wheels = ['wheelN', 'wheelL', 'wheelR'].map((n) => BONE[n]);
+  wheels.forEach((b, i) => {
+    const low = at.filter((_, k) => craft.bone[k] === b).reduce((m, p) => (p[1] < m[1] ? p : m));
+    assert.ok(Math.abs(low[1] - GROUND) < 0.02 && Math.abs(low[0] - GEAR[i].x) < 0.1, `wheel ${i} lowest at ${low}`);
   });
-  const L = loft(64, 48);
-  for (let i = 1; i < L.positions.length; i += 3) assert.ok(L.positions[i] > GROUND + 1.5, 'the belly clears the runway by a metre and a half');
-  for (const e of ENGINES) assert.ok(e.y - BELL.exit > GROUND + 0.8, 'and so do the bells');
-  assert.ok(finRoot() > BELLY, 'the fins stand on top');
+  const others = at.filter((_, k) => !wheels.includes(craft.bone[k]));
+  assert.ok(Math.min(...others.map((p) => p[1])) > GROUND + 0.25, 'the legs and doors keep off the runway');
+  const down = mouth(1, { swivel: Math.PI / 2 });
+  assert.ok(down.p[1] > GROUND + 0.6, `the mouth, straight down, ${(down.p[1] - GROUND).toFixed(2)} m over it`);
 });
 
-test('the skin is closed at its edges and wound outward', () => {
-  const L = loft(40, 32);
-  const P = (k) => [L.positions[3 * k], L.positions[3 * k + 1], L.positions[3 * k + 2]];
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  let up = 0, down = 0;
-  for (let t = 0; t < L.indices.length; t += 3) {
-    const [a, b, c] = [P(L.indices[t]), P(L.indices[t + 1]), P(L.indices[t + 2])];
-    const n = cross(sub(b, a), sub(c, a));
-    const onTop = L.top[L.indices[t]] && L.top[L.indices[t + 1]] && L.top[L.indices[t + 2]];
-    const onBelly = !L.top[L.indices[t]] && !L.top[L.indices[t + 1]] && !L.top[L.indices[t + 2]];
-    if (onTop && Math.abs(a[2]) < 1 && n[1] !== 0) up += n[1] > 0 ? 1 : -1;
-    if (onBelly && Math.abs(a[2]) < 1 && n[1] !== 0) down += n[1] < 0 ? 1 : -1;
+// The distance from a point to a triangle.
+function toTriangle(p, a, b, c) {
+  const ab = sub3(b, a), ac = sub3(c, a), ap = sub3(p, a), d1 = dot3(ab, ap), d2 = dot3(ac, ap);
+  const near = (q) => len3(sub3(p, q)), on = (o, d, t) => [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
+  if (d1 <= 0 && d2 <= 0) return near(a);
+  const bp = sub3(p, b), d3 = dot3(ab, bp), d4 = dot3(ac, bp), cp = sub3(p, c), d5 = dot3(ab, cp), d6 = dot3(ac, cp);
+  if (d3 >= 0 && d4 <= d3) return near(b);
+  if (d6 >= 0 && d5 <= d6) return near(c);
+  const vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) return near(on(a, ab, d1 / (d1 - d3)));
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return near(on(a, ac, d2 / (d2 - d6)));
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return near(on(b, sub3(c, b), (d4 - d3) / (d4 - d3 + d5 - d6)));
+  const n = cross3(ab, ac);
+  return Math.abs(dot3(ap, n)) / len3(n);
+}
+
+test('the core\'s hard points are on the drawing: a wingtip that strikes the deck is a wingtip that is seen to', () => {
+  const list = core('deck.cpp').match(/const Point HARD\[\] = \{([\s\S]+?)\n\};/)[1];
+  const hard = [...list.matchAll(/\{\{(\w+|-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\}, OC_DOCK_PART_(\w+)\}/g)].map((m) => ({ at: drawing([m[1] === 'OC_DOCK_PROBE_M' ? PROBE : Number(m[1]), Number(m[2]), Number(m[3])]), part: m[4] }));
+  assert.ok(hard.length >= 15, `${hard.length} hard points read`);
+  assert.equal(PROBE, Number(core('orbit_dock.h').match(/#define OC_DOCK_PROBE_M ([\d.]+)/)[1]));
+  const { craft } = built[1], at = posed(craft, { gear: 0, probe: 1 }), t = craft.idx;   // the doors shut: a hard point on the belly is the belly's
+  const shell = new Set([ZONE.skin, ZONE.tiles, ZONE.carbon, ZONE.fin, ZONE.nozzle]);   // the skin and the ducts: not an aerial that happens to stand there
+  for (const h of hard) {
+    let d = 1e9;
+    for (let i = 0; i < t.length; i += 3) if (h.part === 'PROBE' || shell.has(craft.tone[4 * t[i] + 3])) d = Math.min(d, toTriangle(h.at, at[t[i]], at[t[i + 1]], at[t[i + 2]]));
+    assert.ok(d < 0.28, `${h.part} at ${h.at}: ${d.toFixed(2)} m from the skin`);
   }
-  assert.ok(up > 0 && down > 0, `the top faces up (${up}), the belly down (${down})`);
-  for (const x of [8, 0, -8, -15]) {
-    const s = halfSpan(x), e = surfaces(x, s);
-    assert.ok(Math.abs(e.top - e.bottom) < 1e-6, `closed at the leading edge at x ${x}`);
-    const c = surfaces(x, 0);
-    assert.ok(c.top - c.bottom > 2.2, `the fuselage ${(c.top - c.bottom).toFixed(2)} m deep at x ${x}`);
-  }
-  const s = section(0);
-  assert.ok(s.w > 2 && s.top > 1 && s.bottom > 0.5, 'and its section as the first mock-up gave it');
 });
 
-test('red to the left, green to the right, white aft', () => {
+test('from outside, nothing of the skin is seen from behind: it has no hole', () => {
+  const { craft, glass } = built[1], T = [];
+  for (const [s, at] of [[craft, posed(craft, { gear: 0, probe: 0 })], [glass, posed(glass, {})]]) {
+    for (let i = 0; i < s.idx.length; i += 3) { const [a, b, c] = [at[s.idx[i]], at[s.idx[i + 1]], at[s.idx[i + 2]]]; T.push([a, sub3(b, a), sub3(c, a)]); }
+  }
+  let hits = 0, behind = 0;
+  const seen = [];
+  for (let k = 0; k < 900; k++) {   // rays from all round, each at a point of the body or the wing
+    const y = 1 - (2 * (k + 0.5)) / 900, r = Math.sqrt(1 - y * y), a = k * 2.399963, from = [80 * r * Math.cos(a), 80 * y, 80 * r * Math.sin(a)];
+    const x = 14 - 28 * ((k * 0.618034) % 1), to = [x, (lowY(x, 0) + topY(x, 0)) / 2, ((k % 7) - 3) * 0.2], d = sub3(to, from);
+    let best = 1e9, face = 0;
+    for (const [o, e1, e2] of T) {
+      const h = cross3(d, e2), det = dot3(e1, h);
+      if (Math.abs(det) < 1e-9) continue;
+      const s = sub3(from, o), u = dot3(s, h) / det;
+      if (u < 0 || u > 1) continue;
+      const q = cross3(s, e1), v = dot3(d, q) / det;
+      if (v < 0 || u + v > 1) continue;
+      const t = dot3(e2, q) / det;
+      if (t > 0 && t < best) { best = t; face = det; }
+    }
+    if (best > 2) continue;   // met on the way in, or, if there were a hole there, on the far side from within
+    hits++;
+    if (face < 0) { behind++; seen.push(to.map((v) => v.toFixed(1)).join(' ')); }
+  }
+  assert.ok(hits > 895, `${hits} rays met it`);
+  assert.equal(behind, 0, `${behind} of ${hits} rays met the back of something, at ${seen.slice(0, 4)}`);
+});
+
+test('the gear stows inside the skin, its doors open before a leg moves, and the big ones shut again behind it', () => {
+  const { craft } = built[1], at = posed(craft, { gear: 0 }), stowed = new Set(['legN', 'pistonN', 'wheelN', 'legL', 'pistonL', 'wheelL', 'legR', 'pistonR', 'wheelR'].map((n) => BONE[n]));
+  let out = 0;
+  at.forEach((p, k) => { if (stowed.has(craft.bone[k]) && (p[1] < lowY(p[0], p[2]) - 0.02 || p[1] > topY(p[0], p[2]) + 0.02)) out = Math.max(out, lowY(p[0], p[2]) - p[1], p[1] - topY(p[0], p[2])); });
+  assert.ok(out === 0, `something of the gear stands ${out.toFixed(2)} m out of the skin`);
+  at.forEach((p, k) => {   // and each wheel in its bay, clear of the walls the doors shut in
+    const n = BONES[craft.bone[k]], z = Math.abs(p[2]);
+    if (n === 'wheelN') assert.ok(p[0] > DOORS.nose.x[0] && p[0] < DOORS.nose.x[1] && z < DOORS.nose.z, `the nose wheel at ${p}`);
+    if (n === 'wheelL' || n === 'wheelR') assert.ok(p[0] > DOORS.inner.x[0] && p[0] < DOORS.inner.x[1] && z > DOORS.inner.z[0] && z < DOORS.inner.z[1], `${n} at ${p}`);
+  });
+  assert.deepEqual([gearTravel(0).leg, gearTravel(0).small, gearTravel(0).big], [0, 0, 0]);
+  assert.deepEqual([gearTravel(1).leg, gearTravel(1).small, gearTravel(1).big], [1, 1, 0]);
+  for (let e = 0; e <= 1; e += 0.01) {
+    const g = gearTravel(e);
+    if (g.leg > 0.02) assert.ok(g.small > 0.85, `at ${e.toFixed(2)} the leg has moved and its door is ${g.small.toFixed(2)} open`);
+    if (g.leg > 0.1 && g.leg < 0.9) assert.ok(g.big > 0.95, 'the big doors are out of the wheels\' way');
+  }
+  assert.ok(DOORS.inner.z[0] < DOORS.leg.z[0]);
+});
+
+test('the drive points where the swivel and the gimbal say', () => {
+  const close = (a, b, what) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${what}: ${a}`));
+  for (const side of [-1, 1]) {
+    close(mouth(side).d, [-1, 0, 0], 'aft');
+    close(mouth(side, { swivel: Math.PI / 2 }).d, [0, -1, 0], 'down');
+    close(mouth(side, { swivel: 0.7 }).d, [-Math.cos(0.7), -Math.sin(0.7), 0], 'between');
+    assert.ok(mouth(side, { gimbalPitch: 0.1 }).d[1] > 0.09, 'the gimbal that turns the nose up sends the exhaust up');
+    assert.ok(mouth(side, { gimbalYaw: 0.1 }).d[2] > 0.09, 'and the one that turns it right sends it right');
+  }
+  // the thrust turns the craft that way about its centre of mass: the push is against the exhaust, at the mouth
+  const { p, d } = mouth(1, { gimbalPitch: 0.1 });
+  assert.ok(p[0] * -d[1] - p[1] * -d[0] > 0, 'nose up is a turn from forward to up');
+});
+
+test('red to the left, green to the right, and a white light aft; the ports are alike on both sides', () => {
   const [left, right, ...rest] = navLights();
   assert.ok(left.p[2] < -SPAN / 2 + 1 && left.c[0] > 5 * left.c[1], 'red on the left wingtip');
   assert.ok(right.p[2] > SPAN / 2 - 1 && right.c[1] > 5 * right.c[0], 'green on the right');
-  assert.ok(rest.some((l) => l.blink && l.c[0] === l.c[1] && l.c[1] === l.c[2]), 'a white strobe');
-  for (const t of thrusterQuads()) assert.ok(Math.abs(t.z) > 1 && Math.sign(t.z) === t.side, 'the small thrusters on the flanks');
-  assert.ok(FIN.cant > 0.2, 'the fins canted out');
+  assert.ok(rest.some((l) => !l.blink && l.p[0] < -15 && l.c[0] === l.c[2]), 'white aft');
+  const ports = thrusters(), n = ports.length / 2;
+  for (let i = 0; i < n; i++) {
+    const a = ports[i], b = ports[i + n];
+    assert.deepEqual([a.p[0], a.p[1], -a.p[2]], b.p);
+    assert.ok(Math.abs(a.d[2] + b.d[2]) < 1e-12 && Math.abs(len3(a.d) - 1) < 1e-12);
+  }
+  assert.ok(built[1].craft.tone.some((_, i) => i % 4 === 3 && built[1].craft.tone[i] === ZONE.tiles), 'and it has tiles');
+  assert.ok(BELLY < 0 && NOSE > 0);
 });
 
-test('the plume: shock diamonds in the air, gone above it, a wider glow in vacuum', () => {
-  const air = plume(1, 0), space = plume(1, 1), idle = plume(0, 0);
-  assert.equal(air.diamonds, 1);
-  assert.equal(space.diamonds, 0);
-  assert.equal(idle.diamonds, 0);
-  assert.ok(space.radius > 4 * air.radius && space.spacing > air.spacing, 'the exhaust opens out as the pressure round it falls');
-  assert.ok(air.length > 30 && idle.length < air.length, `${air.length.toFixed(0)} m at full thrust`);
+test('the shares the parts move by are orbit_craft.h\'s', () => {
+  const h = core('orbit_craft.h').replace(/\/\*[\s\S]*?\*\//g, ''), body = h.slice(h.indexOf('OC_CRAFT_TURN_X = 0'), h.indexOf('OC_CRAFT_COUNT'));
+  const names = [...body.matchAll(/\bOC_CRAFT_([A-Z_]+)\b/g)].map((m) => m[1].replace(/_DEG$/, '').toLowerCase().replace(/_([a-z])/g, (_, c) => c.toUpperCase()));
+  assert.deepEqual(CRAFT_OUT, names);
+});
+
+const still = { t: 0, gear: 1, alpha: 0, qbar: 0, onFloor: false, height: null, up: [0, 1, 0], speed: 0, throttle: 0, swivel: 0, turnX: 0, turnY: 0, turnZ: 0, gimbalPitch: null, gimbalYaw: null, brake: 0, steer: 0, probe: 0 };
+const fly = (m, from, to, dt, over = {}) => { let s; for (let t = from; t <= to + 1e-9; t += dt) s = m.step({ ...still, ...over, t }); return s; };
+
+test('parts move by the flight\'s clock: the same at any frame rate, still when it stands, at once when it jumps', () => {
+  for (const dt of [0.02, 0.05, 0.25]) {
+    const m = new Motion();
+    fly(m, 0, 0, 1);
+    const half = fly(m, dt, TIMES.gear / 2, dt, { gear: 0 }).gear;
+    assert.ok(Math.abs(half - 0.5) < 0.1 + dt / TIMES.gear, `half way at half time in steps of ${dt}: ${half}`);
+    assert.equal(fly(m, TIMES.gear / 2 + dt, TIMES.gear + 1, dt, { gear: 0 }).gear, 0);
+  }
+  const m = new Motion();
+  fly(m, 0, 1, 0.1);
+  const mid = fly(m, 1.1, 2, 0.1, { gear: 0 }).gear;
+  assert.ok(mid > 0 && mid < 1);
+  assert.equal(m.step({ ...still, t: 2, gear: 0 }).gear, mid, 'the flight stands: so does the leg');
+  assert.equal(m.step({ ...still, t: 900, gear: 0 }).gear, 0, 'the flight has jumped: the gear is up');
+  assert.equal(m.step({ ...still, t: 1, gear: 1 }).gear, 1, 'and started again: it is down');
+});
+
+test('the surfaces turn the craft the way the core asks', () => {
+  const air = { qbar: 8000, gear: 0 }, up = new Motion(), right = new Motion(), yaw = new Motion(), thin = new Motion();
+  const e = fly(up, 0, 1, 0.02, { ...air, turnY: 1 }).elevon;
+  assert.ok(e.every((d) => d < -0.9 * THROW.elevon), 'nose up: every trailing edge up');
+  const r = fly(right, 0, 1, 0.02, { ...air, turnX: 1 }).elevon;
+  assert.ok(r[0] > 0 && r[1] > 0 && r[2] < 0 && r[3] < 0, 'right wing down: the right ones up, the left ones down');
+  assert.ok(fly(yaw, 0, 1, 0.02, { ...air, turnZ: 1 }).rudder.every((d) => d > 0.9 * THROW.rudder), 'nose right: the rudders to the right');
+  assert.ok(fly(thin, 0, 1, 0.02, { gear: 0, qbar: 1, turnY: 1 }).elevon.every((d) => Math.abs(d) < 1e-9), 'no air to push on: they lie faired');
+  // a trailing edge up is a corner of the elevon higher than it was
+  const { craft } = built[0], at = posed(craft, { elevon: e }), k = craft.bone.findIndex((b, i) => b === BONE.elevonOutR && craft.at(i)[0] < -14.8);
+  assert.ok(at[k][1] > craft.at(k)[1] + 0.3);
+  assert.ok(turned(pose({ rudder: [0.2, 0.2] })[BONE.rudderR], [-1, 0, 0])[2] > 0.15, 'a rudder\'s trailing edge to the right');
+});
+
+test('a wheel on the runway takes up what the leg gives, turns as fast as it rolls, and a hard stop heats its brakes', () => {
+  // the craft sunk by 0.11 m on its springs, level
+  for (const g of GEAR) assert.ok(Math.abs(pressed(g, 2.89, [0, 1, 0]) - 0.11) < 1e-9);
+  assert.equal(pressed(GEAR[0], 3.2, [0, 1, 0]), 0, 'off the ground, nothing');
+  const high = [0.17, Math.sqrt(1 - 0.17 ** 2), 0];   // the floor's up, ten degrees toward the nose
+  assert.ok(pressed(GEAR[1], 3.0, high) > 0 && pressed(GEAR[0], 3.0, high) === 0, 'nose high the main wheels are down and the nose wheel is not');
+  const m = new Motion(), roll = { height: 2.89, onFloor: true, speed: 60 };
+  fly(m, 0, 1, 0.02, roll);
+  assert.ok(Math.abs(m.rate[1] * GEAR[1].wheel - 60) < 1e-9);
+  assert.equal(m.heat[0], 0, 'rolling free they stay cold');
+  let v = 80;
+  for (let t = 1.02; v > 0; t += 0.02) { m.step({ ...still, ...roll, t, speed: v, brake: 1 }); v -= 5 * 0.02; }
+  assert.ok(m.heat[0] > 0.6 && m.heat[0] <= 1, `after a stop from 80 m/s, ${m.heat[0].toFixed(2)}`);
 });

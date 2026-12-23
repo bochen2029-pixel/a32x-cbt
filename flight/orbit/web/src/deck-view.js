@@ -278,7 +278,7 @@ export const deck = {
     this.marks = deckMarks();
     ctx.ring.spin.add(this.marks.group);
     this.jet = jetParts();
-    ctx.craft.group.add(this.jet.group);
+    if (!ctx.craft.swivels) ctx.craft.group.add(this.jet.group);   // the craft has ducts and jets of its own (craft-parts.js, fx-plume.js)
     const hud = document.getElementById('hud');
     if (!hud) throw new Error('the page has no #hud for the deck\'s approach display');
     this.canvas = document.createElement('canvas');

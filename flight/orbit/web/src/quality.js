@@ -26,13 +26,17 @@ export const CHOICES = ['auto', ...TIERS];
 //   stars                how many
 //   earth.mask           the land mask's width, texels (its height is half)
 //   earth.cities         the night lights' map's width
-//   earth.viewSteps      samples of the air along each pixel's ray
-//   earth.sunSteps       samples of the air toward the Sun from each of those
-//   earth.octaves        octaves of the made-up detail: land, coast, clouds
-//   earth.cloudShadows   0 none, 1 the clouds' shadows on the ground
-//   earth.relief         the land's made-up relief, shaded by the Sun
-//   earth.ozone          ozone's absorption: the blue band over an orbital sunset
+//   earth.map            the painted land's width: its tones, growth and snow
+//   earth.weather        the weather's map's width
+//   earth.grain          side of the noise blocks the globe's detail is cut from, texels
+//   earth.country        side of each of the four maps of the country round the start (earth-country.js)
+//   earth.skyWidth, skyRows   the sky's table, drawn each frame: angles round from the Sun, heights from the horizon
+//   earth.viewSteps      samples of the air along each of its rays
+//   earth.bands          bands of detail on the ground, each seven times as fine as the last
+//   earth.cloudShadows   0 none, 1 the clouds' shadows on the ground and on each other, and their own dark sides
 //   earth.glitter        the Sun's glint on the sea broken into wave facets
+//   earth.cumulusSteps   steps through the low clouds near a low eye, drawn with their depth (0: flat, as from orbit)
+//   earth.cumulusShare   the share of the picture's size they are drawn at
 //   earth.resolution     the share of the picture's size, each way, at which the air and the ground are
 //                        worked out, the rest brought up to full size by the composite (earth.js)
 //   ring.around          segments round the Ring
@@ -44,9 +48,8 @@ export const CHOICES = ['auto', ...TIERS];
 //   ring.lights          lights round each ring of them on the end walls
 //   ring.lightRings      rings of lights on each end wall
 //   ring.city            the town under the roof: 1 painted, 2 with its buildings standing
-//   craft.stations, craft.around   the fuselage's loft
-//   craft.texture        the tiles' and panels' texture side
-//   craft.normalMaps     relief of the tiles and panel lines
+//   craft.detail         how finely the craft is made and painted: 0 plain, 1 its panels, tiles and relief and the
+//                        cockpit's fittings, 2 the smallest things too (craft-parts.js, DETAIL; craft-skin.js)
 //   craft.plumeSteps     samples through each plume
 export const SETTINGS = {
   low: {
@@ -54,27 +57,27 @@ export const SETTINGS = {
     pixelRatio: 1.5, pixels: 1.3e6,
     msaa: 0, hdr: false, bloom: 0, bloomDivide: 4,
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
-    earth: { mask: 2048, cities: 2048, viewSteps: 6, sunSteps: 3, octaves: 3, cloudShadows: 0, relief: false, ozone: false, glitter: false, resolution: 0.5 },
+    earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, resolution: 0.5 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
-    craft: { stations: 28, around: 20, texture: 256, normalMaps: false, plumeSteps: 6 },
+    craft: { detail: 0, plumeSteps: 6 },
   },
   medium: {
     name: 'medium', label: 'MEDIUM', device: 'a recent laptop, an older card',
     pixelRatio: 2, pixels: 2.4e6,
     msaa: 4, hdr: true, bloom: 0.4, bloomDivide: 2,
     shadowMap: 0, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
-    earth: { mask: 4096, cities: 4096, viewSteps: 10, sunSteps: 4, octaves: 5, cloudShadows: 1, relief: true, ozone: true, glitter: true, resolution: 1 },
+    earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, resolution: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
-    craft: { stations: 44, around: 32, texture: 512, normalMaps: true, plumeSteps: 12 },
+    craft: { detail: 1, plumeSteps: 14 },
   },
   high: {
     name: 'high', label: 'HIGH', device: 'a desktop card',
     pixelRatio: 2, pixels: 6.0e6,
     msaa: 4, hdr: true, bloom: 0.5, bloomDivide: 1,
     shadowMap: 2048, envMap: 128, envEvery: 15, anisotropy: 16, stars: 9000,
-    earth: { mask: 8192, cities: 4096, viewSteps: 16, sunSteps: 6, octaves: 6, cloudShadows: 1, relief: true, ozone: true, glitter: true, resolution: 1 },
+    earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1536, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, cumulusSteps: 64, cumulusShare: 0.5, resolution: 1 },
     ring: { around: 512, texture: 2048, normalMaps: true, struts: true, bay: 70, rimBay: 60, ribs: 240, lights: 720, lightRings: 5, city: 2 },
-    craft: { stations: 64, around: 48, texture: 1024, normalMaps: true, plumeSteps: 24 },
+    craft: { detail: 2, plumeSteps: 26 },
   },
 };
 
@@ -87,7 +90,7 @@ SETTINGS.ultra = {
   msaa: 8, shadowMap: 4096, envMap: 256, envEvery: 6, stars: 14000,
   earth: { ...SETTINGS.high.earth },
   ring: { ...SETTINGS.high.ring },
-  craft: { ...SETTINGS.high.craft },
+  craft: { ...SETTINGS.high.craft, plumeSteps: 40 },
 };
 
 // Settings where a smaller number is the dearer one.
