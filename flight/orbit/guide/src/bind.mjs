@@ -14,8 +14,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const FACES = [
   ['encode-sans-expanded', 'Encode Sans Expanded', [100, 200, 300]], ['encode-sans', 'Encode Sans', [400, 600]],
   ['encode-sans-semi-condensed', 'Encode Sans Semi Condensed', [400, 600]], ['b612', 'B612', [400]], ['b612-mono', 'B612 Mono', [400]],
+  ['jetbrains-mono', 'JetBrains Mono', [400]],   // the Greek letters of the instruments, which B612 has not got
 ];
-export const EMBEDDED = /^(EncodeSans|B612)/;
+export const EMBEDDED = /^(EncodeSans|B612|JetBrainsMono)/;
 
 export function fontCss(dir = join(here, '..', 'node_modules')) {
   let css = '';
@@ -23,9 +24,9 @@ export function fontCss(dir = join(here, '..', 'node_modules')) {
     const files = join(dir, '@fontsource', pkg, 'files');
     if (!existsSync(files)) throw new Error(`no ${pkg}: npm ci in flight/orbit/guide first (build-guide.mjs does)`);
     for (const f of readdirSync(files)) {
-      const m = f.match(/-(latin|latin-ext)-(\d+)-normal\.woff2$/);
+      const m = f.match(pkg === 'jetbrains-mono' ? /-(greek)-(\d+)-normal\.woff2$/ : /-(latin|latin-ext)-(\d+)-normal\.woff2$/);
       if (!m || !weights.includes(Number(m[2]))) continue;
-      const range = m[1] === 'latin' ? '' : 'unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+1E00-1E9F;';
+      const range = m[1] === 'latin' ? '' : m[1] === 'greek' ? 'unicode-range:U+0370-03FF;' : 'unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+1E00-1E9F;';
       css += `@font-face{font-family:"${family}";font-weight:${m[2]};${range}src:url(${pathToFileURL(join(files, f)).href}) format("woff2")}\n`;
     }
   }

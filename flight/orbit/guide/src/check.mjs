@@ -43,7 +43,7 @@ export function inspect(rules, lines) {
       const path = el.querySelector('textPath');
       if (path) { const r = el.getBoundingClientRect(); items.push({ str, q: [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]], strip: true, size: parseFloat(getComputedStyle(el).fontSize) }); continue; }
       const q = quadOf(el);
-      if (q) items.push({ str, q, over: !!el.closest('[data-over]'), size: parseFloat(getComputedStyle(el).fontSize) * (Math.hypot(el.getScreenCTM().a, el.getScreenCTM().b) / PT) });
+      if (q) items.push({ str, q, over: !!el.closest('[data-over]'), tiny: !!el.closest('[data-tiny]'), size: parseFloat(getComputedStyle(el).fontSize) * (Math.hypot(el.getScreenCTM().a, el.getScreenCTM().b) / PT) });
     }
     const walk = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
     for (let node = walk.nextNode(); node; node = walk.nextNode()) {
@@ -61,7 +61,7 @@ export function inspect(rules, lines) {
     for (const it of items) {
       const xs = it.q.map((p) => (p[0] - box.left) / PT), ys = it.q.map((p) => (p[1] - box.top) / PT);
       if (Math.min(...xs) < rules.edge || Math.max(...xs) > 864 - rules.edge || Math.min(...ys) < rules.edge || Math.max(...ys) > 576 - 5) say(`"${short(it.str)}" runs off the page`);
-      if (it.size < rules.smallest) say(`"${short(it.str)}" is ${it.size.toFixed(1)} pt, under ${rules.smallest}`);
+      if (it.size < rules.smallest && !it.tiny) say(`"${short(it.str)}" is ${it.size.toFixed(1)} pt, under ${rules.smallest}`);
       const y = lines[page.id];
       if (y && !it.strip && !it.over) {   // on the line, or in the strip that stands on it
         const at = (x) => y[Math.min(54, Math.max(0, Math.round(x / 16)))], x0 = Math.min(...xs), x1 = Math.max(...xs), low = Math.max(...ys), high = Math.min(...ys);

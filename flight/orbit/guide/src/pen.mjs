@@ -94,6 +94,14 @@ export function leader(pts, label, { c = C.soft, size = 8, w = W.hair, sub, r = 
     + (sub ? [].concat(sub).map((row, i) => text(tx, y + size * 0.34 + (rows.length + i) * (lead ?? size * 1.25), row, { size: size * 0.94, face, c: subc, anchor: an })).join('') : '');
 }
 
+/** A key, as it is on the desk: its letter, and what it does under it. */
+export function cap(x, y, w, h, letter, does = '', { c = C.ink, tint, lit = 0.1, size = 10.5, small = 7.8, o = 1, r = 3.6 } = {}) {
+  const rows = [].concat(does).filter(Boolean);
+  return g({ opacity: o === 1 ? undefined : o },
+    el('rect', { x, y, width: w, height: h, rx: r, fill: tint ?? c, 'fill-opacity': tint ? lit * 1.6 : lit * 0.55, stroke: tint ?? c, 'stroke-width': 0.6, 'stroke-opacity': 0.85 }),
+    text(x + 5.5, y + size + 1.2, letter, { size, face: 'mono', c: '#fff' }),
+    rows.map((t, i) => text(x + 5.5, y + h - 5.4 - (rows.length - 1 - i) * small * 1.13, t, { size: small, c: tint ? '#fff' : C.soft })));
+}
 /** A gradient, for a page's <defs>. stops: [offset, colour, opacity]. */
 export const linear = (id, [x1, y1], [x2, y2], stops) =>
   el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 }, stops.map(([o, c, a = 1]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a })).join(''));

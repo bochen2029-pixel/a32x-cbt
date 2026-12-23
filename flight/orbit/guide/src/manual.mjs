@@ -4,7 +4,7 @@
 import { Book } from './book.mjs';
 
 export const TITLE = 'Runway to Ring: the flight manual';
-export const PARTS = ['front', 'start', 'craft', 'climb', 'ring', 'aboard', 'home', 'annex'];
+export const PARTS = ['front', 'craft', 'cockpit', 'climb', 'ring', 'aboard', 'home', 'annex'];
 
 export async function manual(facts, { parts = PARTS, extra = {} } = {}) {
   const book = new Book({ air: facts.air.overhead });

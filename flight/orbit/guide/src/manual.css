@@ -47,6 +47,8 @@ h3 { font: 600 10.8pt/1.45 "Encode Sans"; color: #fff; }
 .t p + p, .t h3 + p + h3, .t p + h3, .t ul + p, .t p + ul { margin-top: 7pt; }
 .t h3 + p { margin-top: 1pt; }
 .lede { font-size: 13pt; line-height: 1.46; color: #eef2f6; }
+.lede + p { margin-top: 11pt !important; }
+.day .t { color: #e2eaf1; }
 .quiet { color: #a7b4c0; }
 .fine { font-size: 9pt; line-height: 1.45; color: #a7b4c0; }
 b, strong { font-weight: 600; color: #fff; }
@@ -59,8 +61,8 @@ kbd { display: inline-block; font: 400 8.6pt/1 "B612"; color: #fff; border: 0.6p
 .f-title { font-family: "Encode Sans Expanded"; font-weight: 200; }
 .f-text { font-family: "Encode Sans"; }
 .f-label { font-family: "Encode Sans Semi Condensed"; }
-.f-mono { font-family: "B612"; }
-.f-code { font-family: "B612 Mono"; }
+.f-mono { font-family: "B612", "JetBrains Mono"; }
+.f-code { font-family: "B612 Mono", "JetBrains Mono"; }
 
 /* a number */
 .n { position: absolute; }
@@ -88,8 +90,8 @@ th { color: #93a1ae; }
 td:last-child, th:last-child { padding-right: 0; }
 td.v { font-family: "B612"; font-size: 8.8pt; color: #fff; white-space: nowrap; }
 td.k { white-space: nowrap; color: #fff; }
-code { font: 400 8.6pt/1.5 "B612 Mono"; color: #fff; }
-pre { margin: 0; font: 400 8.2pt/1.62 "B612 Mono"; color: #d3dce4; white-space: pre-wrap; }
+code { font: 400 8.6pt/1.5 "B612 Mono", "JetBrains Mono"; color: #fff; }
+pre { margin: 0; font: 400 8.2pt/1.62 "B612 Mono", "JetBrains Mono"; color: #d3dce4; white-space: pre-wrap; }
 pre i { font-style: normal; color: #93a1ae; }
 .hit { position: absolute; display: block; }
 /* the contents, hung over the flight */

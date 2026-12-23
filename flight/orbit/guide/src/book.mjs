@@ -8,7 +8,7 @@ import { C, W, el, esc, glow, line, linear, n, stroke, svg } from './pen.mjs';
 export const M = 44;                                    // the side margins, points
 const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 const hex = (c) => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`;
-const NIGHT = [6, 8, 12], ZENITH = [13, 34, 60], LOW = [66, 109, 152];   // the page by day on the runway: overhead, and at the horizon
+const NIGHT = [6, 8, 12], ZENITH = [13, 34, 60], LOW = [56, 96, 137];   // the page by day on the runway: overhead, and at the horizon
 
 // The clock on the reader's screen (hud.js: T+, from the brakes' release at 20 s).
 export const clock = (t) => { const s = Math.round(t - 20), a = Math.abs(s), h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), p = (v) => String(v).padStart(2, '0'); return `T${s < 0 ? '−' : '+'}${h ? `${h}:` : ''}${p(m)}:${p(a % 60)}`; };
@@ -95,7 +95,7 @@ export class Book {
       if (p.shade) layers.push(p.shade);
       layers.push(...[].concat(p.draw));
       const head = p.title ? `<${p.level ?? (p.plate ? 'h1' : 'h2')}${p.at ? ` style="${p.at}"` : ''}>${p.titleHtml ?? esc(p.title)}</${p.level ?? (p.plate ? 'h1' : 'h2')}>` : '';
-      return `<section class="page ${p.kind}" id="${p.id}" data-title="${esc(p.title ?? p.id)}">${layers.join('')}${head}${[].concat(p.body).join('')}${p.strip === false ? '' : strip(p, i + 1)}</section>`;
+      return `<section class="page ${p.kind}${!p.plate && !p.bare && overhead(p.where, this.air) > 0.5 ? ' day' : ''}" id="${p.id}" data-title="${esc(p.title ?? p.id)}">${layers.join('')}${head}${[].concat(p.body).join('')}${p.strip === false ? '' : strip(p, i + 1)}</section>`;
     }).join('\n').replace(/\{\{page:([a-z0-9-]+)\}\}/g, (_, id) => (loose && !this.pages.some((q) => q.id === id) ? '00' : String(this.numberOf(id))));
     return `<!doctype html>\n<html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body>\n${body}\n</body></html>\n`;
   }

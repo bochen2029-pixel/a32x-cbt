@@ -79,9 +79,8 @@ const PHONE = { width: 390, height: 664, deviceScaleFactor: 3, mobile: true, scr
 // Where the displays are read: the flight brought there as the plates are, then what is on the glass.
 export const READINGS = [
   { query: 'at=775', takes: [
-    { name: 'screen', run: "guide.look('chase', 0, 0.2, 70);" },
-    { name: 'map-orbit', run: "o.command('map');", keys: [], view: 'orbit' },
-    { name: 'map-ring', keys: ['N'] }, { name: 'map-ground', keys: ['N'] },
+    { name: 'screen', run: 'guide.level(0.12, 78, 0.91);' },   // through the manual's lens, as plates.mjs takes the picture behind it
+    { name: 'map-ring', run: "o.command('approach'); guide.until('s.ringRange < 9000'); o.command('map');" }, { name: 'map-ground', keys: ['N'] }, { name: 'map-orbit', keys: ['N'] },   // near the Ring it opens on RING
   ] },
   { query: 'at=775', takes: [
     { name: 'reticle', run: "o.command('approach'); guide.until('s.portRange < 5'); o.command('dock'); guide.until('d.phase >= 3 && d.gap < 60', 5); o.command('crew'); o.core.sas(4); o.core.controls({ pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 1, tz: 0.4, gear: true, brake: 0 }); guide.step(75); guide.look('cockpit');" },
@@ -127,6 +126,15 @@ export async function readPanels({ pagePath, only = null, browserPath, log = con
       }
     }
     if (errors.length) throw new Error(`the page threw:\n  ${[...new Set(errors)].join('\n  ')}`);
+    if (!only || only.includes('paint')) {   // what the page paints on the port's face and on the pads, before it is wrapped round them
+      await open(page, pagePath, 'q=low&at=775', DESK);
+      out.paint = JSON.parse(await page.evaluate(`JSON.stringify((() => {
+        const got = [], seen = new Set();
+        window.orbitSketch.ring.group.traverse((m) => { const c = m.material && m.material.map && m.material.map.image; if (!(c instanceof HTMLCanvasElement) || seen.has(c)) return; seen.add(c); const l = window.guideInk.of(c); if (l.length) got.push({ in: m.parent && m.parent.name || '', w: c.width, h: c.height, k: 1, x: 0, y: 0, ops: l }); });
+        return got;
+      })())`, 120_000));
+      log(`  read what is painted: ${out.paint.map((q) => `${q.in || 'port'} ${q.w}x${q.h}, ${q.ops.length} strokes`).join('; ')}`);
+    }
   } finally { await browser.close(); }
   return out;
 }

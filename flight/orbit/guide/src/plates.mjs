@@ -17,9 +17,12 @@ const WALK = "const w = o.ctx.walk.v, stand = () => { w.prev = { ...w.core.o }; 
 // query: the page's address; shots: name, what it is, and the lines run in the page to get there.
 export const PLATES = [
   { query: 'at=775&date=2026-11-12T10:13Z', shots: [
-    { name: 'cover', about: 'sunrise under the Ring, the craft 25 km behind it', run: 'guide.level(-0.3, 118, 0.91, 60, 0.03);' },
+    { name: 'cover', about: 'sunrise under the Ring, the craft 25 km behind it', run: 'guide.level(-0.3, 118, 0.91, 60, -0.012);' },
     { name: 'ring', about: 'the same sunrise from close behind the craft', run: 'guide.level(0.16, 62);' },
     { name: 'craft', about: 'the craft over the night side, the first light on it', run: "guide.look('chase', 0.92, 0.36, 41); guide.lens(41, 0.04, 0.02);" },
+  ] },
+  { query: 'at=775', shots: [
+    { name: 'screen', about: 'the picture behind the screen’s own page: orbit at one in the afternoon', run: 'guide.level(0.12, 78, 0.91);' },
   ] },
   { query: 'at=36.2&date=2026-11-12T23:33Z', shots: [
     { name: 'runway', about: '17C after sunset, the nose coming up', run: 'guide.level(0.5, 84, 0.88);' },
