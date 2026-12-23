@@ -37,6 +37,12 @@
 // the sink is eased to a touchdown's by itself; the pedals turn the nose. The attitude and the swivel are
 // the law's. On the deck, with no climb asked, the drive idles and the gear has it.
 //
+// In the open world (orbit_ring_air.h, oc_world) the band has no roof and no bulkheads, and all of its floor is as
+// solid and as landable as the deck, all the way round between the rim walls: the gear's contact, the crash on
+// anything else and the pilot's hold are the same there. The crew still lands on a pad, and takes on a landing over
+// the deck only; but it takes off from anywhere on the floor: straight up from where the craft is, or from beside a
+// yoke when it is under one.
+//
 // The gear meets the floor as it meets the runway: a spring, a damper and the tyres' friction, against
 // the deck's motion. A touchdown inside the tolerances below is a landing; past the crash limits, or with
 // anything but the gear on the deck, a crash. Every number is chosen for the sketch. None describes a
@@ -107,6 +113,7 @@ enum {
     OC_DECK_NO_PLAN = 11     /* no plan found from here: the crew cannot land, or climb out, as the craft is */
 };
 #define OC_DECK_TAKEOFF_PROP_MIN 500.0   /* kg: the take-off is refused with less than this: a climb out to the hold point takes about 0.6 t at most */
+#define OC_DECK_SPOT_PROP_MIN 1300.0     /* kg: the same from off a pad (the open world's), where the climb may have to round a yoke and a spoke first; and what a lift from under a yoke takes to move out from there */
 
 /* indices into oc_deck_out() */
 enum {

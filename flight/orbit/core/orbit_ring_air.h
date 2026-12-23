@@ -67,6 +67,10 @@ enum {
 const double* oc_ring_air_out(void);
 int oc_ring_air_out_len(void);
 
+/* For tests of robustness, as oc_deck_disturb is: the jets' suck-down made (1 + suck) times what its law says, which is
+   what the crew reckons with. Kept through oc_auto, cleared by oc_reset; refused under -1 and for what is not a number. */
+void oc_ring_air_disturb(double suck);
+
 #ifdef __cplusplus
 }
 #endif

@@ -44,7 +44,10 @@ const DEVICES = [
   ['medium', desk, ''],
   ['medium', desk, 'Generic Renderer'],
   ['high', desk, 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)'],
-  ['high', desk, 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 Direct3D11 vs_5_0 ps_5_0, D3D11)'],
+  ['ultra', desk, 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 Direct3D11 vs_5_0 ps_5_0, D3D11)'],
+  ['ultra', desk, 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)'],
+  ['ultra', desk, 'ANGLE (AMD, AMD Radeon RX 7900 XTX Direct3D11 vs_5_0 ps_5_0, D3D11)'],
+  ['high', desk, 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11 vs_5_0 ps_5_0, D3D11)'],
   ['high', desk, 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER Direct3D11 vs_5_0 ps_5_0, D3D11)'],
   ['high', desk, 'ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0)'],
   ['high', desk, 'ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 3080/PCIe/SSE2, OpenGL 4.5.0)'],
@@ -72,6 +75,9 @@ test('what a tier needs and the device lacks holds it down', () => {
   assert.equal(chooseTier({ ...desk, renderer: rtx, maxTextureSize: 2048 }).tier, 'low', 'small textures');
   assert.equal(chooseTier({ ...desk, renderer: rtx, memory: 4 }).tier, 'medium', '4 GB of memory');
   assert.equal(chooseTier({ ...desk, renderer: rtx, memory: 0 }).tier, 'high', 'memory withheld is not memory lacking');
+  const top = rtx.replace('3060', '4090');
+  assert.equal(chooseTier({ ...desk, renderer: top, memory: 4 }).tier, 'medium', 'nor does the fastest card make up for it');
+  assert.equal(chooseTier({ ...desk, renderer: top, halfFloat: false }).tier, 'low');
   assert.equal(chooseTier({}).tier, 'medium', 'an empty report');
   assert.equal(chooseTier().tier, 'medium', 'no report');
 });
@@ -83,17 +89,17 @@ test('the address beats the saved choice, which beats the device', () => {
   assert.equal(resolveTier({ saved: 'high', report }).choice, 'high');
   assert.equal(resolveTier({ query: 'low', saved: 'high', report }).tier, 'low');
   assert.equal(resolveTier({ query: 'LOW', report }).tier, 'low', 'any case');
-  for (const junk of ['ultra', '', 'auto', null, undefined, 3]) {
+  for (const junk of ['extreme', '', 'auto', null, undefined, 3]) {
     assert.equal(resolveTier({ query: junk, saved: junk, report }).choice, 'auto', `${junk} is no tier`);
   }
 });
 
-test('the control goes round auto, low, medium, high', () => {
-  assert.deepEqual(CHOICES, ['auto', 'low', 'medium', 'high']);
+test('the control goes round auto, low, medium, high, ultra', () => {
+  assert.deepEqual(CHOICES, ['auto', 'low', 'medium', 'high', 'ultra']);
   let c = 'auto';
   const seen = [];
-  for (let k = 0; k < 5; k++) { c = nextChoice(c); seen.push(c); }
-  assert.deepEqual(seen, ['low', 'medium', 'high', 'auto', 'low']);
+  for (let k = 0; k < 6; k++) { c = nextChoice(c); seen.push(c); }
+  assert.deepEqual(seen, ['low', 'medium', 'high', 'ultra', 'auto', 'low']);
   assert.equal(nextChoice('nonsense'), 'low');
 });
 
@@ -111,9 +117,10 @@ test('every tier sets every setting, and no cost falls as the tier rises', () =>
   const cost = (v) => (typeof v === 'boolean' ? Number(v) : v);
   for (const k of keys) {
     if (['name', 'label', 'device', 'pixelRatio'].includes(k)) continue;
-    const [lo, mid, hi] = TIERS.map((t) => cost(flatten(SETTINGS[t])[k]));
-    if (INVERSE.includes(k)) assert.ok(lo >= mid && mid >= hi || (k === 'envEvery' && lo === 0), `${k}: ${lo}, ${mid}, ${hi}`);
-    else assert.ok(lo <= mid && mid <= hi, `${k}: ${lo}, ${mid}, ${hi}`);
+    const costs = TIERS.map((t) => cost(flatten(SETTINGS[t])[k]));
+    // an envEvery of 0 is never, not all the time: the tiers that do redraw it are the ones compared
+    const of = INVERSE.includes(k) ? costs.filter((v) => v !== 0).map((v) => -v) : costs;
+    for (let i = 1; i < of.length; i++) assert.ok(of[i - 1] <= of[i], `${k}: ${costs.join(', ')}`);
   }
   assert.equal(SETTINGS.low.hdr, false, 'low draws straight to the screen');
   assert.equal(SETTINGS.low.msaa + SETTINGS.low.bloom + SETTINGS.low.shadowMap + SETTINGS.low.envMap, 0, 'and pays for none of the extras');
@@ -132,6 +139,8 @@ test('the drawing buffer keeps under the tier\'s pixels', () => {
   assert.equal(r, 1, 'and at medium all of them');
   [r, area] = px('high', 3840, 2160, 2);
   assert.ok(area <= SETTINGS.high.pixels + 1, '4K at high keeps to the budget');
+  [r] = px('ultra', 3840, 2160, 1);
+  assert.equal(r, 1, 'and at ultra has every pixel of it');
   [r] = px('high', 2560, 1440, 1);
   assert.equal(r, 1);
   assert.equal(px('low', 390, 844, 3, 0.5)[0], 0.75, 'the controller\'s scale multiplies it');
@@ -140,8 +149,9 @@ test('the drawing buffer keeps under the tier\'s pixels', () => {
 
 test('the Earth is worked out at full size above low, and at half where the tier or the frame rate asks', () => {
   assert.equal(earthResolution(SETTINGS.low), 0.5);
-  assert.equal(earthResolution(SETTINGS.medium), 1, 'medium and high on a fast machine: every pixel, as before');
+  assert.equal(earthResolution(SETTINGS.medium), 1, 'medium and up on a fast machine: every pixel');
   assert.equal(earthResolution(SETTINGS.high), 1);
+  assert.equal(earthResolution(SETTINGS.ultra), 1);
   for (const t of TIERS) assert.equal(earthResolution(SETTINGS[t], 1), 0.5, `${t}, fewer pixels: half`);
   assert.equal(earthResolution(SETTINGS.high, 0), 1);
 });

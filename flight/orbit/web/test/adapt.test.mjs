@@ -226,10 +226,17 @@ test('auto: a minute with room offers the tier above on trial; slow there, it go
 
 test('auto: room for the tier above, and it holds there: it stays', () => {
   const gov = new Governor({ tier: 'low', auto: true });
-  const events = govern(gov, device({ gpu: 4 }), 200, { tierCost: { low: 1, medium: 2, high: 3 } });
-  assert.deepEqual(events.map((e) => e.tier), ['medium', 'high']);
-  assert.equal(gov.tiers.tier, 'high');
+  const events = govern(gov, device({ gpu: 4 }), 200, { tierCost: { low: 1, medium: 2, high: 3, ultra: 3.5 } });
+  assert.deepEqual(events.map((e) => e.tier), ['medium', 'high', 'ultra']);
+  assert.equal(gov.tiers.tier, 'ultra');
   assert.equal(gov.rung, 0);
+});
+
+test('auto: a fast card with no room for the top tier tries it once, and goes back to high for good', () => {
+  const gov = new Governor({ tier: 'high', auto: true });
+  const events = govern(gov, device({ gpu: 10 }), 400, { tierCost: { low: 0.3, medium: 0.6, high: 1, ultra: 3 } });
+  assert.deepEqual(events.map((e) => e.tier), ['ultra', 'high'], JSON.stringify(events));
+  assert.equal(gov.tiers.tier, 'high');
 });
 
 test('chosen by hand, the tier stays; the page offers the one above only where the GPU\'s time shows room', () => {

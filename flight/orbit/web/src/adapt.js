@@ -220,7 +220,7 @@ export const STEPS = {
 
 export class TierSteps {
   // tiers: names, cheapest first; tier: the one drawn; auto: whether the page chooses it.
-  constructor({ tiers = ['low', 'medium', 'high'], tier = 'medium', auto = true, steps = STEPS } = {}) {
+  constructor({ tiers = ['low', 'medium', 'high', 'ultra'], tier = 'medium', auto = true, steps = STEPS } = {}) {
     this.tiers = tiers;
     this.steps = steps;
     this.failed = new Set();

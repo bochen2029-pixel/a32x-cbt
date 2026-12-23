@@ -11,7 +11,7 @@ import { AL_NO, AL_PH, AL_WO, AUTOLAND, AUTOLAND_OUT, refusedText } from '../src
 import { BOOM_OUT } from '../src/boom-hud.js';
 import { AUTO, Core } from '../src/core.js';
 import { AIR, AIR_PLATEAU_M, AIR_TOP_M, RING_AIR_OUT, WORLD, WORLD_CLEAR_M, airAt, airTable, sigmaIn } from '../src/ring-air.js';
-import { SCENE } from '../src/scenes.js';
+import { SCENE } from '../src/scenes-cards.js';
 import { TV_NO, TV_OUT, whyText } from '../src/tv-hud.js';
 
 const here = dirname(fileURLToPath(import.meta.url));

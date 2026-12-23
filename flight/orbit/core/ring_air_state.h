@@ -4,7 +4,8 @@
 namespace oc {
 
 struct RingAirState {
-    int open;   // OC_WORLD_*: which world this flight is in
+    int open;          // OC_WORLD_*: which world this flight is in
+    double suckOff;    // the jets' suck-down as it is over what its law, which the crew knows, says, less one: a test's (oc_ring_air_disturb)
 };
 
 }   // namespace oc

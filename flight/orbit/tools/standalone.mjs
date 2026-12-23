@@ -161,6 +161,7 @@ function main() {
     ]);
   }
   n += rewrite(join(out, 'guide', 'src', 'outside.mjs'), [["'../../../../app/tools/chrome.mjs'", "'../../tools/chrome.mjs'"], ["'../../../web/data/kdfw.json'", "'../../vendor/flight-web/data/kdfw.json'"]]);
+  n += rewrite(join(out, 'tools', 'moments.mjs'), [["'../../../app/tools/chrome.mjs'", "'./chrome.mjs'"]]);
   for (const f of ['package.mjs', 'package.test.mjs']) n += rewrite(join(out, 'handoff', 'tools', f), [["'../../../../app/tools/zip.mjs'", "'../../tools/zip.mjs'"]]);
   for (const f of ['README.md', 'INVARIANTS.md']) {
     n += rewrite(join(out, f), [

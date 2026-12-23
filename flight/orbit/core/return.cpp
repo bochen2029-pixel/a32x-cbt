@@ -1024,11 +1024,25 @@ void lower(State& s, const Local& L, double* throttle) {
     }
 }
 
+// Whether the craft is on the final already: 2 to 25 km from the threshold, coming down the centreline within
+// STRAIGHT_COURSE of it, to a side by no more than it has the way to take off again (eight parts in a hundred of the way to 1 km out, and
+// at most STRAIGHT_OFF), no faster than the turn is flown at and half as much again, and no more than STRAIGHT_OVER above
+// the path. From there the way in is straight on: the circle, whose end is behind the craft, would be flown whole.
+// (Found from the start point on long final: handed the craft on the glide path, 13.9 km out and in line, the crew
+// turned away and landed four minutes later, and the director's cues led a pilot off the path the same way.)
+const double STRAIGHT_FAR = 25000.0, STRAIGHT_NEAR = 2000.0, STRAIGHT_OFF = 500.0, STRAIGHT_COURSE = 20 * D2R, STRAIGHT_OVER = 200.0;
+bool straightIn(const State& s, const Ground& g) {
+    const double out = -g.p.x, level = std::fmin(H_PATTERN, glidePath(out));
+    return out < STRAIGHT_FAR && out > STRAIGHT_NEAR && std::fabs(g.p.y) < std::fmin(STRAIGHT_OFF, 0.08 * (out - 1000.0)) && g.vx > 0 &&
+           std::fabs(std::atan2(g.vy, g.vx)) < STRAIGHT_COURSE && g.speed < 1.5 * V_PATTERN && norm(s.r) - RE < level + STRAIGHT_OVER;
+}
+
 void startTerminal(State& s) {
     ReturnState& R = s.ret;
-    const XY p = groundOf(s).p;
+    const Ground g = groundOf(s);
+    const XY p = g.p;
     R.side = circlePath(p, 1).togo <= circlePath(p, -1).togo ? 1 : -1;   // the shorter way round
-    R.leg = 0;
+    R.leg = straightIn(s, g) ? 2 : 0;
     R.laps = 0;
     R.arc = 0;
     R.thrust = 0;

@@ -27,6 +27,8 @@ struct DeckState {
     int still;            // steps the craft has sat on all three legs, at rest against the deck
     int calm;             // steps the crew's hover has been settled over the pad
     int side;             // +1 or -1: the side of the Ring's plane the craft keeps while among the spokes
+    int spot;             // 1 while the crew takes off from a spot of the open world's floor that is no pad's (oc_world)
+    double spotTh, spotC; // that spot: rad about the axis in the spokes' convention, m across
     double prop0;         // kg when the landing (or the take-off) was asked for
     // the crew's plan, flown and made again at a low rate from where the craft is to the same end (deck_plan.h)
     Flown plan;

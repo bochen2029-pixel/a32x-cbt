@@ -35,6 +35,8 @@
 // TEST: deck_flight_finite
 // TEST: windy_ledger
 // TEST: wind_finite
+// TEST: open_ring_ledger
+// TEST: open_ring_finite
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_deck.h"
@@ -89,7 +91,9 @@ double get(int i) { return oc_out()[i]; }
 const char* firstNonFinite(int* index) {
     struct Block { const char* name; const double* v; int n; };
     const Block blocks[] = {{"oc_out", oc_out(), oc_out_len()}, {"oc_dock_out", oc_dock_out(), oc_dock_out_len()},
-                            {"oc_return_out", oc_return_out(), oc_return_out_len()}, {"oc_deck_out", oc_deck_out(), oc_deck_out_len()}};
+                            {"oc_return_out", oc_return_out(), oc_return_out_len()}, {"oc_deck_out", oc_deck_out(), oc_deck_out_len()},
+                            {"oc_ring_air_out", oc_ring_air_out(), oc_ring_air_out_len()}, {"oc_autoland_out", oc_autoland_out(), oc_autoland_out_len()},
+                            {"oc_tv_out", oc_tv_out(), oc_tv_out_len()}, {"oc_boom_out", oc_boom_out(), oc_boom_out_len()}};
     for (const Block& b : blocks)
         for (int i = 0; i < b.n; ++i)
             if (!std::isfinite(b.v[i])) { *index = i; return b.name; }
@@ -139,6 +143,9 @@ bool raiseAboveTheAir() {
 // atmosphere and coefficients, so that a force the integrator applies and this list does not know shows as a
 // residual. A new force in the core's deriv() belongs here too. The air's velocity is the craft's less the
 // Earth's turn and the wind (wind.cpp), at time t; the drive's thrust is what a test's oc_deck_disturb makes it.
+// In the open Ring's air (ring_air.cpp) the air is the Ring's instead, turning with it, and the jets near its floor
+// pull the craft down: 4 % of the thrust that goes down, times the square of 2 m over the nozzle's height less that of
+// 2 m over 30, at most 5 %.
 
 struct Forces {
     V3 thrust, air, rcs, gear;
@@ -150,10 +157,16 @@ Forces forcesOn(const oc::State& s, double t) {
     const double rm = oc::norm(s.r), mass = oc::M_DRY + s.prop;
     V3 vAir = s.v - oc::cross(V3{0, 0, oc::WE}, s.r);   // the air turns with the Earth
     if (s.wind.strength > 0) vAir = vAir - oc::windAt(s.wind, s.r, t);   // and moves over it
+    // over the open Ring's floor: how high, and the air there
+    const V3 fromRing = s.r - oc::ringPos(t), ax = oc::ring.axis, lat = fromRing - ax * oc::dot(fromRing, ax);
+    double ringAir[OC_AIR_FIELDS] = {0};
+    if (oc::ringOpen(s)) oc_ring_air(OC_RING_FLOOR_M - oc::norm(lat), oc::dot(fromRing, ax), ringAir);
+    const bool inRing = ringAir[OC_AIR_RHO] > 0;
+    if (inRing) vAir = s.v - oc::ringVel(t) - oc::cross(ax * OC_RING_SPIN, fromRing);
     const V3 vb = oc::irot(s.q, vAir);
     const double tas = oc::norm(vb);
-    if (tas > 0.5) {
-        const oc::Air air = oc::atmosphere(rm - oc::RE);
+    if (tas > (inRing ? 0 : 0.5)) {   // over the Earth the model has no push under half a metre a second
+        const oc::Air air = inRing ? oc::Air{ringAir[OC_AIR_RHO], ringAir[OC_AIR_PRESSURE], ringAir[OC_AIR_TEMP], ringAir[OC_AIR_SOUND]} : oc::atmosphere(rm - oc::RE);
         const double qbar = 0.5 * air.rho * tas * tas;
         if (qbar > 1e-6) {
             const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(oc::clampd(vb.y / tas, -1, 1));
@@ -166,6 +179,13 @@ Forces forcesOn(const oc::State& s, double t) {
     }
     const double thrust = s.prop > 0 ? s.thr * oc::T_MAX * (1 + s.deck.dThrust) : 0;
     f.thrust = oc::rot(s.q, s.nozzle != 0 ? oc::thrustAxis(s.nozzle) * thrust : V3{thrust, 0, 0}) * (1.0 / mass);
+    if (oc::ringOpen(s) && thrust > 0) {
+        const V3 nozzle = s.r + oc::rot(s.q, V3{-17.8 * std::cos(s.nozzle), 0, std::sin(s.nozzle)}) - oc::ringPos(t), up = oc::unit(ax * oc::dot(nozzle, ax) - nozzle);
+        const double h = OC_RING_FLOOR_M - oc::norm(nozzle - ax * oc::dot(nozzle, ax)), down = std::fmax(0.0, oc::dot(f.thrust, up));
+        double a[OC_AIR_FIELDS];
+        oc_ring_air(h, oc::dot(nozzle, ax), a);
+        if (h <= 30) f.air = f.air - up * (down * std::fmin(0.05, 0.04 * a[OC_AIR_SIGMA] * (4 / (h * h) - 4.0 / 900)) * (1 + s.ringAir.suckOff));
+    }
     f.rcs = oc::rot(s.q, s.rcs);
     f.gear = (oc::gearLoad(s, s.r, s.v, s.q, s.w).force + oc::deckGearLoad(s, t, s.r, s.v, s.q, s.w).force) * (1.0 / mass);
     return f;
@@ -1376,12 +1396,13 @@ void overTheDeckForAbuse(Scan& scan) { overTheDeck(scan); }
 // among them. Over the deck, each changed alone by the least that changes it changes the hash. (Found by the audit
 // of 599e051: the swivel could be dropped from the hash and no test saw it.)
 void hashCoversTheDeck() {
-    static_assert(sizeof(oc::DeckState) == 4672, "deck_state.h has changed: list its fields below");
+    static_assert(sizeof(oc::DeckState) == 4688, "deck_state.h has changed: list its fields below");
     Scan scan;
     if (!overTheDeck(scan)) { CHECK(false, "not over the deck"); return; }
     oc_step(100);
     oc::State& g = oc::g;
     oc::DeckState& k = g.deck;
+    k.spot = 1;   // the open world's take-off from off a pad: folded in only while there is one
     struct F { const char* name; double* d; int* i; unsigned long long* u; };
     std::vector<F> fields = {
         {"nozzle", &g.nozzle, nullptr, nullptr}, {"nozzleCmd", &g.nozzleCmd, nullptr, nullptr},
@@ -1392,6 +1413,7 @@ void hashCoversTheDeck() {
         {"anchor1x", &k.anchor[1].x, nullptr, nullptr}, {"anchor1y", &k.anchor[1].y, nullptr, nullptr}, {"anchor1z", &k.anchor[1].z, nullptr, nullptr},
         {"anchor2x", &k.anchor[2].x, nullptr, nullptr}, {"anchor2y", &k.anchor[2].y, nullptr, nullptr}, {"anchor2z", &k.anchor[2].z, nullptr, nullptr},
         {"still", nullptr, &k.still, nullptr}, {"calm", nullptr, &k.calm, nullptr}, {"side", nullptr, &k.side, nullptr},
+        {"spot", nullptr, &k.spot, nullptr}, {"spotTh", &k.spotTh, nullptr, nullptr}, {"spotC", &k.spotC, nullptr, nullptr},
         {"prop0", &k.prop0, nullptr, nullptr},
         {"plan.n", nullptr, &k.plan.n, nullptr}, {"plan.t0", &k.plan.t0, nullptr, nullptr}, {"plan.tf", &k.plan.tf, nullptr, nullptr},
         {"plan.cost", &k.plan.cost, nullptr, nullptr},
@@ -1452,6 +1474,100 @@ void hashCoversTheDeck() {
     }
     std::printf("  %d of the deck's fields changed alone, each by its least step: %d left the hash as it was\n", (int)fields.size() + 1, missed);
     CHECK(missed == 0 && oc_hash() == h0, "%d fields not in the hash", missed);
+}
+
+// ---- in the open Ring's air (ring_air.cpp) ------------------------------------------------------------------------
+
+// The craft level h m over the open Ring's floor, `deg` round it in the spokes' convention, moving at along (+ spinward)
+// against it, nose the way it goes; the pilot's, and light, as it is after the climb.
+void overTheOpenFloor(double deg, double h, double along) {
+    oc_reset(LAT, LON, HDG);
+    oc_world(OC_WORLD_OPEN);
+    oc_auto(OC_AUTO_OFF);
+    oc::State& s = oc::g;
+    const double t = oc::timeOf(s), a = deg * oc::D2R, r = OC_RING_FLOOR_M - h;
+    const V3 ax = oc::ring.axis, x = oc::ringRef(t), z = oc::cross(x, ax);
+    const V3 out = x * std::sin(a) + z * std::cos(a), spin = x * std::cos(a) - z * std::sin(a), nose = along < 0 ? spin * -1.0 : spin;
+    s.r = oc::ringPos(t) + out * r;
+    s.v = oc::ringVel(t) + oc::cross(ax * OC_RING_SPIN, out * r) + spin * along;
+    s.q = oc::fromAxes(nose, oc::cross(out, nose), out);
+    s.w = oc::irot(s.q, ax * (OC_RING_SPIN + along / r));
+    s.prop = 4000;
+    s.onGround = 0;
+    s.nozzle = s.nozzleCmd = oc::NOZZLE_MAX;
+    s.thr = (oc::M_DRY + s.prop) * OC_RING_SPIN * OC_RING_SPIN * r / oc::T_MAX;
+    oc::writeOut();
+}
+
+// The ledger closes in the open Ring's air too (O3, O19): over the deck crew's last descent, from the vacuum 130 m over
+// the pad down through the skin into the plateau, the air's push and the jets' suck-down as forcesOn states them, and
+// over ten seconds on the wings at 100 m/s against the spin, a third of a g of lift. Blind to that air it does not. In the
+// one step that crosses the skin's top the density begins, with a slope and no step, and there the bound is the
+// trapezoid's gap itself, as on the runway.
+void openRingLedger() {
+    for (int leg = 0; leg < 2; ++leg) {
+        if (leg == 0) {
+            Scan scan;
+            oc_reset(LAT, LON, HDG);
+            oc_world(OC_WORLD_OPEN);
+            if (!crewToTheHoldPoint(scan)) { CHECK(false, "no hold point"); return; }
+            oc_auto(OC_AUTO_DECK);
+            while (!(oc_deck_out()[OC_DECK_HEIGHT] < 130) && get(OC_CRASHED) == 0) oc_step(1);
+        } else {
+            overTheOpenFloor(90, 25, -100);
+            oc::g.nozzle = 0;
+            oc::g.thr = 0.05;
+            oc::g.gear = 0;
+            oc_controls(0.5, 0, 0, 0.05, 0, 0, 0, 0, 0);
+            oc_step(40);
+            oc_controls(0, 0, 0, 0.05, 0, 0, 0, 0, 0);
+        }
+        Ledger L, blind, edge;
+        double felt = 0;
+        const double t0 = get(OC_T);
+        while (get(OC_CRASHED) == 0 && (leg == 0 ? oc_deck_out()[OC_DECK_HEIGHT] > 3.2 : get(OC_T) - t0 < 10)) {
+            oc::State before = oc::g;
+            oc_step(1);
+            oc::State after = oc::g;
+            ledgerStep(L, before, after);
+            auto up = [](const oc::State& s) { const V3 d = s.r - oc::ringPos(oc::timeOf(s)); return OC_RING_FLOOR_M - oc::norm(d - oc::ring.axis * oc::dot(d, oc::ring.axis)); };
+            if ((up(before) - OC_AIR_TOP_M) * (up(after) - OC_AIR_TOP_M) <= 0) ledgerStep(edge, before, after);
+            felt = std::fmax(felt, oc::norm(forcesOn(after, oc::timeOf(after)).air) / G0);
+            before.ringAir.open = after.ringAir.open = OC_WORLD_ROOFED;
+            ledgerStep(blind, before, after);
+        }
+        const double tolE = ORDER * L.gap.s + edge.gap.s + roundingWalk(L.steps, L.eScale), tolH = ORDER * L.hGap.s + edge.hGap.s + roundingWalk(L.steps, L.hScale);
+        CHECK(edge.steps == (leg == 0 ? 1 : 0), "%ld steps cross the skin's top", edge.steps);
+        std::printf("  %s, %ld steps: energy %+.6e J/kg = drive %+.6e + air %+.6e; residual %.2e J/kg (bound %.2e); the air pushes to %.2f g\n",
+                    leg == 0 ? "down through the skin to the deck" : "ten seconds on the wings", L.steps, L.dE.s, L.thrust.s, L.air.s, L.residual(), tolE, felt);
+        std::printf("    angular momentum: residual %.2e m2/s (bound %.2e); blind to the Ring's air the energy misses by %.2e\n", L.hResidual(), tolH, blind.residual());
+        CHECK(get(OC_CRASHED) == 0 && L.steps > 300 && felt > 0.2, "%ld steps, %.2f g", L.steps, felt);
+        CHECK(std::fabs(L.residual()) <= tolE, "energy: residual %.3e J/kg, bound %.3e", L.residual(), tolE);
+        CHECK(L.hResidual() <= tolH, "angular momentum: residual %.3e m2/s, bound %.3e", L.hResidual(), tolH);
+        CHECK(std::fabs(blind.residual()) > 100 * tolE, "blind to the Ring's air, the ledger still closes: %.3e, bound %.3e", blind.residual(), tolE);
+    }
+    oc_reset(LAT, LON, HDG);
+    oc_world(OC_WORLD_ROOFED);
+}
+
+// No readout is ever NaN or infinite over the open Ring's floor (O7): a pilot who does everything wrong there, in its
+// air and out of it, slow and at 100 m/s, on the gear and off it, through crashes, as abuse_finite has it.
+int openStarts = 0;
+void overTheOpenFloorForAbuse(Scan& scan) {
+    const int k = openStarts++;
+    overTheOpenFloor(37.0 * k, k % 3 == 0 ? 2.95 : 10 + 7 * (k % 6), k % 3 == 2 ? (k % 2 ? 100 : -100) : 0);
+    oc_sas(k % 2 ? OC_SAS_DECK : OC_SAS_HOLD);
+    scan();
+}
+void openRingFinite() {
+    openStarts = 0;
+    Abuse a;
+    for (int i = 0; i < 40; ++i) a.run(overTheOpenFloorForAbuse, 1000);   // twenty seconds at a time: left longer it flies away from the floor
+    std::printf("  %ld steps over the open floor from %d starts, %ld crashes; %ld with a readout not finite\n", a.scan.steps, openStarts, a.crashes, a.scan.bad);
+    CHECK(a.scan.bad == 0, "%s[%d] not finite at %.2f s, and %ld steps in all", a.scan.where, a.scan.index, a.scan.at, a.scan.bad);
+    CHECK(a.crashes > 10 && openStarts > 50 && a.alive > 30000, "the abuse did not go where it says: %ld crashes, %d starts, %ld steps alive", a.crashes, openStarts, a.alive);
+    oc_reset(LAT, LON, HDG);
+    oc_world(OC_WORLD_ROOFED);
 }
 
 // One field of the state, changed alone by the least that changes it, for the hash_covers tests.
@@ -1592,6 +1708,8 @@ const Test tests[] = {
     {"deck_flight_finite", deckFlightFinite, false},
     {"windy_ledger", windyLedger, false},
     {"wind_finite", windFinite, false},
+    {"open_ring_ledger", openRingLedger, false},
+    {"open_ring_finite", openRingFinite, false},
 };
 
 }   // namespace

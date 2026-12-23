@@ -13,12 +13,15 @@ extern "C" {
 #endif
 
 /* The path, over the pad: heights of the centre of mass over the floor, and speeds along the path (chosen;
-   RING_AIR_SPEC.md, 4.3). It is aimed at the hover's height over the pad's centre, OC_DECK_HOVER_M. */
-#define OC_AL_GLIDE_DEG 6.0        /* the glide path's angle to the floor */
+   RING_AIR_SPEC.md, 4.3). It is aimed at the hover's height over the pad's centre, OC_DECK_HOVER_M, so it is
+   OC_DECK_HOVER_M + s tan(OC_AL_GLIDE_DEG) up at s metres of the floor's arc from the pad: the fix is 3,435 m out,
+   the decision point 763 m. The speeds are the schedule's there (autoland.cpp): on the way down it is slowed by a
+   thrust that leans back at a constant angle, so it eases faster as the weight comes on. */
+#define OC_AL_GLIDE_DEG 3.0        /* the glide path's angle to the floor, an airliner's */
 #define OC_AL_FIX_M 200.0          /* m: the final approach fix's height */
 #define OC_AL_DECIDE_M 60.0        /* m: the decision point's */
 #define OC_AL_FIX_SPEED 80.0       /* m/s at the fix */
-#define OC_AL_DECIDE_SPEED 30.0    /* m/s at the decision point; nought over the pad */
+#define OC_AL_DECIDE_SPEED 47.6    /* m/s at the decision point; nought over the pad */
 #define OC_AL_RESERVE_KG 1500.0    /* kg: the crew refuses if it would land with less: enough to lift off and fly home */
 
 /* where the autoland stands */

@@ -66,6 +66,7 @@ export const WALK_TIERS = {
   low: { detail: 0, smallFar: 2500 },
   medium: { detail: 1, smallFar: 7000 },
   high: { detail: 1, smallFar: Infinity },
+  ultra: { detail: 1, smallFar: Infinity },
 };
 
 // ---- the walker's view ------------------------------------------------------------------------

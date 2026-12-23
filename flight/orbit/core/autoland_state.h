@@ -6,6 +6,24 @@ namespace oc {
 struct AutolandState {
     int phase;     // OC_AL_PH_*
     int refused;   // OC_AL_NO_* or the deck's OC_DECK_NO_*: why it was last not taken; 0 once it is
+    int flown;     // 1 once it has been taken in this flight: from then on what is here is in the hash
+    int pad;       // the pad it is for, as DeckState's
+    int waved;     // OC_AL_WO_*: why it last waved off
+    int calm;      // steps the hover has been settled over the pad
+    double prop0;  // kg when it was asked for
+    // The reference it flies: a clock on the schedule, the path that schedule is flown down, and where the reference is
+    // against the path, which is eased to nothing (autoland.cpp). Along the deck, up, across it.
+    double tau;    // s to go to the hover point, as the schedule has it; it stops at nought there
+    double level;  // m over the pad: what the path comes down to, the hover's height or a wave-off's
+    double off[3], offV[3], offA[3];   // m, m/s, m/s2
+    double offT;   // s: how slowly it is eased
+    double fb[3];  // m/s2: the feedback's part of the acceleration as last asked, whose changes are held to a rate
+    V3 last;       // m/s2: all the craft was last asked to push with, in the Ring's frame: the next phase takes up from it
+    // the cabin's turn: the attitude asked for, which follows the one wanted at a held rate, and how fast it is turning
+    // besides (rad/s, among the stars)
+    Q att;
+    V3 turn;
+    int turning;   // 1 once they are set
 };
 
 }   // namespace oc

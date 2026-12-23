@@ -1,5 +1,7 @@
-// ring_air.cpp — see orbit_ring_air.h. The open Ring's air: one function of the height over the floor, and what it is
-// at the craft and at its nozzle. handoff/RING_AIR_SPEC.md, section 2, has the reasons and the numbers. MIT.
+// ring_air.cpp — see orbit_ring_air.h. The open Ring's air: one function of the height over the floor, what it is at the
+// craft and at its nozzle, and what it does to the craft's jets near the floor. Its push on the craft is the Earth's air's,
+// with this air and the speed through it (orbit_core.cpp, airPush). handoff/RING_AIR_SPEC.md, sections 2 and 3, has the
+// reasons and the numbers. MIT.
 
 #include "internal.h"
 
@@ -53,6 +55,13 @@ Place placeOf(double t, V3 r) {
 // deck with the legs on it).
 V3 nozzleAt(double swivel) { return {-17.8 * std::cos(swivel), 0, 1.0 * std::sin(swivel)}; }
 
+// The jets' suck-down (RING_AIR_SPEC.md, 3.3; chosen, after the shape of the published hover correlations, which are
+// not read yet): a jet blowing down at a floor in air drags the air under the craft along with it, and the pressure
+// that leaves pulls the craft down. K of the thrust that goes down, times the density there over the floor's, times the
+// square of the jet's effective diameter over the nozzle's height, less what that is at TOP, so that it begins there from
+// nothing and not with a step; never over MOST of the thrust.
+const double SUCK_K = 0.04, SUCK_JET = 2.0, SUCK_MOST = 0.05, SUCK_TOP = 30.0;
+
 }   // namespace
 
 bool ringAirAt(const State& s, double t, V3 r, double* air, V3* vAir) {
@@ -67,7 +76,44 @@ bool ringAirAt(const State& s, double t, V3 r, double* air, V3* vAir) {
     return air[OC_AIR_SIGMA] > 0;
 }
 
-void ringAirReset(State&) {}   // the world is kept (oc_reset); the part has no other state
+// (the law's own, which the crew knows; as it is, in the force model and the readout, 1 + suckOff of it)
+V3 ringSuck(const State& s, double t, V3 r, Q q, double thrust) {
+    if (!ringOpen(s) || !ring.valid || !(thrust > 0)) return {0, 0, 0};
+    const V3 nozzle = r + rot(q, nozzleAt(s.nozzle));
+    double a[OC_AIR_FIELDS];
+    V3 moves;
+    if (!ringAirAt(s, t, nozzle, a, &moves)) return {0, 0, 0};
+    const Place p = placeOf(t, nozzle);
+    if (p.h > SUCK_TOP) return {0, 0, 0};
+    const V3 up = unit(ring.axis * p.y - p.fromCentre);   // the way to the axis
+    const double down = thrust * std::fmax(0.0, dot(rot(q, thrustAxis(s.nozzle)), up)), near = SUCK_JET / std::fmax(p.h, 0.1), first = SUCK_JET / SUCK_TOP;
+    return up * (-down * std::fmin(SUCK_MOST, SUCK_K * a[OC_AIR_SIGMA] * (near * near - first * first)));
+}
+
+V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust) {
+    double a[OC_AIR_FIELDS];
+    V3 moves, f{0, 0, 0}, m{0, 0, 0};
+    if (ringAirAt(s, t, r, a, &moves)) airPush(irot(q, v - moves), Air{a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]}, V3{0, 0, 0}, 0, &f, &m);
+    return (rot(q, f) + ringSuck(s, t, r, q, thrust)) * (1.0 / (M_DRY + s.prop));
+}
+
+Local ringFloor(const State& s, Local L, V3* turn) {
+    const Place p = placeOf(timeOf(s), s.r);
+    const V3 lat = p.fromCentre - ring.axis * p.y;
+    const double rho = norm(lat);
+    const V3 up = lat * (-1 / rho), spin = cross(ring.axis, lat * (1 / rho));
+    const V3 xb = rot(s.q, {1, 0, 0}), yb = rot(s.q, {0, 1, 0}), zb = rot(s.q, {0, 0, 1});
+    L.pitch = std::asin(clampd(dot(xb, up), -1, 1));
+    L.roll = std::atan2(-dot(yb, up), -dot(zb, up));
+    // Round the axis among the stars at the Ring's spin and what the craft makes along the floor: that turns the level
+    // under it, and holds it down.
+    const double rate = dot(s.v - ringVel(timeOf(s)), spin) / rho;
+    L.pull = rate * rate * rho;
+    *turn = ring.axis * rate;
+    return L;
+}
+
+void ringAirReset(State& s) { s.ringAir.suckOff = 0; }   // the world is kept (oc_reset)
 
 void ringAirWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
@@ -88,13 +134,13 @@ void ringAirWriteOut(const State& s) {
     out[OC_RA_NOZZLE_SIGMA] = a[OC_AIR_SIGMA];
     out[OC_RA_NOZZLE_PRESSURE] = a[OC_AIR_PRESSURE];
     out[OC_RA_NOZZLE_HEIGHT] = placeOf(t, nozzle).h;
-    out[OC_RA_SUCK] = 0;   // the jets' suck-down is not built yet
+    out[OC_RA_SUCK] = norm(ringSuck(s, t, s.r, s.q, s.prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0)) * (1 + s.ringAir.suckOff);
 }
 
 void ringAirHash(const State& s, unsigned& h) {
     if (!ringOpen(s)) return;
-    const double v[] = {(double)s.ringAir.open};
-    hashDoubles(h, v, 1);
+    const double v[] = {(double)s.ringAir.open, s.ringAir.suckOff};
+    hashDoubles(h, v, 2);
 }
 
 }   // namespace oc
@@ -113,6 +159,10 @@ int oc_world(int world) {
 }
 
 void oc_ring_air(double h, double y, double* a) { airOf(h, y, a); }
+
+void oc_ring_air_disturb(double suck) {
+    if (std::isfinite(suck) && suck >= -1) g.ringAir.suckOff = suck;
+}
 
 const double* oc_ring_air_out(void) { return oc::out; }
 int oc_ring_air_out_len(void) { return OC_RA_COUNT; }

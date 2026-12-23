@@ -432,7 +432,9 @@ export const walk = {
       case 'reset': v.core.reset(PLACE.hatch); v.prev = { ...v.core.o }; v.cur = { ...v.core.o }; v.look = { heading: v.core.o.heading, pitch: 0 }; say(ctx, 'Back at the hatch'); break;
       case 'help': return false;      // the page shows the help, which is the walk's while walking
       case 'quality': return false;   // the graphics tier: the walk follows it (frame)
+      case 'scenes': return false;    // the start points: choosing one ends the walk (scenes.js)
       default:
+        if (c.startsWith('scene-')) return false;
         // the flight's commands wait until the walk is over; said, rather than nothing, for those that are not
         // also the walk's own keys (Space, Enter, F and G are its jump, use and ball)
         if (!WALK_KEYS.has(c)) say(ctx, `Aboard the Ring: the flight's ${ctx.hud && ctx.hud.touch ? 'buttons wait' : 'keys wait'} until you are back aboard (${ctx.hud && ctx.hud.touch ? 'USE' : 'E'} at the hatch)`);

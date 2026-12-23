@@ -95,6 +95,12 @@ const double GEAR_K[3] = {1.3e6, 2.0e6, 2.0e6}, GEAR_C[3] = {2.0e5, 3.0e5, 3.0e5
 
 void liftDrag(double alpha, double mach, double* cl, double* cd);
 V3 airMoment(double qbar, double tas, double alpha, double beta, V3 w);   // body axes, N m
+// The air's push on the craft, body axes, for its velocity vb through the air and its turn w against it: the force, N,
+// into force, and the moment, N m, added to moment. None in next to no air, nor at `still` m/s and under: over the Earth
+// half a metre a second, as this model has always had it; in the open Ring's air nought, since a hover there is flown at a
+// few centimetres a second, and a push that went out with a step at a half would be felt.
+const double STILL = 0.5;
+void airPush(V3 vb, const Air& air, V3 w, double still, V3* force, V3* moment);
 
 // ---- the flight's fixed numbers (chosen) --------------------------------------------------------
 
@@ -177,6 +183,9 @@ struct Local {
     V3 vAirBody;
     double tas, mach, qbar, alpha, beta, vs;
     Air air;
+    int inRing;      // 1 in the open Ring's air (ring_air.cpp): then the air data above, vAirBody to beta and air, are that air's
+    V3 airTurn;      // rad/s, body axes: how the air itself turns among the stars, with the Ring; nought over the Earth
+    double pull;     // m/s2: what a bank turns the craft against in the hand-flying law: g0, or over the Ring's floor what holds it down there
 };
 Local localOf(const State& s);
 
@@ -241,6 +250,7 @@ void dockHash(const State& s, unsigned& h);
 V3 dockHoldRates(const State& s);                              // OC_SAS_PORT: lined up on the port, turning with it
 V3 dockSafeAim(const State& s, V3 goal);                       // goal, or the next corner of a way to it round the ring
 void dockWreck(State& s, int what, int part, double back);     // a crash on the ring elsewhere: the wreck stays, carried
+int dockTouches(const State& s, V3 p, double r);               // what of the ring's turning structure a sphere of radius r at p, in the ring's frame, touches in this world: OC_DOCK_HIT_*, 0 nothing (the floor's upper face apart: deck.cpp's)
 
 // deck.cpp: the flight deck (OC_AUTO_DECK, OC_SAS_DECK). Its contact with the gear is part of the force
 // model, beside gearLoad, at the time of each of RK4's stages; the band round its open sector is part of
@@ -280,8 +290,17 @@ extern long long windCalls;
 // ringAirAt says what air is at r (ECI) at time t: oc_ring_air's fields into air (OC_AIR_*), and the air's own
 // velocity among the stars into vAir, which is the Ring's turning there (it is set in vacuum too). False, and the
 // fields nil, where there is no air of the Ring's: in the roofed world always.
+// ringSuck is the jets' suck-down, N, ECI, for a craft at r and q whose drive gives `thrust` N through the swivel; and
+// ringPush what the Ring's air does to a craft at r, moving at v, turned to q, giving that thrust at time t: its push and
+// the suck-down, m/s2, ECI: what the deck's laws take off the force they ask of the drive (deck.cpp, vectored), as the
+// air's own law has it. Both nought in the roofed world. ringFloor is the
+// craft's air data with its attitude over the Ring's floor in place of the Earth's, for the hand-flying law in that air,
+// and into turn how fast, rad/s, ECI, that floor's level turns among the stars under the craft.
 inline bool ringOpen(const State& s) { return s.ringAir.open == OC_WORLD_OPEN; }
 bool ringAirAt(const State& s, double t, V3 r, double* air, V3* vAir);
+V3 ringSuck(const State& s, double t, V3 r, Q q, double thrust);
+V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust);
+Local ringFloor(const State& s, Local L, V3* turn);
 void ringAirReset(State& s);                       // at oc_reset: what is the flight's own; the world stays
 void ringAirWriteOut(const State& s);
 void ringAirHash(const State& s, unsigned& h);     // folds nothing in while the Ring is roofed, so the hash is what it was
@@ -307,6 +326,8 @@ void boomSee(State& s, const Local& L);            // at the start of each step 
 void boomWriteOut(const State& s);
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
+void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)
+void stepOnce(State& s);   // orbit_core.cpp: one step, OC_DT, whoever flies
 
 // sky.cpp: where the Sun and the Moon are, for the flight's date and time (orbit_sky.h); sets sunEci
 // at oc_reset and, with its own readouts block, whenever the readouts are written.

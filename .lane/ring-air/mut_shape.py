@@ -1,0 +1,20 @@
+D, K = 'core/dock.cpp', 'core/deck.cpp'
+MUTATIONS = [
+ ('no yokes in the core', D, 'if (rho > OC_YOKE_R0_M - r - 1 && rho < OC_YOKE_R1_M + r + 1) {', 'if (false) {', 'test_ring_air a_yoke_is_solid'),
+ ('a yoke a metre narrow', D, 'std::fabs(across) - OC_YOKE_HALF_M) < r) return OC_DOCK_HIT_YOKE', 'std::fabs(across) - OC_YOKE_HALF_M + 1) < r) return OC_DOCK_HIT_YOKE', 'test_ring_air the_open_band_stands_where_it_is_drawn'),
+ ('the roof kept in the open world', D, 'int dockTouches(const State& s, V3 p, double r) { return touch(p, r, ringOpen(s)); }', 'int dockTouches(const State& s, V3 p, double r) { return touch(p, r, false); }', 'test_ring_air the_open_band_stands_where_it_is_drawn'),
+ ('the sweep still roofed', D, '    const bool open = ringOpen(s);\n    int hit', '    const bool open = false;\n    int hit', 'test_ring_air no_roof_and_no_bulkheads'),
+ ('no walls in the open world', D, 'rho - OC_RING_HULL_M), 0.0)) < r) return OC_DOCK_HIT_RIM;', 'rho - OC_RING_HULL_M), 0.0)) < -1) return OC_DOCK_HIT_RIM;', 'test_ring_air nothing_flies_through_the_floor'),
+ ('no structure under the floor', D, 'outsideBox(std::fabs(rho - mid) - half, side) < r) return OC_DOCK_HIT_HULL;', 'outsideBox(std::fabs(rho - mid) - half, side) < -99) return OC_DOCK_HIT_HULL;', 'test_ring_air nothing_flies_through_the_floor'),
+ ('the floor only over the sector', K, 'return std::fabs(p.y) < W2 && (ringOpen(s) || ', 'return std::fabs(p.y) < W2 && (', 'test_ring_air the_floor_takes_the_gear_all_the_way_round'),
+ ('the contact asleep off the sector', K, 'k.near = o.h < 80 && o.h > -40 && (ringOpen(s) || ', 'k.near = o.h < 80 && o.h > -40 && (', 'test_ring_air the_floor_takes_the_gear_all_the_way_round'),
+ ('the hold lets down onto a yoke', K, '< OC_YOKE_HALF_M + CONE_CLEAR ? R - OC_YOKE_R0_M : 0;', '< -1 ? R - OC_YOKE_R0_M : 0;', 'test_ring_air a_yoke_is_solid'),
+ ('the take-off goes to a pad first', K, 'const bool offPad = ringOpen(s) && ', 'const bool offPad = false && ', 'test_ring_air the_crew_takes_off_from_anywhere'),
+ ('the climb blind to the spoke behind', K, 'sp.sideFrom = k.burnt || spokeBehind(k) ? 0 : T_SIDE;', 'sp.sideFrom = k.burnt ? 0 : T_SIDE;', 'test_ring_air the_crew_takes_off_from_anywhere'),
+ ('the cone clears no yoke sideways', K, 'half = (OC_YOKE_HALF_M + CONE_CLEAR) / OC_YOKE_R0_M;', 'half = OC_YOKE_HALF_M / OC_YOKE_R0_M;', 'test_ring_air the_crew_takes_off_from_anywhere'),
+ ('a spot under a yoke not moved', K, 'return std::fabs(off) < least ? wrap(th - off + (off > 0 ? least : -least)) : th;', 'return th;', 'test_ring_air the_crew_takes_off_from_anywhere'),
+ ('the walls symmetric about the spot', K, 'p.tanC = (R - OC_RING_RIM_M + CONE_CLEAR) / (W2 + k.spotC - HALF_SPAN);', 'p.tanC = (R - OC_RING_RIM_M + CONE_CLEAR) / (W2 - std::fabs(k.spotC) - HALF_SPAN);', 'test_ring_air the_crew_takes_off_from_anywhere'),
+ ('a spot not in the hash', K, 'if (k.spot) { const double at[] = {1, k.spotTh, k.spotC}; hashDoubles(h, at, 3); }', 'if (k.spot) { const double at[] = {1, k.spotTh, 0}; hashDoubles(h, at, 3); }', 'test_invariants hash_covers_the_deck'),
+ ('a spot\'s take-off accepted without the propellant', K, 's.prop < (offPad ? spotProp(s, o) : OC_DECK_TAKEOFF_PROP_MIN)', 's.prop < OC_DECK_TAKEOFF_PROP_MIN', 'test_ring_air the_crew_takes_off_from_anywhere'),
+ ('the way out from under a yoke not counted', K, 'return OC_DECK_SPOT_PROP_MIN + std::fabs(', 'return OC_DECK_SPOT_PROP_MIN + 0 * std::fabs(', 'test_ring_air the_crew_takes_off_from_anywhere'),
+]
