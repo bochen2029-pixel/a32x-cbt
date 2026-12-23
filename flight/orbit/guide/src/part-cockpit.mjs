@@ -220,7 +220,7 @@ function aloft(p, model, F) {
 // The desk's keys, edge to edge: those that fly in the pilot's blue, those that order the crew in its magenta, the rest dark. A key with
 // nothing on it does nothing.
 function keyboard(K) {
-  const u = (PAGE.w + 6) / 15, h = 55, gap = 4, x0 = 2, y0 = 92, out = [];
+  const u = (PAGE.w - 2) / 15, h = 55, gap = 4, x0 = 8, y0 = 92, out = [];
   ROWS.forEach(([start, row], j) => {
     if (start) out.push(el('rect', { x: x0 - 8, y: y0 + j * (h + gap), width: start * u - gap + 8, height: h, rx: 4.5, fill: C.ink, 'fill-opacity': 0.035, stroke: C.ink, 'stroke-width': 0.4, 'stroke-opacity': 0.28 }));
     let x = start;
@@ -228,7 +228,7 @@ function keyboard(K) {
       const [name, w] = Array.isArray(k) ? k : [k, 1], X = x0 + x * u, Y = y0 + j * (h + gap), wide = w * u - gap;
       const [face, , does, whose, needs] = KEYS[name] ?? [String(name).startsWith('blank') ? '' : name, '', [], undefined], dead = !KEYS[name] || (needs && !K.has[needs]), tint = dead ? undefined : TINT[whose];
       out.push(el('rect', { x: X, y: Y, width: wide, height: h, rx: 4.5, fill: tint ?? C.ink, 'fill-opacity': dead ? 0.035 : tint ? 0.24 : 0.085, stroke: tint ?? C.ink, 'stroke-width': dead ? 0.4 : 0.7, 'stroke-opacity': dead ? 0.28 : 0.9 }));
-      if (!dead) out.push(text(X + 6.5, Y + 16.5, face, { size: 12.6, face: 'mono', c: '#fff' }), ...[].concat(does).map((t, i, all) => text(X + 6.5, Y + h - 7 - (all.length - 1 - i) * 10.4, t, { size: 9.2, c: tint ? '#fff' : C.soft })));
+      if (!dead) out.push(text(X + 7, Y + 16.5, face, { size: 12.6, face: 'mono', c: '#fff' }), ...[].concat(does).map((t, i, all) => text(X + 6.5, Y + h - 7 - (all.length - 1 - i) * 10.4, t, { size: 9.2, c: tint ? '#fff' : C.soft })));
       x += w;
     }
     const left = 15 - x; if (left > 0.05) out.push(el('rect', { x: x0 + x * u, y: y0 + j * (h + gap), width: left * u + 8, height: h, rx: 4.5, fill: C.ink, 'fill-opacity': 0.035, stroke: C.ink, 'stroke-width': 0.4, 'stroke-opacity': 0.28 }));
