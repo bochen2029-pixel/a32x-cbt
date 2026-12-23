@@ -146,3 +146,22 @@ export async function deck() {
 }
 
 export { AUTO, DT, HUB_PORT_M, PH, RE, RING, SAS, START, STANDOFF_M, WE, D2R, dot, length };
+
+/** A lift from the hub's lobby to the floor, a moment every second: orbit_walk.h's readouts. */
+export async function ride() {
+  const { LIFT, PLACE, WalkCore } = await import('../../web/src/walk-core.js');
+  const core = await fresh(), walk = new WalkCore(core.m), out = [];
+  walk.reset(PLACE.lift);
+  const hands = { fwd: 0, right: 0, heading: walk.o.heading, pitch: 0, run: false, jump: false, use: false };
+  walk.controls({ ...hands, use: true });
+  walk.step(1);
+  walk.controls(hands);
+  const t0 = walk.o.t;
+  while (Math.round(walk.o.lift) !== LIFT.atFloor) {
+    out.push({ ...walk.o, t: walk.o.t - t0 });
+    walk.step(50);
+    if (walk.o.t - t0 > 1000) throw new Error('the lift has not come down in 1,000 s');
+  }
+  out.push({ ...walk.o, t: walk.o.t - t0 });
+  return out;
+}
