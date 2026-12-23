@@ -1,4 +1,4 @@
-// The frame meter: ` (the backquote key) or ?perf shows the frame rate, the frame time's mean, 95th
+// The frame meter: F2 or ?perf shows the frame rate, the frame time's mean, 95th
 // percentile and worst over the last two seconds, the tier, the picture's size, and what the renderer drew
 // in a frame. It is how a person measures this page on their own machine and graphics card: everything
 // here was tested in software rendering, which says nothing of real speed. It keeps its own frame clock,
@@ -31,7 +31,7 @@ export const perf = {
     document.body.appendChild(this.box);
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && e.target.tagName === 'INPUT')) return;
-      if (e.key === '`') this.show(!this.shown);
+      if (e.key === 'F2') { e.preventDefault(); this.show(!this.shown); }
     });
     const loop = (now) => {
       if (this.last !== null) {

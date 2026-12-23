@@ -36,8 +36,8 @@ test('drawn slowly, the page draws fewer pixels, says so, and the flight goes on
     assert.ok(now.w < start.w, `the buffer ${start.w} wide, then ${now.w}`);
     assert.ok(Math.abs(now.w / start.w - now.scale) < 0.02, `${now.w / start.w} of the width at a scale of ${now.scale}`);
     assert.ok(now.t > start.t, 'the flight went on');
-    // the meter (the backquote key) says how the frame rate is held
-    const meter = await p.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: '`' })); return document.getElementById('perf').textContent; });
+    // the meter (F2) says how the frame rate is held
+    const meter = await p.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2' })); return document.getElementById('perf').textContent; });
     assert.match(meter, /held at 60 fps: /);
     assert.deepEqual(errors, []);
   } finally {

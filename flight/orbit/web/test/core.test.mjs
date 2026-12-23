@@ -26,6 +26,7 @@ test('the page\'s constants are the header\'s', () => {
   assert.equal(num('OC_HUB_PORT_M'), HUB_PORT_M);
   assert.equal(num('OC_STANDOFF_M'), STANDOFF_M);
   assert.equal(num('OC_AUTO_APPROACH'), AUTO.approach);
+  assert.equal(num('OC_AUTO_AUTOLAND'), AUTO.autoland);
   assert.equal(num('OC_PH_ORBIT'), PH.orbit);
 });
 
@@ -57,6 +58,7 @@ test('the ring\'s shape is the header\'s', () => {
       angle: def('OC_DECK_ANGLE_DEG'), arc: def('OC_DECK_ARC_M'), bulkhead: def('OC_DECK_BULKHEAD_M'), pads: def('OC_DECK_PADS'),
       padSpacing: def('OC_DECK_PAD_SPACING_M'), padRadius: def('OC_DECK_PAD_RADIUS_M'),
     },
+    yoke: { r0: def('OC_YOKE_R0_M'), r1: def('OC_YOKE_R1_M'), half: def('OC_YOKE_HALF_M') },
     collar: { r: def('OC_HUB_COLLAR_M'), half: def('OC_HUB_COLLAR_HALF_M') },
     radiators: { r0: def('OC_RADIATOR_R0_M'), r1: def('OC_RADIATOR_R1_M'), y0: def('OC_RADIATOR_Y0_M'), y1: def('OC_RADIATOR_Y1_M'), thick: def('OC_RADIATOR_THICK_M') },
     mast: { length: def('OC_MAST_M'), r: def('OC_MAST_RADIUS_M'), footR: def('OC_MAST_FOOT_RADIUS_M'), foot: def('OC_MAST_FOOT_M') },

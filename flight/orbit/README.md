@@ -48,7 +48,7 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
 | Y | | sound off, on (it starts on the first key or tap) |
 | 0 | | the tour: the whole loop flown by the crew, with words; any key or button takes over |
-| ` | | the frame meter: the frame rate and time, the tier, the picture's size and the draws in a frame; `?perf` shows it at the start |
+| F2 | | the frame meter: the frame rate and time, the tier, the picture's size and the draws in a frame; `?perf` shows it at the start |
 
 On a touch screen: a stick under the left thumb, a throttle under the right, and the buttons.
 
@@ -716,7 +716,7 @@ high in turn; remembered). Changing tier rebuilds the Ring, the craft, the Earth
 in place, and the flight goes on. `web/src/quality.js` holds every tier's settings and the placing; its
 tests hold each tier complete and no cost lower at a dearer tier.
 
-**Measuring a machine.** ` (the backquote key) shows the frame meter: frames a second and the frame
+**Measuring a machine.** F2 shows the frame meter: frames a second and the frame
 time's mean, 95th percentile and worst over the last two seconds, and the GPU's own time for a frame where
 the browser gives it (Chrome on most desktops; not Safari, nor Firefox by default); the tier and whether
 it was chosen or found, the picture's size in pixels, the depth slices, and the draw calls and triangles
@@ -1204,7 +1204,7 @@ On the owner's list, none of it built yet:
   (TV) and its attack angle, an automatic return to the normal law under 0.2 throttle or on the ground,
   and tests: the mode off changes nothing (the hashes, as O16 holds for the wind), a held 90° nose-up at
   100 m/s that the drive holds and the normal law refuses, and a recovery from it. The key: ` (Backquote,
-  the key under Esc that also gives ~), whose frame meter moves to F2 (`?perf` still shows it).
+  the key under Esc that also gives ~); the frame meter it used to show is on F2 (`?perf` still shows it).
 - **A joystick and a throttle.** The page reads game pads now (the triggers are the throttle). A HOTAS
   shows up as a pad with more axes: the throttle's lever as the throttle's position, not its rate; the
   stick's twist or the pedals as yaw; a button for the thrust-vectoring mode; a page to bind them. The

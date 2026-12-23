@@ -760,10 +760,11 @@ void readoutsAreDerived() {
 // ---- replay ---------------------------------------------------------------------------------------
 
 // A digest of every field of the state and of the pilot's hands, which persist from one step to the
-// next: what replay must reproduce, a superset of what oc_hash folds in. The flight's own fields and the
-// dock's are listed here; the deck's, the flight home's, the flight director's and the wind's are folded in
-// by the parts' own hashes, which hash_covers_the_deck, hash_covers_the_return, hash_covers_the_fd and
-// test_wind's hash_covers_the_wind prove cover every field of theirs, one changed at a time.
+// next: what replay must reproduce, a superset of what oc_hash folds in. The flight's own fields, the dock's
+// and the sound barrier's (which is in no hash: it only looks) are listed here; the deck's, the flight home's,
+// the flight director's and the wind's are folded in by the parts' own hashes, which hash_covers_the_deck,
+// hash_covers_the_return, hash_covers_the_fd and test_wind's hash_covers_the_wind prove cover every field of
+// theirs, one changed at a time; the open Ring's, the autoland's and thrust vectoring's by theirs.
 unsigned digest() {
     const oc::State& s = oc::g;
     const oc::Controls& c = oc::hands;
@@ -779,9 +780,15 @@ unsigned digest() {
     oc::hashDoubles(h, d, (int)(sizeof d / sizeof d[0]));
     const double w[] = {(double)s.wind.seed, s.wind.strength};
     oc::hashDoubles(h, w, 2);
+    static_assert(sizeof(oc::BoomState) == 48, "boom_state.h has changed: list its fields below");
+    const double b[] = {(double)s.boom.valid, s.boom.machLast, (double)s.boom.crossings, (double)s.boom.crossUp, s.boom.crossT, s.boom.crossAlt, s.boom.crossTas};
+    oc::hashDoubles(h, b, 7);
     oc::returnHash(s, h);
     oc::deckHash(s, h);
     oc::fdHash(s, h);
+    oc::ringAirHash(s, h);
+    oc::autolandHash(s, h);
+    oc::tvHash(s, h);
     return h;
 }
 
@@ -842,6 +849,7 @@ struct Mark {
     long at;
     unsigned hash, digest;
     double out[OC_COUNT], dock[OC_DOCK_COUNT], deck[OC_DECK_COUNT], ret[OC_RET_COUNT], wind[OC_WIND_COUNT], r[3], v[3];
+    double ringAir[OC_RA_COUNT], autoland[OC_AL_COUNT], tv[OC_TV_COUNT], boom[OC_BOOM_COUNT];
 };
 
 Mark markNow(long at) {
@@ -854,6 +862,10 @@ Mark markNow(long at) {
     std::memcpy(m.deck, oc_deck_out(), sizeof m.deck);
     std::memcpy(m.ret, oc_return_out(), sizeof m.ret);
     std::memcpy(m.wind, oc_wind_out(), sizeof m.wind);
+    std::memcpy(m.ringAir, oc_ring_air_out(), sizeof m.ringAir);
+    std::memcpy(m.autoland, oc_autoland_out(), sizeof m.autoland);
+    std::memcpy(m.tv, oc_tv_out(), sizeof m.tv);
+    std::memcpy(m.boom, oc_boom_out(), sizeof m.boom);
     oc_eci(m.r, m.v);
     return m;
 }
@@ -862,6 +874,8 @@ bool sameMark(const Mark& a, const Mark& b) {
     return a.at == b.at && a.hash == b.hash && a.digest == b.digest && std::memcmp(a.out, b.out, sizeof a.out) == 0 &&
            std::memcmp(a.dock, b.dock, sizeof a.dock) == 0 && std::memcmp(a.deck, b.deck, sizeof a.deck) == 0 &&
            std::memcmp(a.ret, b.ret, sizeof a.ret) == 0 && std::memcmp(a.wind, b.wind, sizeof a.wind) == 0 &&
+           std::memcmp(a.ringAir, b.ringAir, sizeof a.ringAir) == 0 && std::memcmp(a.autoland, b.autoland, sizeof a.autoland) == 0 &&
+           std::memcmp(a.tv, b.tv, sizeof a.tv) == 0 && std::memcmp(a.boom, b.boom, sizeof a.boom) == 0 &&
            std::memcmp(a.r, b.r, sizeof a.r) == 0 && std::memcmp(a.v, b.v, sizeof a.v) == 0;
 }
 

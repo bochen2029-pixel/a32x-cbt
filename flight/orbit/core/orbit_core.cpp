@@ -1,7 +1,8 @@
 // orbit_core.cpp — see orbit_core.h. A sketch: every number marked as chosen is a design choice made to
 // get a craft to orbit on a page, not a measurement of anything. docs/provenance.md, 1h, says where the
 // rest come from. What the core's parts share is in internal.h; the flight home is return.cpp, docking
-// dock.cpp, the flight deck deck.cpp, the walk walk.cpp.
+// dock.cpp, the flight deck deck.cpp, the walk walk.cpp, the open Ring's air ring_air.cpp, the autoland into it
+// autoland.cpp, thrust vectoring tv.cpp, the sound barrier boom.cpp, the start points scene.cpp.
 
 #include "internal.h"
 
@@ -546,6 +547,7 @@ void pilot(State& s, const Local& L, double* throttle) {
     s.brake = clampd(hands.brake, 0, 1);
     s.steer = clampd(hands.yaw, -1, 1) * 30 * D2R / (1 + L.tas / 15);
     if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) return;   // jet-borne, on the deck's terms (deck.cpp)
+    if (s.tv.on && tvPilot(s, L, throttle)) return;   // thrust vectoring: the stick asks for body rates (tv.cpp)
     const bool air = s.onGround || L.qbar > (s.atmoLaw ? 200 : 400);
     V3 wc;
     if (air) {
@@ -582,6 +584,7 @@ void stepOnce(State& s) {
     if (dockRide(s)) { ++s.n; return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { ++s.n; return; }
     const Local L = localOf(s);
+    boomSee(s, L);     // the sound barrier only looks (boom.cpp)
     s.rcs = {0, 0, 0};
     s.nozzleCmd = 0;   // a law that does not swivel the drive flies with it aft
     double throttle = 0;
@@ -591,6 +594,7 @@ void stepOnce(State& s) {
     else if (s.autoMode == OC_AUTO_RETURN) returnCrew(s, L, &throttle);   // return.cpp
     else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, &throttle);       // dock.cpp
     else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, &throttle);   // deck.cpp
+    else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, &throttle);   // autoland.cpp
     else pilot(s, L, &throttle);
     fdAfter(s, L, throttle);
     s.thr += (throttle - s.thr) * (OC_DT / 0.4);
@@ -608,6 +612,7 @@ void stepOnce(State& s) {
     returnAfterStep(s);
     dockAfterStep(s);
     deckAfterStep(s);
+    autolandAfterStep(s);
 }
 
 // Where the ring waits. The core flies a copy of itself to orbit under the scripted crew and puts
@@ -700,6 +705,10 @@ void writeOut() {
     dockWriteOut(s);
     deckWriteOut(s);
     windWriteOut(s);
+    ringAirWriteOut(s);
+    autolandWriteOut(s);
+    tvWriteOut(s);
+    boomWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)
@@ -716,6 +725,9 @@ unsigned flightHash() {
     dockHash(g, h);
     deckHash(g, h);
     windHash(g, h);   // nothing with the wind off
+    ringAirHash(g, h);    // nothing while the Ring is roofed
+    autolandHash(g, h);   // nothing until it is asked for
+    tvHash(g, h);         // nothing with the mode off
     return h;
 }
 
@@ -733,13 +745,19 @@ void oc_reset(double lat_deg, double lon_deg, double heading_deg) {
     site.e = {-std::sin(lo), std::cos(lo), 0};
     site.n = cross(site.u, site.e);
     site.p0 = site.u * RE;
+    const int world = g.ringAir.open;   // the world is not the flight's: a new flight is flown in the one there is
     std::memset(&g, 0, sizeof g);
     std::memset(&hands, 0, sizeof hands);
+    g.ringAir.open = world;
     returnReset(g);
     dockReset(g);
     deckReset(g);
     fdReset(g);
     windReset(g);   // no wind: oc_wind sets one
+    ringAirReset(g);
+    autolandReset(g);
+    tvReset(g);     // off: oc_tv sets it
+    boomReset(g);
     hands.gearDown = 1;
     hands.brake = 1;
     const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
@@ -788,7 +806,8 @@ void oc_auto(int mode) {
     // home is refused there, it is refused too, and whoever was flying flies on. (Found playing the page: on a pad
     // it let go of the deck and struck a rim wall in its first step. From the deck the crew's take-off goes first.)
     if (mode == OC_AUTO_CREW && returnRefusal(g)) { writeOut(); return; }
-    const bool known = mode == OC_AUTO_CREW || mode == OC_AUTO_APPROACH || mode == OC_AUTO_RETURN || mode == OC_AUTO_DOCK || mode == OC_AUTO_DECK || mode == OC_AUTO_TAKEOFF;
+    const bool known = mode == OC_AUTO_CREW || mode == OC_AUTO_APPROACH || mode == OC_AUTO_RETURN || mode == OC_AUTO_DOCK || mode == OC_AUTO_DECK || mode == OC_AUTO_TAKEOFF ||
+                       mode == OC_AUTO_AUTOLAND;
     const int was = g.autoMode, atmoLaw = g.atmoLaw, holdValid = g.holdValid;
     g.autoMode = known ? mode : OC_AUTO_OFF;
     g.atmoLaw = 0;
@@ -797,7 +816,8 @@ void oc_auto(int mode) {
     if (g.autoMode == OC_AUTO_DOCK) dockEngage(g);
     if (g.autoMode == OC_AUTO_DECK) deckEngage(g);
     if (g.autoMode == OC_AUTO_TAKEOFF) deckTakeoff(g);
-    // Refused by its crew (docking, the deck's landing or take-off), the call changes nothing but the refusal's
+    if (g.autoMode == OC_AUTO_AUTOLAND) autolandEngage(g, was);
+    // Refused by its crew (docking, the deck's landing or take-off, the autoland), the call changes nothing but the refusal's
     // readout: who was flying flies on, with their laws' memory and the flight director's. (The audit of 60e2582:
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
     if (g.autoMode == was) { g.atmoLaw = atmoLaw; g.holdValid = holdValid; writeOut(); return; }

@@ -1,0 +1,72 @@
+// orbit_ring_air.h — the open Ring: the world with no roof over the band, and the air on its floor.
+//
+// handoff/RING_AIR_SPEC.md is the design. In the open world the band has no roof and no bulkheads, a yoke
+// crosses it at each spoke's end (OC_YOKE_*, orbit_core.h), and its air is one function of the height over the
+// floor: ordinary air, held by the spin as the Earth's is by its weight, up to OC_AIR_PLATEAU_M; then a skin in
+// which a field holds the air down and touches nothing else, thinning to nothing at OC_AIR_TOP_M; vacuum above.
+// The air turns with the Ring. The skin's field is this sketch's one fiction about the Ring, as the drive is the
+// craft's.
+//
+// One function, used everywhere: whatever feels the Ring's air (the craft, its jets, a ball, a person, the sound,
+// the picture) asks oc_ring_air, or a table filled from it, and nothing else in the core or the page holds the
+// formula. MIT.
+#pragma once
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The world. The roofed Ring, its deck an open sector in vacuum behind bulkheads, is the default, and with it
+   nothing here changes any flight. oc_world asks for one or the other and returns the world now in force: it is
+   refused, and changes nothing, while the craft is docked, on the deck or within OC_WORLD_CLEAR_M of the Ring's
+   centre, where the walls would move under it. It is kept across oc_reset: a world is not a flight. */
+enum { OC_WORLD_ROOFED = 0, OC_WORLD_OPEN = 1 };
+#define OC_WORLD_CLEAR_M 8000.0
+int oc_world(int world);
+
+#define OC_AIR_PLATEAU_M 30.0       /* m over the floor: the air the spin itself holds, up to here */
+#define OC_AIR_TOP_M 50.0           /* m: the skin's top; at it and above, vacuum, exactly */
+#define OC_AIR_SKIN_M 7.0           /* m: how wide the skin's fall is (RING_AIR_SPEC.md, 2.1) */
+#define OC_AIR_FLOOR_RHO 1.225      /* kg/m3 at the floor: sea level's */
+#define OC_AIR_FLOOR_PA 101325.0    /* Pa at the floor: likewise, and the same air: rho R T to 2 parts in 10^8 */
+#define OC_AIR_TEMP_K 288.15        /* K, everywhere in the layer */
+#define OC_AIR_GAS 287.05287        /* J/(kg K), air */
+
+/* what oc_ring_air writes */
+enum {
+    OC_AIR_RHO = 0,   /* kg/m3 */
+    OC_AIR_PRESSURE,  /* Pa */
+    OC_AIR_TEMP,      /* K */
+    OC_AIR_SOUND,     /* m/s, the speed of sound */
+    OC_AIR_SIGMA,     /* the density over the floor's: 1 at the floor, 0 in vacuum */
+    OC_AIR_FIELDS
+};
+/* The Ring's air h m over the floor and y m from the Ring's plane along its axis. Pure: the same numbers whatever the
+   world, the time or the flight (whether there is any such air just now is OC_RA_OPEN's to say). Under the floor, where
+   a tyre or a plume may ask, it is the floor's, as far as the hull's outer face; past that, past the band's ends (|y|
+   over half its width) and for what is not a number, there is none. Density, pressure and sigma are exactly 0 where
+   there is none; the temperature and the speed of sound are the layer's own everywhere, so a Mach number can always
+   be had. */
+void oc_ring_air(double h, double y, double* out);
+
+/* indices into oc_ring_air_out(): the open Ring and its air at the craft. In the roofed world all but HEIGHT read 0. */
+enum {
+    OC_RA_OPEN = 0,        /* 1 in the open world */
+    OC_RA_HEIGHT,          /* m, the centre of mass over the floor: the floor's radius less the craft's distance from the axis */
+    OC_RA_INSIDE,          /* 1 while the centre of mass is in the layer: over the band, under OC_AIR_TOP_M */
+    OC_RA_SIGMA,           /* the density at the centre of mass over the floor's */
+    OC_RA_PRESSURE,        /* Pa, at the centre of mass */
+    OC_RA_NOZZLE_SIGMA,    /* the same at the drive's nozzle */
+    OC_RA_NOZZLE_PRESSURE, /* Pa */
+    OC_RA_NOZZLE_HEIGHT,   /* m, the nozzle over the floor */
+    OC_RA_AIRSPEED,        /* m/s, the craft's speed through the Ring's air (its speed in the turning frame, less any wind there) */
+    OC_RA_QBAR,            /* Pa, that speed's dynamic pressure */
+    OC_RA_SUCK,            /* N, the jets' suck-down: toward the floor (RING_AIR_SPEC.md, 3.3) */
+    OC_RA_COUNT
+};
+const double* oc_ring_air_out(void);
+int oc_ring_air_out_len(void);
+
+#ifdef __cplusplus
+}
+#endif

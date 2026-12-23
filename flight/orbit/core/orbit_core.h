@@ -19,8 +19,9 @@ extern "C" {
 /* who is flying: the pilot; the scripted crew (runway to orbit); the crew's approach, which flies to
    a point on the ring's axis, OC_STANDOFF_M off the hub's port, and holds there; the crew flying home
    (orbit_return.h); the crew docking at the hub (orbit_dock.h); the crew landing on the ring's flight
-   deck, and taking off from it to the approach's hold point (orbit_deck.h) */
-enum { OC_AUTO_OFF = 0, OC_AUTO_CREW = 1, OC_AUTO_APPROACH = 2, OC_AUTO_RETURN = 3, OC_AUTO_DOCK = 4, OC_AUTO_DECK = 5, OC_AUTO_TAKEOFF = 6 };
+   deck, and taking off from it to the approach's hold point (orbit_deck.h); the autoland, down a glide
+   path into the open ring (orbit_autoland.h) */
+enum { OC_AUTO_OFF = 0, OC_AUTO_CREW = 1, OC_AUTO_APPROACH = 2, OC_AUTO_RETURN = 3, OC_AUTO_DOCK = 4, OC_AUTO_DECK = 5, OC_AUTO_TAKEOFF = 6, OC_AUTO_AUTOLAND = 7 };
 
 /* The ring's shape, one for the core and the page. Its frame: the axis, fixed among the stars, and ref,
    a unit vector in its plane that turns with it at OC_RING_SPIN about the axis. The floor and the roof
@@ -84,6 +85,14 @@ enum { OC_AUTO_OFF = 0, OC_AUTO_CREW = 1, OC_AUTO_APPROACH = 2, OC_AUTO_RETURN =
 #define OC_DECK_PADS 3
 #define OC_DECK_PAD_SPACING_M 400.0
 #define OC_DECK_PAD_RADIUS_M 25.0
+
+/* The open Ring's yokes (orbit_ring_air.h). With no roof for a spoke to end in, each ends in a beam across the
+   band, from rim wall to rim wall: from OC_YOKE_R0_M to OC_YOKE_R1_M from the axis, so that its underside is
+   where the roof was, 300 m over the floor, and OC_YOKE_HALF_M each way along the arc from the spoke's middle.
+   In the roofed world there are none. */
+#define OC_YOKE_R0_M 4660.0
+#define OC_YOKE_R1_M 4700.0
+#define OC_YOKE_HALF_M 35.0
 
 /* what the attitude hold points at, hands off, above the air. OC_SAS_PORT holds the craft lined up on
    the hub's port and turning with it (orbit_dock.h), so a pilot docking by hand flies translation only.

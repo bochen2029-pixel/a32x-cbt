@@ -14,6 +14,7 @@ export const HELP = [
   ['T', 'in orbit: the crew flies the approach'],
   ['P', 'the crew docks at the hub; docked: let go'],
   ['C', 'the crew lands on the Ring\'s flight deck'],
+  ['Shift-C', 'the autoland: down a glide path into the open Ring'],
   ['6, on the deck', 'hover: W S A D fly against the deck, let go to hold; = − climb, sink (the middle holds)'],
   ['7', 'on the deck: the crew takes off, out through the roof\'s gap to the hold point (then R flies home)'],
   ['R', 'the crew flies home to KDFW'],
@@ -26,7 +27,9 @@ export const HELP = [
   ['Y', 'sound off / on (it starts with your first key or tap)'],
   ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
   ['9', 'graphics: auto, low, medium, high (also GFX)'],
-  ['`', 'the frame meter: frame rate and time, the tier, what is drawn (to measure your machine)'],
+  ['` (~)', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+  ['\\', 'start at: the runway, the air, orbit, the Ring'],
+  ['F2', 'the frame meter: frame rate and time, the tier, what is drawn (to measure your machine)'],
   ['drag, wheel', 'look around the craft, zoom'],
   ['H', 'this help'],
   ['Backspace', 'start again'],
@@ -114,9 +117,9 @@ export class Input {
       const map = {
         ' ': 'crew', g: 'gear', b: 'brake', v: 'view', h: 'help', t: 'approach', o: 'orbit', ',': 'slower', '.': 'faster',
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
-        f: 'moon', 9: 'quality', 8: 'fd',
+        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes',
       };
-      const c = map[k] ?? (e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
+      const c = e.shiftKey && k === 'c' ? 'autoland' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);

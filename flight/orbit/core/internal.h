@@ -1,15 +1,20 @@
 // internal.h — what the core's parts share: the maths, the craft's numbers, the state, and the laws a
-// crew mode flies through. Not an API: orbit_core.h, orbit_return.h, orbit_dock.h, orbit_deck.h,
-// orbit_fd.h, orbit_wind.h and orbit_walk.h are. orbit_core.cpp owns everything here but the feature hooks at
-// the end, which return.cpp, dock.cpp, deck.cpp, fd.cpp and wind.cpp define. MIT.
+// crew mode flies through. Not an API: orbit_core.h and the parts' own headers beside it (orbit_return.h,
+// orbit_dock.h, orbit_deck.h, orbit_ring_air.h, ...) are. orbit_core.cpp owns everything here but the feature
+// hooks at the end, which each part's own file defines. MIT.
 
 #pragma once
 
+#include "orbit_autoland.h"
+#include "orbit_boom.h"
 #include "orbit_core.h"
 #include "orbit_deck.h"
 #include "orbit_dock.h"
 #include "orbit_fd.h"
 #include "orbit_return.h"
+#include "orbit_ring_air.h"
+#include "orbit_scene.h"
+#include "orbit_tv.h"
 
 #include <cmath>
 
@@ -110,6 +115,10 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "return_state.h"   // oc::ReturnState: return.cpp's own
 #include "fd_state.h"       // oc::FdState: fd.cpp's own
 #include "wind_state.h"     // oc::WindState: wind.cpp's own
+#include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
+#include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
+#include "tv_state.h"       // oc::TvState: tv.cpp's own
+#include "boom_state.h"     // oc::BoomState: boom.cpp's own
 
 namespace oc {
 
@@ -143,6 +152,10 @@ struct State {
     DeckState deck;
     FdState fd;
     WindState wind;
+    RingAirState ringAir;
+    AutolandState autoland;
+    TvState tv;
+    BoomState boom;
 };
 
 struct Site { double lat, lon, hdg; V3 e, n, u, p0; };   // the start point, Earth-fixed
@@ -261,6 +274,37 @@ void windReset(State& s);
 void windWriteOut(const State& s);
 void windHash(const State& s, unsigned& h);   // folds nothing in with the wind off, so the hash is what it was
 extern long long windCalls;
+
+// ring_air.cpp: the open Ring and its air (orbit_ring_air.h). The world is part of the state, so a run replays in
+// the world it was flown in, and is kept across oc_reset. In the roofed world nothing of this part touches a flight.
+// ringAirAt says what air is at r (ECI) at time t: oc_ring_air's fields into air (OC_AIR_*), and the air's own
+// velocity among the stars into vAir, which is the Ring's turning there (it is set in vacuum too). False, and the
+// fields nil, where there is no air of the Ring's: in the roofed world always.
+inline bool ringOpen(const State& s) { return s.ringAir.open == OC_WORLD_OPEN; }
+bool ringAirAt(const State& s, double t, V3 r, double* air, V3* vAir);
+void ringAirReset(State& s);                       // at oc_reset: what is the flight's own; the world stays
+void ringAirWriteOut(const State& s);
+void ringAirHash(const State& s, unsigned& h);     // folds nothing in while the Ring is roofed, so the hash is what it was
+
+// autoland.cpp: down the glide path into the open Ring (OC_AUTO_AUTOLAND; orbit_autoland.h).
+void autolandReset(State& s);
+void autolandEngage(State& s, int was);            // oc_auto(OC_AUTO_AUTOLAND); refused, it sets s.autoMode back to was and nothing else but why
+void autolandCrew(State& s, const Local& L, double* throttle);   // a step's commands
+void autolandAfterStep(State& s);
+void autolandWriteOut(const State& s);
+void autolandHash(const State& s, unsigned& h);    // folds nothing in until it is first asked for
+
+// tv.cpp: thrust vectoring for a pilot (orbit_tv.h). pilot() asks it before its own laws; true, and it flew the step.
+void tvReset(State& s);
+bool tvPilot(State& s, const Local& L, double* throttle);
+void tvWriteOut(const State& s);
+void tvHash(const State& s, unsigned& h);          // folds nothing in with the mode off
+
+// boom.cpp: the sound barrier (orbit_boom.h). It is shown each step's air data and writes only s.boom, which is in
+// no hash: it observes.
+void boomReset(State& s);
+void boomSee(State& s, const Local& L);            // at the start of each step the craft flies
+void boomWriteOut(const State& s);
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 
