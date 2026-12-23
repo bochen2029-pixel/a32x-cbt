@@ -5,7 +5,7 @@
 // key would give, and places the camera. MIT.
 
 import { pathToFileURL } from 'node:url';
-import { Browser } from '../../../../app/tools/chrome.mjs';
+import { Browser } from './outside.mjs';
 
 // Software GL: SwiftShader through ANGLE, which every Chromium carries. The same picture on any machine.
 export const SOFTWARE_GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];

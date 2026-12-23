@@ -14,6 +14,8 @@ const NIGHT = [6, 8, 12], ZENITH = [13, 34, 60], LOW = [56, 96, 137];   // the p
 export const clock = (t) => { const s = Math.round(t - 20), a = Math.abs(s), h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), p = (v) => String(v).padStart(2, '0'); return `T${s < 0 ? '−' : '+'}${h ? `${h}:` : ''}${p(m)}:${p(a % 60)}`; };
 export const metres = (m, d) => { const a = Math.abs(m); return a >= 99950 ? `${(m / 1000).toFixed(d ?? 0)} km` : a >= 9995 ? `${(m / 1000).toFixed(d ?? 1)} km` : a >= 1000 ? `${thousands(Math.round(m))} m` : `${Math.round(m)} m`; };
 export const thousands = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** A small whole number in words, for a sentence: 32 is thirty-two. */
+export const say = (v) => { const n9 = Math.round(v), ones = ['nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], tens = [, , 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']; if (n9 < 0 || n9 > 99) throw new Error(`${v} is not for words`); return n9 < 20 ? ones[n9] : tens[Math.floor(n9 / 10)] + (n9 % 10 ? `-${ones[n9 % 10]}` : ''); };
 const speed = (v) => (v >= 1000 ? `${(v / 1000).toFixed(2)} km/s` : `${v.toFixed(0)} m/s`);
 /** A moment of the flight as the strip gives it. */
 export const state = (m, { v } = {}) => [clock(m.t), metres(Math.max(0, m.alt - 3)), speed(v ?? (m.alt > 80000 ? m.vorb : m.tas)), `${m.g.toFixed(2)} g`];

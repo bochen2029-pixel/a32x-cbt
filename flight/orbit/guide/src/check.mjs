@@ -79,7 +79,7 @@ export function inspect(rules, lines) {
     for (const t of page.querySelectorAll('.t, .n')) if (t.scrollWidth > t.clientWidth + 1.5) say(`"${short(t.textContent.trim())}" is wider than its box`);
     for (const img of page.querySelectorAll('img')) if (!img.complete || !img.naturalWidth) say(`no plate "${img.dataset.plate}"`);
     for (const a of page.querySelectorAll('a[href^="#"]')) if (!document.getElementById(a.getAttribute('href').slice(1))) say(`a link to nothing: ${a.getAttribute('href')}`);
-    if (/\{\{|undefined|NaN|\[object/.test(page.textContent)) say(`something was not filled in: "${short((page.textContent.match(/.{0,14}(\{\{|undefined|NaN|\[object).{0,14}/) || [''])[0])}"`);
+    if (/\{\{|undefined|NaN(?! or infinite)|\[object/.test(page.textContent)) say(`something was not filled in: "${short((page.textContent.match(/.{0,14}(\{\{|undefined|NaN|\[object).{0,14}/) || [''])[0])}"`);
     const heads = page.querySelectorAll('h1, h2').length;
     if (heads !== 1) say(`${heads} headings; a page has one`);
     page.classList.toggle('fault', faults.length > before);

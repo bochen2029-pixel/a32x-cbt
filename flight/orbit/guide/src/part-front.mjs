@@ -1,7 +1,7 @@
 // part-front.mjs: what comes before the flight. The cover; that none of it exists; the flight as the contents; how to
 // read a page; the three ways to fly. MIT.
 
-import { art, clock, key, metres, number, see, thousands, words } from './book.mjs';
+import { art, clock, key, metres, number, see, state, thousands, words } from './book.mjs';
 import { frame, thin } from './chart.mjs';
 import { linePath, lineOf, PAGE } from './horizon.mjs';
 import { C, W, arc, at, dot, el, esc, fill, glow, leader, line, n, ringAt, spark, stroke, text } from './pen.mjs';
@@ -19,10 +19,10 @@ export default function front(book, { F, E, K }) {
       <p>So fly it as if it were there. The runway is.</p>`) });
 
   // ---- the flight, as the contents
-  book.page({ id: 'contents', title: 'The flight', where: { h: 0, dark: true }, light: 0.08, strip: true, draw: [], body: [], late: (b) => contents(b, { F, E }) });
+  book.page({ id: 'contents', title: 'The flight', where: { h: 0, dark: true }, light: 0.08, strip: false, draw: [], body: [], late: (b) => contents(b, { F, E }) });
 
   // ---- how to read a page
-  book.page({ id: 'reading', title: 'How to read a page', where: { h: 124000 }, now: ['T+05:10', '124 km', '2.05 km/s', '1.45 g'], draw: art(reading(), 'The line at six heights, the four colours and the three marks a number can carry'),
+  book.page({ id: 'reading', title: 'How to read a page', where: { h: 124000 }, now: state(F.climb.track.find((m) => m.alt >= 124000)), draw: art(reading(), 'The line at six heights, the four colours and the three marks a number can carry'),
     body: [
       words(44, 96, 236, `<h3>The line</h3><p>One horizon runs through the book. It is what a level camera would see from where the flight is on that page: flat on the runway, bending as you climb, the edge of the world in orbit. On the Ring it turns over, because there the ground rises ahead of you and behind.</p>
         <h3>The strip</h3><p>On the line, at the right, is the flight at that page: the clock, the height, the speed, and what you weigh. The clock is the one on your screen. It starts when the brakes let go.</p>`),
@@ -61,7 +61,7 @@ function contents(book, { F, E }) {
   const parts = [];
   for (const p of book.pages) { if (!p.partName || p.id === 'contents') continue; let q = parts.find((x) => x.name === p.partName); if (!q) parts.push(q = { name: p.partName, pages: [] }); q.pages.push(p); }
   const T = [...F.climb.track.filter((m) => m.t <= 752), ...F.loop.docking, ...F.loop.home], end = E.stopped.t;
-  const f = frame({ x: [0, end], y: [0, 500000], at: [44, 372, 820, 512] }), out = [], pts = thin(T.map((m) => [f.X(m.t), f.Y(Math.max(0, m.alt))]), 0.08);
+  const f = frame({ x: [0, end], y: [0, 500000], at: [44, 384, 820, lineOf({ h: 0 })(0)] }), out = [], pts = thin(T.map((m) => [f.X(m.t), f.Y(Math.max(0, m.alt))]), 0.08);
   out.push(glow(line(pts), { w: 1.4, c: C.path, reach: 8 }));
   const spots = [[E.go, 'brakes off'], [E.orbit, 'orbit'], [E.docked, 'the Ring'], [E.burn, 'tail first'], [E.interface, 'the air again'], [E.stopped, 'home']];
   for (const [m, name] of spots) {
@@ -69,8 +69,9 @@ function contents(book, { F, E }) {
     out.push(dot(x, y, 3.4, C.night), dot(x, y, 2.1, m === E.docked ? C.ring : C.ink));
     if (m === E.docked) out.push(ringAt(x, y, 6.5, { w: 0.9, c: C.ring }));
     const up = first || last ? 24 : 15;
-    out.push(text(x + (first ? 4 : 0), y + (m === E.interface ? -10 : first || last ? -12 : up + 4), name, { size: 8.8, c: C.ink, anchor: first ? 'start' : last ? 'end' : m === E.interface ? 'start' : 'middle' }));
-    out.push(text(x + (first ? 4 : 0), y + (m === E.interface ? 1 : first || last ? -2.5 : up + 14.5), clock(m.t), { size: 7.8, face: 'mono', anchor: first ? 'start' : last ? 'end' : m === E.interface ? 'start' : 'middle' }).replace('<text', m === E.interface ? '<text dx="12"' : '<text'));
+    // the two ends of it are named in the ground they stand on; the rest under the curve, clear of its sides
+    const tx = x + (m === E.orbit ? -3 : m === E.interface ? 8 : 0), ty = y + (m === E.interface ? -13 : first || last ? 17 : up + 4), anchor = last ? 'end' : first || m === E.orbit || m === E.interface ? 'start' : 'middle';
+    out.push(text(tx, ty, name, { size: 9, c: C.ink, anchor }), text(tx, ty + 11, clock(m.t), { size: 8, face: 'mono', anchor }));
   }
   const body = [], cols = parts.length, gap = 14, w = (776 - gap * (cols - 1)) / cols;
   parts.forEach((q, i) => {
