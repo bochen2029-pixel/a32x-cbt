@@ -24,13 +24,14 @@ export async function country({ out } = {}) {
   return { G, L: G.land(), shores: S.shores, woods: S.woods, villages: [...villages].map(([{ name }, p]) => ({ name, s: p.reduce((a, q) => a + q[0], 0) / p.length, c: p.reduce((a, q) => a + q[1], 0) / p.length, top: Math.min(...p.map((q) => q[1])), foot: Math.max(...p.map((q) => q[1])) })) };
 }
 
-// The floor walked over in steps of ten metres: where the water's edge and the woods' edges run, as closed lines in (s, c).
+// The floor walked over in steps of ten metres: where the water's edge and the woods' edges run, as closed lines in (s, c). A wood
+// that meets a wall meets it at the wall: just past it the field is barely under nought.
 function survey(G) {
   const nS = Math.round(G.ROUND / STEP), ds = G.ROUND / nS, cs = []; for (let c = -G.LAND - STEP; c <= G.LAND + STEP; c += STEP) cs.push(c);
   const col = new G.Column(), W = [], T = [];
   for (let i = 0; i < nS; i++) {
     col.set(i * ds); const w = [], t = [];
-    for (const c of cs) { const inside = Math.abs(c) < G.LAND, water = inside ? col.water(c) : -40; w.push(Math.max(-40, Math.min(40, water))); const v = inside && water < 0 ? col.wooded(c) : -0.004;   // a wood that meets a wall meets it at the wall t.push(inside && col.ground(c, water) === G.KIND.wood ? Math.max(0.004, v) : Math.min(-0.004, v)); }
+    for (const c of cs) { const inside = Math.abs(c) < G.LAND, water = inside ? col.water(c) : -40; w.push(Math.max(-40, Math.min(40, water))); const v = inside && water < 0 ? col.wooded(c) : -0.004; t.push(inside && col.ground(c, water) === G.KIND.wood ? Math.max(0.004, v) : Math.min(-0.004, v)); }
     W.push(w); T.push(t);
   }
   return { shores: edges(W, cs, ds, 1.2), woods: edges(T, cs, ds, 2.5) };
