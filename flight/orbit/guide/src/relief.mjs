@@ -47,3 +47,10 @@ export function lay(S, to, { tol = 0.14, coast = 0.55, dim = 1, c = '#cfe9d6' } 
   out.push(stroke(land, { w: coast, c, o: 0.9 * dim }));
   return out.join('');
 }
+
+/** The near side of the globe with its middle under `eye`: axes ex (right on the page), ey (up it), nHat (toward the eye), Earth-fixed unit
+    vectors; its lines as (x, y) in Earth radii, kept by name. */
+export function globeOf(name, { ex, ey, nHat }) {
+  const at = (x, y) => { const r2 = x * x + y * y; if (r2 >= 0.99999) return null; const z = Math.sqrt(1 - r2), p = [0, 1, 2].map((i) => ex[i] * x + ey[i] * y + nHat[i] * z); return [(Math.asin(p[2]) * 180) / Math.PI, (Math.atan2(p[1], p[0]) * 180) / Math.PI]; };
+  return remember(name, [ex, ey, nHat].map((v) => v.map((q) => Math.round(q * 1e4) / 1e4)), () => survey(at, [-1, 1, 320], [-1, 1, 320], { round: 2000 }));
+}

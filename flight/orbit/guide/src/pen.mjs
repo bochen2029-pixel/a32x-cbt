@@ -104,7 +104,7 @@ export function cap(x, y, w, h, letter, does = '', { c = C.ink, tint, lit = 0.1,
 }
 /** The same key small, its letter in the middle: in a drawing, as <kbd> is in words. */
 export const keycap = (cx, cy, letter, { h = 18, c = C.ink, w = Math.max(h, letter.length * 5.6 + 9), size = 9.4, lit = 0.1 } = {}) =>
-  el('rect', { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 3.2, fill: c === C.ink ? '#0b1016' : c, 'fill-opacity': c === C.ink ? 1 : lit * 1.6, stroke: c, 'stroke-width': 0.6, 'stroke-opacity': 0.9 }) + text(cx, cy + size * 0.355, letter, { size, face: 'mono', c: '#fff', anchor: 'middle' });
+  el('rect', { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: Math.min(5, h * 0.17), fill: '#0b1016' }) + el('rect', { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: Math.min(5, h * 0.17), fill: c, 'fill-opacity': c === C.ink ? 0.06 : lit * 1.6, stroke: c, 'stroke-width': 0.6, 'stroke-opacity': 0.9 }) + text(cx, cy + size * 0.355, letter, { size, face: 'mono', c: '#fff', anchor: 'middle' });
 /** A gradient, for a page's <defs>. stops: [offset, colour, opacity]. */
 export const linear = (id, [x1, y1], [x2, y2], stops) =>
   el('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 }, stops.map(([o, c, a = 1]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a })).join(''));
