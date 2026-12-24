@@ -71,8 +71,13 @@ Next, in the order that changes the picture most:
    here yet. `treesIn(i)` gives the 64 m stretch i as { data, count, alone }, planted when first asked for. `treesNear()` in
    `ground-plan.js` is to ask it (t from 0 to count, id i * 4096 + t) in place of `plant()`, which plants all 162,000 at once
    and takes 0.6 s; and `ground-solid.js` is to give all of `treesIn(i)` as posts. A square round each lift was asked for too.
-5. Water: lamps in it by night, a livelier surface. Washing lines, a tram, steam. A cold look by fresh eyes.
-6. Never yet run on a real card, nor through Direct3D.
+5. Gardens behind the houses. ring-scenery's plan has 1,085 of them (lane/ring-scenery, `web/src/ring-garden-plan.js`, `gardens()`:
+   house, s, c, a, l along the house, d back from it, back, own; not merged here yet) and draws them from the air in
+   `ring-gardens.js`: paving 2.2 m deep along the house, a path to the back, plots each side of it, a hedge on the three open
+   sides, a shed in some corners, all from `own` by the numbers in that file. They fold away within `uNearM.y` with the houses,
+   so until this lane builds them the ground behind a house is bare near the walker.
+6. Water: lamps in it by night, a livelier surface. Washing lines, a tram, steam. A cold look by fresh eyes.
+7. Never yet run on a real card, nor through Direct3D.
 
 ## Decided
 
