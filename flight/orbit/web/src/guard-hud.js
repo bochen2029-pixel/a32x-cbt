@@ -45,7 +45,9 @@ export function doingText(doing) {
 }
 
 // What it keeps the craft off: near the Ring by orbit_dock.h's hits, over the Earth by orbit_guard.h's; '' for the ground, which goes without saying.
-export function offText(off) {
+// wave: the great one is on its way, and what rises over the sea is it.
+export function offText(off, wave = false) {
+  if (wave && Math.round(off || 0) === 13) return 'the wave';
   return ['', 'the Ring\'s hull', 'the Ring\'s roof', 'a rim wall', 'a spoke', 'the hub', 'the port', 'the Ring\'s floor', 'a bulkhead', 'a radiator', 'the solar mast', 'a yoke', 'a tower', 'a hill'][Math.round(off || 0)] || '';
 }
 const nearRing = (g, s) => s.alt > 45000 && Math.round(g.doing) > 0;
@@ -68,10 +70,10 @@ export function guardLines(g, s, narrow = false) {
 }
 
 // The status line and its hint while it has the craft, or null for the flight's own.
-export function guardStatus(g, s, touch = false) {
+export function guardStatus(g, s, touch = false, wave = false) {
   if (!has(g, s)) return null;
   const off = `${touch ? 'GUARD' : 'Shift-G'}: off`;
-  const kept = offText(g.off), from = kept ? ` · OFF ${kept.toUpperCase()}` : '';
+  const kept = offText(g.off, wave), from = kept ? ` · OFF ${kept.toUpperCase()}` : '';
   if (nearRing(g, s) && !(g.hopeless > 0.5)) return { line: `GUARD · ${doingText(g.doing).toUpperCase()}${from}`, hint: `yours again as soon as it is clear · ${off}` };
   if (!byHand(s) && !(g.hopeless > 0.5)) return { line: `GUARD · ${doingText(g.doing).toUpperCase()}`, hint: 'the crew has it as soon as it is clear of the ground' };
   if (g.hopeless > 0.5) return { line: nearRing(g, s) ? 'GUARD · TOO NEAR TO BE SURE' : 'GUARD · TOO LOW TO BE SURE', hint: 'it flies the best there is from here' };

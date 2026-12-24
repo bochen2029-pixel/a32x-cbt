@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FANS, GREAT, GULF, LEVEL, TO_SHORE, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt } from '../src/sea-level.js';
+import { COMING_S, FANS, GREAT, GULF, LEVEL, TO_SHORE, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt, waveAsked, waveFrom } from '../src/sea-level.js';
 import { Core } from '../src/core.js';
 import { RE, add, dot, scale, siteAxes, sub } from '../src/frames.js';
 import { SCENE } from '../src/scenes-cards.js';
@@ -77,20 +77,27 @@ test('and with the great wave on it, all the way in to the shore', { skip: noCor
 });
 
 test('by hand the great wave is let go two minutes out, and taken away the same way; and only where there is a sea', { skip: noCore }, async () => {
-  const c = new Core(await require(built)()), said = [], ctx = { core: c, say: (words) => said.push(words) };
+  const c = new Core(await require(built)()), said = [];
   c.reset();
   c.addBlock('sea', '_oc_sea_out', '_oc_sea_out_len', SEA_OUT);
-  const { sea } = await import('../src/sea.js'), here = Object.assign(Object.create(sea), { k: c.sea });
-  assert.equal(here.command('gear', ctx), false, 'not its own');
+  const asked = () => waveAsked(c.sea, (seconds) => { const did = c.m._oc_wave(seconds) === 1; c.read(); return did; }, (words) => said.push(words));
   c.m._oc_scene(SCENE.runway); c.read();
-  assert.equal(here.command('wave', ctx), true);
+  asked();
   assert.equal(c.sea.wave, 0, 'none over Texas'); assert.match(said.at(-1), /No sea here/);
   c.m._oc_scene(SCENE.gulf); c.read();
-  here.command('wave', ctx);
-  assert.equal(c.sea.wave, 1); assert.ok(Math.abs(c.sea.waveEta - 120) < 1e-6, `${c.sea.waveEta} s`); assert.match(said.at(-1), /two minutes/);
-  c.step(500);
-  here.command('wave', ctx);
+  asked();
+  assert.ok(Math.abs(c.sea.waveEta - COMING_S) < 1e-6, `${c.sea.waveEta} s`); assert.match(said.at(-1), /two minutes/);
+  c.step(500);   // it rises out of the sea: there is none yet at the step it is let go
+  assert.equal(c.sea.wave, 1);
+  asked();
   assert.equal(c.sea.wave, 0); assert.match(said.at(-1), /gone/);
+});
+
+test('one is told where to look for the wave: it comes from the sea, square to the shore', () => {
+  const from = (Math.atan2(-TO_SHORE[0], -TO_SHORE[1]) * 180) / Math.PI;
+  for (const [off, words] of [[0, 'from straight ahead'], [20, 'from straight ahead'], [45, 'from ahead, on your left'], [90, 'from your left'], [-90, 'from your right'], [-140, 'from behind, on your right'], [180, 'from behind you'], [-170, 'from behind you']]) {
+    for (const round of [0, 360, -360]) assert.equal(waveFrom(from + off + round), words, `${off}`);
+  }
 });
 
 test('the phases under the eye give the same sea at a place reckoned from there', { skip: noCore }, async () => {

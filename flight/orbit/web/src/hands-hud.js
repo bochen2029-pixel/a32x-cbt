@@ -43,6 +43,11 @@ export function stall(t, s) {
   return t.shake > LETS_GO ? 'going' : '';
 }
 
+// The coach's hints are for the way up from the runway and down to it. Low over Dallas, twenty-six kilometres off, they came and
+// went with every metre up and down: wheels down, fly it, wheels down.
+const AT_FIELD_M = 9000;
+const atField = (s) => !(Math.hypot(s.siteE, s.siteN) > AT_FIELD_M);
+
 // The status line and its hint while free hands have the craft, or keep calm for a landing; null for the flight's own.
 // home: the crew, asked, would fly it home from here.
 export function handsStatus(t, s, hands, { touch = false, home = false } = {}) {
@@ -60,7 +65,7 @@ export function handsStatus(t, s, hands, { touch = false, home = false } = {}) {
   }
   if (past === 'going') return { line: 'HAND · FREE · THE WING IS LETTING GO', hint: touch ? 'ease the stick, or go on through' : 'ease off S, or go on through' };
   const how = touch ? 'back: a loop · side: roll · let go: it holds' : 'S: pull, right round · A D: roll · Q E: rudder · let go: it holds';   // a phone's in one line
-  return { line: 'HAND · FREE', hint: near && s.alt < 700 ? near : home && !touch ? `${how} · Space: the crew flies home` : how };
+  return { line: 'HAND · FREE', hint: near && s.alt < 700 && atField(s) ? near : home && !touch ? `${how} · Space: the crew flies home` : how };
 }
 
 // What the page says as free hands take the craft or the wing goes, or '' for nothing. was, now: { free, past }.

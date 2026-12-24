@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AUTO, PH } from '../src/core.js';
 import { DOCK } from '../src/dock-hud.js';
-import { Hud, REACH, ROOM, few, fixed, fmtClock, fmtDistance, inReach, mission, readouts, status } from '../src/hud.js';
+import { Hud, REACH, ROOM, few, fixed, fmtClock, fmtDistance, inReach, mission, readouts, ringMark, status } from '../src/hud.js';
 
 test('distances in a pilot\'s units', () => {
   assert.equal(fmtDistance(651), '651 m');
@@ -112,6 +112,11 @@ test('the few numbers are in words, and say what is so: in the air, on the way u
   // of the features' lines, how a landing went and a lever out of its place, and none that a display on the view repeats
   const extra = ['UTC 2026-11-12 21:45:01', 'FD   TERMINAL AREA  bank R 40°', 'DOWN 432 m past the threshold', 'THR  the lever stands at 70%', 'DOCK CLOSING'];
   assert.deepEqual(at({}, {}, extra).slice(4), ['DOWN 432 m past the threshold', 'THR  the lever stands at 70%']);
+});
+
+test('the Ring\'s mark has its name, and by the hub no number beside the docking\'s own', () => {
+  assert.equal(ringMark({ ringRange: 2528e3 }), `the Ring · ${fmtDistance(2528e3)}`);
+  assert.equal(ringMark({ ringRange: 650 }), 'the Ring');
 });
 
 test('a laptop\'s window lists the few, a large one all; the pilot\'s own choice holds in either, and is kept', () => {

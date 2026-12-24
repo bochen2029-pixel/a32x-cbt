@@ -63,6 +63,8 @@ test('the status line is the guard\'s only while it has the craft, and says when
   assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.pull, off: 12 }, { ...S }).line, /OFF A TOWER$/);
   assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.pull, off: 12 }, { ...S }).hint, /clear of the tower/);
   for (let off = 0; off < 14; off++) assert.equal(offText(off) !== '', off > 0, `hit ${off} has a name`);
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.pull, off: 13 }, { ...S }).line, /OFF A HILL$/);
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.pull, off: 13 }, { ...S }, false, true).line, /OFF THE WAVE$/);
 });
 
 test('it speaks the first time it takes the craft in a flight, and when the tank is empty; not every time', () => {

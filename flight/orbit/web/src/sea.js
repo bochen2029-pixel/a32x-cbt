@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
-import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples, toSite } from './sea-level.js';
+import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples, toSite, waveAsked } from './sea-level.js';
 import { RIG_OUT, boxesOf } from './rig-shape.js';
 import { Rig } from './rig-view.js';
 import { Water, heightsDrawn } from './sea-water.js';
@@ -11,7 +11,6 @@ import { Water, heightsDrawn } from './sea-water.js';
 const MARGIN = 65000;          // m past where the waves are gone: the water is made when the eye comes so near, for that is as far out as it is laid
 const SEEN = [3200, 5200];    // m up: over the first the globe's own sea begins to stand for it, and over the second does
 const RIG_SEEN = 45000;       // m: the platform is made when the eye comes so near
-const COMING_S = 120;          // s from the platform, when it is let go by hand
 const EYE_OVER = 1.6;         // m: the eye is kept so far over the water under it
 
 // The platform's foot, the still sea at the middle of the Gulf's level, in the site's axes.
@@ -46,9 +45,7 @@ export const sea = {
 
   command(c, ctx) {
     if (c !== 'wave') return false;
-    if (!(this.k.near > 0)) ctx.say('No sea here: START AT has the Gulf');
-    else if (this.k.wave > 0) { this.letGo(ctx, 0); ctx.say('The great wave is gone. The sea lies as it did'); }
-    else if (this.letGo(ctx, COMING_S)) ctx.say('The great wave: a hundred and eleven metres of water, at the platform in two minutes');
+    waveAsked(this.k, (seconds) => this.letGo(ctx, seconds), ctx.say, ctx.s.hdg);
     return true;
   },
 

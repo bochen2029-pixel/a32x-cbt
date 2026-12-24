@@ -30,6 +30,9 @@ export function fixed(v, digits = 0) {
 // them equal): the core starts the approach and docking only this near the Ring, passing it this slowly in the
 // frame turning with its orbit (oc_auto, dockEngage).
 export const REACH = { m: 50000, speed: 50 };
+// What stands at the Ring's mark: its name, for low over a town a bare 2,528 km said nothing; and by the hub no number, which would be to
+// the wheel's middle, beside the docking's own to the port (650 m and 282, of one thing).
+export const ringMark = (s) => (s.ringRange < 3000 ? 'the Ring' : `the Ring · ${fmtDistance(s.ringRange)}`);
 export const inReach = (s) => s.ringRange < REACH.m && Math.hypot(s.vrelE, s.vrelN, s.vrelU) < REACH.speed;
 
 // What a pilot on the runway or near it does next, one thing at a time, so that whoever takes the controls for the first time
@@ -151,7 +154,7 @@ export class Hud {
   draw(s, view, marks, now, more = {}) {
     this.place(this.fpm, marks.velocity);
     this.place(this.tgt, marks.ring);
-    if (marks.ring) this.tgtLabel.textContent = fmtDistance(s.ringRange);
+    if (marks.ring) this.tgtLabel.textContent = ringMark(s);
     if (now < this.next) return;
     this.next = now + 100;
     const st = more.status || status(s, view.warp, this.touch, view.hands);

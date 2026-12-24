@@ -120,7 +120,7 @@ test('?scene= takes a name or its number, and says so of any other', () => {
   assert.equal(sceneAsked('?scene=hover'), SCENE.hover);
   assert.equal(sceneAsked('?scene=HOVER&q=low'), SCENE.hover);
   assert.equal(sceneAsked('?scene=2'), SCENE.final);
-  for (const bad of ['moon', '', '11', '-1', '2.5', 'constructor', 'toString']) assert.equal(sceneAsked(`?scene=${bad}`), null, bad);
+  for (const bad of ['moon', '', '99', '-1', '2.5', 'constructor', 'toString']) assert.equal(sceneAsked(`?scene=${bad}`), null, bad);
   assert.equal(cardOf(99), null);
 });
 

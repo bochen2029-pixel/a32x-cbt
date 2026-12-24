@@ -118,3 +118,17 @@ export function ripples(n = 14, longest = 26, wind = 340, steep = 0.05, seed = 0
   }
   return out;
 }
+
+// The great wave asked for by hand: so many seconds from the platform, or taken away if it is on its way; and what is said. k: the core's
+// readouts of the sea; letGo: takes those seconds, or nought, to the core, and gives back whether it took them.
+export const COMING_S = 120;
+export function waveAsked(k, letGo, say, hdg = null) {
+  if (!(k.near > 0)) say('No sea here: START AT has the Gulf');
+  else if (k.wave > 0) { letGo(0); say('The great wave is gone. The sea lies as it did'); }
+  else if (letGo(COMING_S)) say(`The great wave: 111 metres of water, two minutes from the platform${hdg === null ? '' : `. It comes ${waveFrom(hdg)}`}`);
+}
+// Where to look for it, for a craft that goes the way hdg, degrees: it comes in from the open sea, square to the shore.
+export function waveFrom(hdg) {
+  const from = (Math.atan2(-TO_SHORE[0], -TO_SHORE[1]) * 180) / Math.PI, off = ((((from - hdg) % 360) + 540) % 360) - 180, a = Math.abs(off);
+  return a < 25 ? 'from straight ahead' : a > 155 ? 'from behind you' : `from ${a < 65 ? 'ahead, on ' : a > 115 ? 'behind, on ' : ''}your ${off > 0 ? 'right' : 'left'}`;
+}

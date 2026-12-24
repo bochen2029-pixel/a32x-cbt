@@ -149,8 +149,9 @@ export function returnHud(r, s, narrow = false) {
   }
   if (r.touched > 0) {
     const off = `${Math.abs(r.tdOff).toFixed(1)} m ${r.tdOff >= 0 ? 'right' : 'left'}`;
-    if (narrow) lines.push(`DOWN ${r.tdAlong.toFixed(0)} m  ${Math.abs(r.tdOff).toFixed(1)} ${r.tdOff >= 0 ? 'R' : 'L'}  ${r.tdSink.toFixed(1)} m/s`);
-    else lines.push(`DOWN ${r.tdAlong.toFixed(0)} m past the threshold, ${off} of the line, sinking ${r.tdSink.toFixed(2)} m/s${r.stopped > 0 ? `   stopped at ${fmtDistance(r.stopAlong)}` : ''}`);
+    const along = r.tdAlong < 0 ? `${fmtDistance(-r.tdAlong)} short of the runway` : `${r.tdAlong.toFixed(0)} m past the threshold`;
+    if (narrow) lines.push(`DOWN ${r.tdAlong < 0 ? `${fmtDistance(-r.tdAlong)} short` : `${r.tdAlong.toFixed(0)} m`}  ${Math.abs(r.tdOff).toFixed(1)} ${r.tdOff >= 0 ? 'R' : 'L'}  ${r.tdSink.toFixed(1)} m/s`);
+    else lines.push(`DOWN ${along}, ${off} of the line, sinking ${r.tdSink.toFixed(2)} m/s${r.stopped > 0 ? `   stopped at ${fmtDistance(r.stopAlong)}` : ''}`);
   }
   return lines;
 }

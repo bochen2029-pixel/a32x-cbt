@@ -56,6 +56,7 @@ const CSS = `
   #scenes .card:disabled { cursor: default; opacity: 0.55; border-style: dashed; }
   @media (min-width: 1700px) and (min-height: 880px) { #scenes .panel { max-width: 1560px; } #scenes .card { font-size: 13.5px; } #scenes .words b { font-size: 15.5px; }
     #scenes .words small, #scenes .press em { font-size: 12.5px; } #scenes .press kbd { font-size: 11.5px; } }
+  @media (min-width: 1081px) and (max-height: 860px) { #scenes .cards:not(.tasks) .pic { aspect-ratio: 16 / 5.6; } }   /* two rows of six on a laptop, whole */
   @media (max-width: 1080px) { #scenes .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } #scenes .tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); } #scenes.shown { align-items: flex-start; } }
   @media (max-width: 640px) {   /* a phone: one under another, the picture beside the words */
     #scenes header { flex-wrap: wrap; gap: 4px 12px; }

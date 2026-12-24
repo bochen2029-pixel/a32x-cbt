@@ -201,6 +201,8 @@ test('the readouts: where the runway is, the heat and the load, the guidance, th
   assert.match(entry[0], /^HOME .*1234 km to KDFW 17C .*runway 412.0 km left/);
   assert.match(entry[1], /^HEAT 387 kW\/m² \(peak 387 kW\/m²\) .*444 MJ\/m² .*skin 1683 K .*LOAD 1\.63 g \(peak 1\.68\)/);
   assert.match(entry[2], /^GUIDE bank L 55° .*α 40° .*3 reversals .*gate \+1\.20 km/);
+  const short = view.returnHud(flight(P.none, { touched: 1, tdAlong: -3973, tdOff: -647.3, tdSink: 1.17 }), air);
+  assert.ok(short.some((l) => /^DOWN 3\.97 km short of the runway, 647\.3 m left of the line/.test(l)), short.join('\n'));
   const landed = view.returnHud(flight(P.stopped, { touched: 1, tdAlong: 432, tdOff: -0.07, tdSink: 0.74, stopped: 1, stopAlong: 2121 }), air);
   assert.match(landed.at(-1), /^DOWN 432 m past the threshold, 0\.1 m left of the line, sinking 0\.74 m\/s\s+stopped at 2\.12 km/);
   assert.deepEqual(view.returnHud(flight(P.none, { heatPeak: 0, loadPeak: 0 }), air), []);

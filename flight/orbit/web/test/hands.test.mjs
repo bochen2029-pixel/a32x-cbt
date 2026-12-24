@@ -45,6 +45,11 @@ test('the words say what the stick does now: free, calm while the wheels are dow
   assert.match(handsStatus(T(), S(), HOLD, { home: true }).hint, /Space: the crew flies home/);
   assert.match(handsStatus(T(), S({ alt: 300, gear: 1, vs: 6 }), HOLD).hint, /G: gear up/);
   assert.match(handsStatus(T({ free: 0 }), S({ alt: 60, gear: 1, vs: 8, tas: 100 }), HOLD).hint, /G: wheels up, and the stick is free/);
+  // low over Dallas the line stays as it is, up a metre and down a metre; by the runway it says what is next
+  const town = [2, 0, -3, 0.5, -1.5].map((vs) => handsStatus(T(), S({ alt: 84, gear: 0, vs, tas: 150, siteE: 21143, siteN: -14922 }), HOLD).hint);
+  assert.equal(new Set(town).size, 1, town.join(' / '));
+  assert.match(town[0], /S: pull, right round/);
+  assert.match(handsStatus(T(), S({ alt: 300, gear: 0, vs: -4, tas: 120, siteE: 40, siteN: 4200 }), HOLD).hint, /G: gear down/);
   assert.doesNotMatch(handsStatus(T({ free: 0 }), S({ alt: 5, gear: 1, vs: 2.4, tas: 100, fdPhase: 15 }), { throttle: 0.02, brake: 0 }).hint, /wheels up/, 'a float in the flare is no take-off');
   assert.match(handsStatus(T({ wing: 0.9, shake: 0.3 }), S(), HOLD).line, /LETTING GO/);
   const gone = handsStatus(T({ wing: 0.1, shake: 0.9 }), S({ tas: 70 }), { throttle: 0, brake: 0 });

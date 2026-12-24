@@ -11,6 +11,7 @@
 // TEST: low_and_supersonic
 // TEST: an_ordinary_landing_is_the_pilots
 // TEST: from_the_edge_of_space
+// TEST: held_forward_at_mach_five
 // TEST: hauled_up_off_the_runway
 // TEST: nor_in_thrust_vectoring
 // TEST: a_crew_called_in_trouble
@@ -432,6 +433,48 @@ void fromTheEdgeOfSpace() {
         CHECK(!oc::g.crashed && lowest > 100, "from %.0f km: crashed %d, lowest %.0f m", top / 1000, oc::g.crashed, lowest);
         CHECK(load < 90, "from %.0f km: %.0f g", top / 1000, load);
     }
+}
+
+// Dense air met at one to two and a half kilometres a second, coming down from an entry, the stick held somewhere for a second or more at a time and mostly
+// forward. What the look thinks the wing pulls there has to be what it pulls: in steps too long for that speed it saw two g too many, and of 766 such
+// flights nine struck, taken where it had seen its sixty metres left. Six of those are among these.
+void heldForwardAtMachFive() {
+    int crashed = 0, flown = 0;
+    double least = 1e9;
+    for (const int from : {120, 230, 298, 3040, 3125, 3280})
+        for (int i = from; i < from + 12; ++i) {
+            unsigned h = i * 2654435761u + 17;
+            const auto u = [&] { h = h * 1664525u + 1013904223u; return (h >> 8) / 16777216.0; };
+            for (int k = 0; k < 4; ++k) u();
+            const double speed = 900 + 1700 * u(), path = -(6 + 60 * u()) * D2R, high = -speed * std::sin(path) * (2.2 + 5 * u()) + 300, bank = u() < 0.5 ? 0 : (u() - 0.5) * 6.28, course = 6.28 * u(), attack = (-4 + 6 * u()) * D2R;
+            const double prop = 2000 + 20000 * u();
+            const int gear = u() < 0.3;
+            put({high, speed, path, bank, attack, 0, {0, 0, 0}, prop, 0, course}, gear);
+            oc_hands(OC_HANDS_FREE);
+            State s = oc::g;
+            s.guard.on = 1;
+            if (oc::guardLook(s) < 0.05 * high + 20) continue;   // begun too low for any way out
+            ++flown;
+            oc_guard(1);
+            double pitch = -1, roll = 0, thr = 0;
+            bool had = false;
+            for (int k = 0; k < 50 * 40 && !oc::g.crashed; ++k) {
+                if (k % 60 == 0) {
+                    pitch = u() < 0.7 ? -1 : 2 * u() - 1;
+                    roll = u() < 0.6 ? 0 : 2 * u() - 1;
+                    thr = u() < 0.5 ? 0 : 1;
+                }
+                oc_controls(pitch, roll, 0, thr, 0, 0, 0, gear, 0);
+                oc_step(1);
+                least = std::fmin(least, oc_out()[OC_ALT]);
+                had = had || oc::g.guard.flying;
+                if (had && !oc::g.guard.flying) break;
+            }
+            if (oc::g.crashed) std::printf("  #%d struck: %.0f m/s, %.0f degrees down, from %.0f m\n", i, speed, -path / D2R, high);
+            crashed += oc::g.crashed != 0;
+        }
+    std::printf("  %d dives at 900 to 2,600 m/s: %d struck, %.0f m the least\n", flown, crashed, least);
+    CHECK(flown > 40 && crashed == 0, "%d of %d struck", crashed, flown);
 }
 
 // Off 17C by somebody who has never done it: hauled up at some speed, let go, pushed, hauled up again, thrust vectoring switched on and
@@ -979,7 +1022,7 @@ const Test tests[] = {
     {"nobody_can_fly_it_into_the_ground", nobodyCanFlyItIntoTheGround},
     {"low_and_supersonic", lowAndSupersonic},
     {"an_ordinary_landing_is_the_pilots", anOrdinaryLanding},
-    {"from_the_edge_of_space", fromTheEdgeOfSpace},
+    {"from_the_edge_of_space", fromTheEdgeOfSpace}, {"held_forward_at_mach_five", heldForwardAtMachFive},
     {"hauled_up_off_the_runway", hauledUpOffTheRunway},
     {"nor_in_thrust_vectoring", norInThrustVectoring},
     {"a_crew_called_in_trouble", aCrewCalledInTrouble},

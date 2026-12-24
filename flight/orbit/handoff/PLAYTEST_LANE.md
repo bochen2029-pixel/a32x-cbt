@@ -38,6 +38,19 @@ moved. INVARIANTS, "In a person's hands", holds them.
 - **No real graphics card has drawn it and no ear has heard it.** The first minute on the owner's laptop is worth more than all
   of this: how long it loads, whether F4 is smooth, whether the sound pleases.
 
+## The game's first four jobs, and a street
+
+Played on 2026-12-24, on the game lane's first hand-over (02eea9d), nothing read beforehand.
+
+- **First Light:** three goes, all three dots on the third. Twice it was over among the towers, before anybody can be between two.
+- **Between Appointments:** lost with two sides of three done and seconds to go; done on the second, in 2:14.
+- **The Quiet One:** stalled twice by holding S; then, with short taps and waiting, down at 1.1 m/s, 479 m past the threshold. The
+  best of the four.
+- **Knock Gently:** touched at 0.14 m/s, two hundredths too fast. One go was enough for a day.
+- **A street in Dallas:** guard on, over after three goes: a roll there was taken from the hand 33 times in 34, and with the guard
+  off none of the 34 touches a wall. Guard off, nine goes, 63,915 points lost two metres too low and 53,352 banked. That is the
+  one somebody plays again tomorrow.
+
 ## How it was played
 
 A driver holds the page's clock, so that a key held for a second is held for a second of flight however slowly a picture is

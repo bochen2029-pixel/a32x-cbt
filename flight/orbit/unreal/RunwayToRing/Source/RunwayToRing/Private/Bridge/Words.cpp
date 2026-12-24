@@ -603,6 +603,12 @@ std::vector<std::string> openLines(const double* w, double warp) {
     return out;
 }
 
+// Up against the side of the lift's housing that has no door, the one that is seen from the hatch (walk-math.js, atLiftsBack).
+bool atLiftsBack(const double* w) {
+    const double round = 2 * PI_D * OC_WALK_LOBBY_M, s = w[OC_WALK_S] - std::floor(w[OC_WALK_S] / round + 0.5) * round, half = OC_WALK_CAR_M / 2 + OC_WALK_SHAFT_WALL_M;
+    return std::fabs(s) < half + 1.5 && w[OC_WALK_C] > OC_WALK_LIFT_C_M - half - 16 && w[OC_WALK_C] < OC_WALK_LIFT_C_M;
+}
+
 Status walkStatus(const Snapshot& s, double warp) {
     const double* w = s.walk;
     if (outside(w) && !(w[OC_WALK_ABOARD] > 0.5)) return openStatus(w);
@@ -616,6 +622,7 @@ Status walkStatus(const Snapshot& s, double warp) {
     else o.line = say({"WALK" T_DOT "LIFT ", spokeName(w[OC_WALK_SPOKE]), T_DOT "AT THE ", lift == OC_LIFT_AT_HUB ? "HUB" : "FLOOR", T_DOT, g});
     if (carMoves(w)) o.hint = std::string("holding the rail") + (warp < 10 ? T_DOT ".: time faster" : "");
     else if (!use.empty()) o.hint = use;
+    else if (where == OC_WALK_IN_HUB && atLiftsBack(w)) o.hint = "the lift's door is on the far side: follow the yellow line round";
     else o.hint = "W A S D: walk" T_DOT "the mouse: look" T_DOT "Shift: run" T_DOT "Space: jump";
     return o;
 }

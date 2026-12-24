@@ -69,7 +69,7 @@ export const guard = {
 
   hud(ctx) { return guardLines(this.g, ctx.s, window.innerWidth < 560); },
 
-  status(ctx) { return guardStatus(this.g, ctx.s, this.touch); },
+  status(ctx) { return guardStatus(this.g, ctx.s, this.touch, !!ctx.sea && ctx.sea.k.wave > 0); },
 };
 
 // Where a direction falls on the screen, CSS pixels, or null behind the eye or out of the picture's middle.

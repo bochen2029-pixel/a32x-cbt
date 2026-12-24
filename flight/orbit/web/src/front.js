@@ -11,7 +11,7 @@ import { reachesOrbit } from './scenes-cards.js';
 // The buttons, by the command each gives, in the order they stand in. A button no group names (another part's, new) goes to
 // the end of the last, so none is lost.
 export const GROUPS = {
-  go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'world', 'wind', 'replay'],
+  go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'world', 'wind', 'wave', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'tv', 'hands'],
   view: ['view', 'map', 'slower', 'faster'],
