@@ -50,10 +50,12 @@ export const CLOUD_GLSL = /* glsl */ `
     vec4 a = textureLod(uGrain, q * vec3(1.0, 1.0, 1.7) / 640000.0 + 0.6, grainLod(foot, 400000.0));
     vec4 b = textureLod(uGrain, (q + 15000.0 * (a.rgb - 0.5)) * vec3(1.0, 1.0, 4.6) / 163000.0, grainLod(foot, 36000.0));
     float n = (0.6 * a.r + 0.4 * b.g - 0.5) * 1.5 + 0.5, comb = 0.0, near = 1.0 - smoothstep(350.0, 1200.0, foot);
-    if (near > 0.0) {   // from under it, and from beside it: the fibres themselves, combed out along the wind, without which it is a smooth white pebble
+    #if CLOUD_SHADOWS
+    if (near > 0.0) {   // from under it, and from beside it: the fibres themselves, combed out along the wind, without which it is a smooth white pebble (at low a soft one: one more look into the noise there cost a fifth of a frame)
       vec4 d = textureLod(uGrain, (q + 5200.0 * (b.rgb - 0.5)) * vec3(1.0, 1.0, 5.5) / 31000.0 + 0.31, grainLod(foot, 5600.0));
       comb = (0.45 * d.g + 0.35 * d.b + 0.2 * d.a - 0.5) * near;
     }
+    #endif
     n = clamp(n + comb, 0.0, 1.0);
     float wisps = 0.5 * (n - 1.0 + w.b);
     if (wisps > 0.0) wisps *= mix(1.0, wisps / (wisps + 0.10), near);   // and no edge to them: they thin away

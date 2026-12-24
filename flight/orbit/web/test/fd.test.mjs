@@ -12,7 +12,7 @@ import { localMetres, origin } from '../../../web/src/scene-math.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO, Core, START } from '../src/core.js';
 import {
-  FD_PH, ILS, SOFT, directionAt, fdCues, fdLabel, fdLines, fdShown, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, wrap180,
+  FD_PH, ILS, SOFT, directionAt, fdCues, fdLabel, fdLines, fdShown, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, wrap180,
 } from '../src/fd-hud.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -242,3 +242,9 @@ test('the crew flying home comes down the middle of the ILS, and the director re
     assert.ok(worstGs < 0.1, `then the glide slope within ${worstGs} dot`);
     assert.equal(director, samples, 'the director read out the approach all the way');
   });
+
+test('in a stunt the director is out of the way: on the side, on the back, straight up, diving; not on a climb, an entry or a landing', () => {
+  const at = (more) => stunt({ alt: 2000, onGround: 0, roll: 0, pitch: 0, ...more });
+  for (const [what, more] of Object.entries({ back: { roll: -178 }, edge: { roll: 85 }, up: { pitch: 82 }, dive: { pitch: -55 } })) assert.equal(at(more), true, what);
+  for (const [what, more] of Object.entries({ level: {}, turn: { roll: 45 }, climb: { alt: 7455, pitch: 51 }, entry: { alt: 60000, pitch: 38, roll: -72 }, landing: { alt: 40, pitch: 7 }, runway: { onGround: 1, roll: 80 } })) assert.equal(at(more), false, what);
+});

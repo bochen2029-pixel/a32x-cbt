@@ -38,6 +38,7 @@ double groundLevel(V3 place, double within);
 double groundKept(V3 place, double t);
 bool groundWater(V3 place, double t);        // whether what lies under a place is a sea that moves, and no deck over it
 void skylineReset(const Site& at);          // the towers, for a start point
-void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
+void skylineNone();                         // and none, nor trees, mountains or sea, until the next: on a host's Earth (oc_begin)
+bool skylineOwn();                          // whether it is this Earth's, or a host's
 
 }   // namespace oc

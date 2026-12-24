@@ -72,20 +72,20 @@ const LAYERS = {
     col *= 1.0 - 0.18 * crack;
     r = 0.93;`,
   setts: `
-    // small stones laid in shallow arcs
+    // small stones laid in shallow arcs, close, and near enough of one colour that a street of them seen along is a street and not a flicker
     float n = 20.0, m = 18.0, bow = 0.55 * (1.0 - pow(abs(fract(uv.x * 2.0) * 2.0 - 1.0), 2.0));
     float y = uv.y * m + bow, row = floor(y), x = uv.x * n + 0.5 * mod(row, 2.0) + 0.2 * (hash(vec2(mod(row, m), 1.0)) - 0.5), k = floor(x);
     vec2 id = vec2(mod(k, n), mod(row, m)), f = vec2(fract(x), fract(y)) - 0.5;
     f += 0.1 * (hash2(id + 4.0) - 0.5);
-    vec2 s = vec2(0.42, 0.42) - 0.07 * hash2(id + 7.0);
+    vec2 s = vec2(0.455, 0.45) - 0.05 * hash2(id + 7.0);
     vec2 q = abs(f) - s + 0.13;
     float e = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.13 + 0.05 * (fb(uv, 60.0, 3.0) - 0.5);   // inside negative, cells
     float face = (1.0 - smoothstep(-0.06, 0.03, e)), dome = (1.0 - smoothstep(-0.3, 0.02, e)), who = hash(id), g = fb(uv, 64.0, 1.0);
     h = face * (0.5 + 0.3 * dome + 0.12 * who + 0.08 * g) + (1.0 - face) * 0.25 * g;
-    vec3 stone = mix(vec3(0.30, 0.285, 0.265), vec3(0.44, 0.39, 0.32), smoothstep(0.35, 1.0, who));
-    stone = mix(stone, vec3(0.23, 0.225, 0.23), step(0.86, hash(id + 3.0)));
-    col = stone * (0.8 + 0.4 * hash(id + 9.0)) * (0.82 + 0.36 * g);
-    vec3 joint = mix(vec3(0.15, 0.132, 0.105), vec3(0.092, 0.105, 0.05), 0.85 * smoothstep(0.55, 0.72, fb(uv, 6.0, 8.0)));
+    vec3 stone = mix(vec3(0.31, 0.293, 0.268), vec3(0.41, 0.37, 0.312), smoothstep(0.35, 1.0, who));
+    stone = mix(stone, vec3(0.262, 0.256, 0.258), step(0.9, hash(id + 3.0)));
+    col = stone * (0.9 + 0.2 * hash(id + 9.0)) * (0.85 + 0.3 * g);
+    vec3 joint = mix(vec3(0.195, 0.172, 0.138), vec3(0.118, 0.13, 0.068), 0.75 * smoothstep(0.55, 0.72, fb(uv, 6.0, 8.0)));
     col = mix(joint * (0.6 + 0.8 * g), col, face);
     r = mix(0.95, 0.68, face);`,
   flags: `

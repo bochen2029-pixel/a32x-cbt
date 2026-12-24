@@ -311,8 +311,9 @@ extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, doub
     const Controls handsWere = hands;
     const Site siteWas = site;
     const Ring ringWas = ring;
+    const bool own = skylineOwn();
     oc_reset(lat_deg, lon_deg, heading_deg);
-    skylineNone();     // the towers and the trees here are this Earth's own
+    skylineNone();     // the towers, the trees, the mountains and the sea here are this Earth's own
     ring.valid = 0;    // and so is the Ring: every part of the core that knows it sleeps
     const double hill = groundHeight(site.p0, 0);
     const V3 way = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
@@ -344,6 +345,7 @@ extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, doub
         site = siteWas;
         ring = ringWas;
         skylineReset(site);
+        if (!own) skylineNone();   // the flight that goes on was begun here too
         g = was;
         hands = handsWere;
     }

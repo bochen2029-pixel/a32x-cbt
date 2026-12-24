@@ -37,7 +37,6 @@ test('it opens on the first shot, and whoever takes the craft is soon behind it'
     assert.equal(a.share, 1);
     assert.ok(a.fov > 20 && a.fov < 32 && a.far > 90 && a.east < -40, `through ${a.fov.toFixed(0)} degrees from ${a.far.toFixed(0)} m, ${a.east.toFixed(0)} m east`);
     assert.ok(Math.abs(a.jd - hourOf('runway')) < 2e-5, 'at the runway\'s hour');
-    assert.ok(a.mist, 'the morning\'s mist');
     // the light on near things: the Sun's as the air lets it through, red and faint, as the globe's
     assert.ok(a.sun[0] > 2 * a.sun[1] && a.sun[1] > 2 * a.sun[2], `the Sun on the craft ${a.sun.map((x) => x.toFixed(2))}`);
     await p.keyboard.press(' ');
@@ -77,8 +76,8 @@ test('the field about the start draws at every tier', { skip, timeout: 300000 },
     for (const [q, least] of [['medium', 15000], ['ultra', 60000]]) {
       const { p, errors } = await open(browser, `q=${q}&scene=runway`, { width: 320, height: 180 });
       await p.evaluate(() => new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d))));
-      const drawn = await p.evaluate(() => { const f = window.orbitSketch.ctx.airfield; return { grass: f.grass.visible, damp: f.damp.visible, tufts: f.grass.geometry.instanceCount }; });
-      assert.ok(drawn.grass && drawn.damp && drawn.tufts > least, `${q}: ${JSON.stringify(drawn)}`);
+      const drawn = await p.evaluate(() => { const f = window.orbitSketch.ctx.airfield; return { grass: f.grass.visible, damp: f.damp.visible, mist: Boolean(f.mist && f.mist.visible), tufts: f.grass.geometry.instanceCount }; });
+      assert.ok(drawn.grass && drawn.damp && drawn.mist && drawn.tufts > least, `${q}: ${JSON.stringify(drawn)}`);
       assert.deepEqual(errors, []);
       await p.close();
     }

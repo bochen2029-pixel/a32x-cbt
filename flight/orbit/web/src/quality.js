@@ -44,7 +44,7 @@ export const CHOICES = ['auto', ...TIERS];
 //                        worked out, the rest brought up to full size by the composite (earth.js)
 //   field.grass, step, blades   the tufts a side of the square of grass that stands up before a low eye on the airfield (0: painted
 //                        only), m from one to the next, blades in each (airfield-view.js); a smaller step costs no less a tuft, and is finer
-//   field.mist           the rings the morning's ground mist is hung on
+//   field.mist           the rings the morning's ground mist is hung on; none at low, where six of them were a fifth of a frame on the runway
 //   field.damp           the sky in the damp concrete (0: dry)
 //   ring.around          segments round the Ring
 //   ring.texture         the Ring's painted textures' longer side, texels
@@ -66,7 +66,7 @@ export const SETTINGS = {
     msaa: 0, edges: 0, hdr: false, bloom: 0, bloomDivide: 4,
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
     earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, lights: 0.2, homes: 0, resolution: 0.5 },
-    field: { grass: 0, step: 0.5, blades: 0, mist: 6, damp: 0 },
+    field: { grass: 0, step: 0.5, blades: 0, mist: 0, damp: 0 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
     craft: { detail: 0, plumeSteps: 5 },
   },

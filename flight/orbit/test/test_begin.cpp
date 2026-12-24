@@ -13,7 +13,9 @@
 #include "../core/internal.h"
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
+#include "../core/orbit_range.h"
 #include "../core/orbit_scene.h"
+#include "../core/orbit_sea.h"
 #include "../core/orbit_skyline.h"
 #include "../core/orbit_tv.h"
 
@@ -125,9 +127,16 @@ void refusesWhatCannotBe() {
     CHECK(oc_hash() == before && oc_towers(nullptr, 0) > 100, "a refusal changed the flight");
     CHECK(on() == after, "the flight went on otherwise than it would have");
     std::printf("  %d refused, and the flight goes on to %08x as if none had been asked\n", (int)(sizeof ASKED / sizeof ASKED[0]), after);
+    // and a flight on a host's Earth goes on there: low over where the Range stands on this one
+    const auto low = [] { CHECK(oc_begin(OC_RANGE_LAT, OC_RANGE_LON, 90, 60, 130, 5000) == 1, "refused"); };
+    low();
+    const unsigned there = on();
+    low();
+    for (const auto& a : ASKED) CHECK(oc_begin(a[0], a[1], a[2], a[3], a[4], a[5]) == 0, "taken on a host's Earth");
+    CHECK(on() == there && !(get(OC_CRASHED) > 0) && oc_towers(nullptr, 0) == 0, "refused on a host's Earth, and this one's towers and mountains are back: crashed %g", get(OC_CRASHED));
 }
 
-// The towers of the downtown and the trees round the field stand on this Earth, not on a host's; nor has a host this Ring.
+// The towers of the downtown, the trees round the field, the mountains and the sea that moves lie on this Earth, not on a host's; nor has a host this Ring.
 void nothingOfThisEarthsInTheWay() {
     oc_reset(LAT, LON, HDG);
     const int stood = oc_towers(nullptr, 0);
@@ -146,6 +155,20 @@ void nothingOfThisEarthsInTheWay() {
         ++through;
     }
     CHECK(oc_towers(nullptr, 0) == 0 && oc_scene(OC_SCENE_PORT) == 0, "something of this Earth's is left");
+    // where the Range's mountains stand, and where the Gulf's waves go, a host that has told of no hills has its own level, dry or wet
+    double lay = 0;
+    for (const auto& at : {oc::V3{OC_RANGE_LAT, OC_RANGE_LON, 0}, oc::V3{OC_RANGE_LAT + 0.1, OC_RANGE_LON - 0.12, 0}, oc::V3{OC_RANGE_LAT - 0.15, OC_RANGE_LON + 0.1, 0}, oc::V3{OC_GULF_LAT, OC_GULF_LON, 0}}) {
+        lay = std::fmax(lay, oc_range_height(at.x, at.y));
+        CHECK(oc_begin(at.x, at.y, 90, 0, 0, 5000) == 1, "refused");
+        oc_step(100);
+        CHECK(std::fabs(get(OC_ALT) - 2.95) < 0.1, "at %.2f %.2f it stands %.1f m up", at.x, at.y, get(OC_ALT));
+        CHECK(oc_begin(at.x, at.y, 90, 60, 130, 5000) == 1, "refused");
+        oc_guard(1);
+        double flew = 0;
+        for (int k = 0; k < 500; ++k) { oc_step(1); flew += oc_guard_out()[OC_GUARD_FLYING] > 0.5; }
+        CHECK(!(get(OC_CRASHED) > 0) && flew == 0 && std::fabs(get(OC_ALT) - 60) < 20, "at %.2f %.2f: crashed %g, the guard had it for %.1f s, %.0f m up", at.x, at.y, get(OC_CRASHED), flew * 0.02, get(OC_ALT));
+    }
+    CHECK(lay > 2000, "no mountain stood there on this Earth, the highest was %.0f m: this asks nothing", lay);
     // in the core's own axes the Ring goes round where it did: the craft put where it is meets nothing
     oc_reset(LAT, LON, HDG);
     CHECK(oc_towers(nullptr, 0) == stood && oc_scene(OC_SCENE_PORT) == 1, "the runway's Earth has not come back");

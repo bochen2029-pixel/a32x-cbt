@@ -406,8 +406,10 @@ void anOrdinaryLanding() {
 
 // Up out of the air and straight down again with the drive open: at three to four kilometres a second the last forty-five are gone
 // in as many tenths of a minute, and it has to begin above the air. (The same audit: from 195 km up and more, into the ground.)
+// From much over two hundred kilometres no pull the wing is asked for stops it in the air there is, and it comes down broadside,
+// begun as soon as the guard may look and no later: when that was waited for, it was four hundred g.
 void fromTheEdgeOfSpace() {
-    for (double top : {172500.0, 217500.0, 262500.0}) {
+    for (double top : {172500.0, 217500.0, 240000.0, 262500.0, 300000.0, 340000.0, 400000.0}) {
         oc_reset(32.91569901, -97.02600098, 180.3);
         oc_scene(OC_SCENE_EDGE);
         oc_auto(OC_AUTO_OFF);
@@ -425,8 +427,10 @@ void fromTheEdgeOfSpace() {
             if (part == 2) { lowest = std::fmin(lowest, o[OC_ALT]); fastest = std::fmax(fastest, -o[OC_VS]); }
             if (oc::g.guard.saves > 0 && o[OC_VS] > 0) break;
         }
-        std::printf("  from %.0f km, straight down under full thrust at up to %.0f m/s: out at %.0f m\n", top / 1000, fastest, lowest);
+        const double load = oc_guard_out()[OC_GUARD_LOAD];
+        std::printf("  from %.0f km, straight down under full thrust at up to %.0f m/s: out at %.0f m, %.0f g at the most\n", top / 1000, fastest, lowest, load);
         CHECK(!oc::g.crashed && lowest > 100, "from %.0f km: crashed %d, lowest %.0f m", top / 1000, oc::g.crashed, lowest);
+        CHECK(load < 90, "from %.0f km: %.0f g", top / 1000, load);
     }
 }
 

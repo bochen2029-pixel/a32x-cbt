@@ -496,7 +496,17 @@ export const BUILT_FRAGMENT = /* glsl */ `
       emit = c * (edge(d - 0.92, p1) * mix(1.6, 5.5, mine) * (0.75 + 0.25 * step(0.35, fract(d * 7.0))));
       albedo = vec3(0.02);
     } else if (what < 9.5) { emit = vTint.rgb * mix(0.22, 1.0, night); albedo = vec3(0.2);
-    } else if (what < 10.5) { albedo *= 0.8 + 0.3 * grime; rough = 0.9;
+    } else if (what < 10.5) {                                     // cloth: near by, its folds; and skin, which has none (own over a half)
+      albedo *= 0.8 + 0.3 * grime;
+      rough = 0.9;
+      float near2 = own < 0.5 ? 1.0 - smoothstep(0.008, 0.03, p1) : 0.0;
+      if (near2 > 0.0) {
+        float fold = 0.62 * vnoise(vec2(u.x * 15.0 + own * 40.0, u.y * 5.0)) + 0.38 * vnoise(vec2(u.x * 36.0, u.y * 13.0));
+        vec3 gx = dFdx(vPos), gy = dFdy(vPos), ga = cross(gy, n), gb = cross(n, gx);
+        float gd = dot(gx, ga), high = 0.012 * near2 * fold;
+        n = normalize(abs(gd) * n - sign(gd) * (dFdx(high) * ga + dFdy(high) * gb));
+        albedo *= mix(1.0, 0.72 + 0.56 * fold, near2);
+      }
     } else {                                                      // slats drawn, where they are not built
       if (fract(u.y / 0.36) > 0.68 && p1 < 0.2) discard;
       metal = 0.2;

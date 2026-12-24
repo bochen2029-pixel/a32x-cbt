@@ -659,7 +659,7 @@ void aReviewersFive() {
     CHECK(struck == 0, "a crew called while the craft falls: %d of %d struck", struck, flown);
     std::printf("  a crew called while the craft falls at the floor: %d of %d struck\n", struck, flown);
     struck = flown = 0;   // and one called out of another's flight, which is the person's call as much: the deck's crew, while the take-off climbs
-    for (int at = 25; at < 1500; at += 100) {
+    for (int at : {130, 330, 430, 450, 480, 630, 830}) {   // (at 430, 450 and 480 steps of the climb the deck's crew strikes the deck)
         oc_reset(32.8968, -97.0380, 180.0);
         oc_world(OC_WORLD_OPEN);
         oc_scene(OC_SCENE_HOVER);

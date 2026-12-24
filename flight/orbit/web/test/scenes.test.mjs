@@ -31,7 +31,7 @@ async function core() {
 
 test('a card for every scene, two sentences each, and what to press first', () => {
   assert.deepEqual([...CARDS, ...OFF_MENU].map((c) => c.scene).sort((a, b) => a - b), Object.values(SCENE).sort((a, b) => a - b));
-  assert.ok(CARDS.length <= 10, 'a key for each: 1 to 9, and 0');
+  assert.ok(CARDS.length <= 12, 'a key for each: 1 to 9, 0, - and =');
   for (const c of CARDS) {
     assert.equal(c.text.split(/(?<=[.!?])\s+/).length, 2, `${c.name}: "${c.text}"`);
     assert.ok(c.text.length <= 155, `${c.name}: ${c.text.length} characters, too long for its card`);
@@ -194,7 +194,7 @@ test('the menu, by keys and the mouse: it holds the flight, goes at once, and st
     await until(p, (n) => window.drawn > n + 3, await p.evaluate(() => window.drawn));
     assert.equal(await p.evaluate(() => window.orbitSketch.core.s.t), held, 'the flight went on under the menu');
     assert.deepEqual(await p.$$eval('#scenes .cards:not([hidden]) canvas', (all) => all.map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2] > 60; return c.width > 100 && n > 0.2 * c.width * c.height; })),
-      Array(10).fill(true), 'a picture is blank');
+      Array(CARDS.length).fill(true), 'a picture is blank');
     // the keys are the menu's: a letter that is the flight's does nothing, 0 is the tenth card and not the tour
     await p.keyboard.press('g');
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.commands.length), 0);

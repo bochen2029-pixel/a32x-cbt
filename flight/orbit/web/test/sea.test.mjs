@@ -10,7 +10,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FANS, GREAT, GULF, LEVEL, TO_SHORE, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt } from '../src/sea-level.js';
+import { Core } from '../src/core.js';
 import { RE, add, dot, scale, siteAxes, sub } from '../src/frames.js';
+import { SCENE } from '../src/scenes-cards.js';
 import { BOX, KIND, RIG, RIG_OUT, boxesOf, platform, skySeen } from '../src/rig-shape.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -72,6 +74,23 @@ test('and with the great wave on it, all the way in to the shore', { skip: noCor
     assert.ok(high > 10, `${high} m: no wave there`);
   }
   console.log(`  ${said.join('; ')}`);
+});
+
+test('by hand the great wave is let go two minutes out, and taken away the same way; and only where there is a sea', { skip: noCore }, async () => {
+  const c = new Core(await require(built)()), said = [], ctx = { core: c, say: (words) => said.push(words) };
+  c.reset();
+  c.addBlock('sea', '_oc_sea_out', '_oc_sea_out_len', SEA_OUT);
+  const { sea } = await import('../src/sea.js'), here = Object.assign(Object.create(sea), { k: c.sea });
+  assert.equal(here.command('gear', ctx), false, 'not its own');
+  c.m._oc_scene(SCENE.runway); c.read();
+  assert.equal(here.command('wave', ctx), true);
+  assert.equal(c.sea.wave, 0, 'none over Texas'); assert.match(said.at(-1), /No sea here/);
+  c.m._oc_scene(SCENE.gulf); c.read();
+  here.command('wave', ctx);
+  assert.equal(c.sea.wave, 1); assert.ok(Math.abs(c.sea.waveEta - 120) < 1e-6, `${c.sea.waveEta} s`); assert.match(said.at(-1), /two minutes/);
+  c.step(500);
+  here.command('wave', ctx);
+  assert.equal(c.sea.wave, 0); assert.match(said.at(-1), /gone/);
 });
 
 test('the phases under the eye give the same sea at a place reckoned from there', { skip: noCore }, async () => {

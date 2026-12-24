@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 
 // orbit_scene.h's, held equal to it by a test
-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, gulf: 12 };
+export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12 };
 
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
@@ -14,7 +14,7 @@ export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, po
 // homeward: a flight home is under way, so that the crew handed the craft lands it. built: false would say that the core has
 // no such scene yet.
 //
-// The cards are in the order of the journey: out, at the Ring, and home.
+// The cards are in the order of the journey: out, at the Ring, and home; and then the two places that are on no way to anywhere.
 export const CARDS = [
   {
     scene: SCENE.runway, name: 'Runway 17C', where: 'Dallas/Fort Worth', part: 'out',
@@ -56,7 +56,7 @@ export const CARDS = [
       { key: 'C', touch: 'LAND DECK', does: 'the crew lands on the deck', cmd: 'deck', auto: AUTO.deck },
       { key: '.', touch: 'TIME +', does: 'time faster, on the way', cmd: 'faster' },
     ],
-    view: 'chase', look: { az: 0, el: 0.1, dist: 70 },
+    view: 'chase', look: { az: -0.2, el: 0.1, dist: 64 },   // the crew's shot there (crew-shots.js, AHEAD)
     say: 'In orbit, the Ring 25 km ahead',
   },
   {
@@ -122,19 +122,36 @@ export const CARDS = [
     view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,
     say: 'Long final to 17C. Your controls: fly through the gates',
   },
+  {
+    scene: SCENE.range, name: 'Into the mountains', where: '200 m up, 200 m/s', part: 'away',
+    text: 'Up a river to its gorge, over a lake, past a glacier and through a pass between two peaks. As low as you dare: the guard sees to the rock.',
+    press: [
+      { key: 'S D', touch: 'the stick', does: 'follow the water up', hands: { pitch: 0.5, roll: 0.5 } },
+      { key: '= −', touch: 'THR', does: 'the power', hands: { throttle: 1 } },
+      { key: '`', touch: 'TV', does: 'stop, and hang on the thrust', cmd: 'tv' },
+    ],
+    view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
+    say: 'The mouth of the valley, the mountains ahead. Your controls',
+  },
+  {
+    scene: SCENE.gulf, name: 'Over the Gulf', where: '50 m up, 200 m/s', part: 'away',
+    text: 'An oil platform with a deck to land on, and open sea all round it. Or send the great wave: a hundred and eleven metres of water, two minutes out.',
+    press: [
+      { key: 'Shift-T', touch: 'WAVE', does: 'the great wave; again: gone', cmd: 'wave' },
+      { key: '`', touch: 'TV', does: 'stop, and hang on the thrust', cmd: 'tv' },
+      { key: 'G', touch: 'GEAR', does: 'wheels down, to land on it', cmd: 'gear' },
+    ],
+    view: 'chase', look: { az: 0, el: 0.13, dist: 58 }, homeward: true,
+    say: 'Fifty metres over the Gulf, the platform ahead. Your controls',
+  },
 ];
 
-// The start points with no card of their own: a challenge's (challenges.js), reached from there or by ?scene=; and the Gulf, until the menu has room.
+// The start points with no card of their own: a challenge's (challenges.js), reached from there or by ?scene=.
 export const OFF_MENU = [
   {
     scene: SCENE.glide, name: 'The tank dry', where: '12 km from 17C, 2.7 km up',
     view: 'chase', look: { az: 0, el: 0.37, dist: 62 }, homeward: true,   // high enough to see the runway over the fins, all the way down
     say: 'Gliding, 12 km from 17C, and nothing in the tank. Your controls',
-  },
-  {
-    scene: SCENE.gulf, name: 'Over the Gulf', where: '50 m up, 200 m/s',
-    view: 'chase', look: { az: 0, el: 0.13, dist: 58 }, homeward: true,
-    say: 'Fifty metres over the Gulf, the platform ahead. Your controls',
   },
 ];
 

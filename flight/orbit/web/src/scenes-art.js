@@ -577,6 +577,47 @@ export const ART = {
     pool(shot, [0, 0.1, 0], 28);
   },
 
+  // the mouth of a valley in the morning: one wall behind another, paler and paler, the Sun on what faces it, and a river to follow in
+  range(g, w, h) {
+    const horizon = h * 0.6, any = chance(11), way = w * 0.47;
+    sky(g, w, h, [[0, '#2f5f9e'], [0.6, '#9cbbd6'], [1, '#f6e3c4']], horizon);
+    sunAt(g, w * 0.86, h * 0.16, h, 0.55, '255,238,206');
+    for (let layer = 0; layer < 6; layer++) {
+      const near = layer / 5, foot = horizon + h * (0.02 + 0.5 * near ** 1.5), tall = h * (0.2 + 0.5 * near), gap = w * (0.05 + 0.2 * near ** 0.8), rows = 72, line = [];
+      let rough = 0;
+      for (let i = 0; i <= rows; i++) {
+        const x = (i / rows) * w, off = Math.max(0, Math.abs(x - way) - gap * 0.5) / (w * 0.5);
+        rough = 0.62 * rough + (any() - 0.5) * 0.5;
+        line.push([x, foot - tall * Math.min(1, 1.5 * off ** 0.62) * (0.8 + 0.42 * rough)]);
+      }
+      const rock = mix([168, 190, 212], [40, 46, 50], near ** 0.75), lit = mix([236, 226, 214], [206, 168, 122], near ** 0.7);
+      for (let i = 0; i < rows; i++) {   // each face by how it is turned to the Sun
+        const [x0, y0] = line[i], [x1, y1] = line[i + 1], k = Math.max(0, Math.min(1, 0.36 + ((y1 - y0) / (x1 - x0)) * 0.42)), snow = Math.max(0, 1 - near * 1.2) * Math.max(0, (foot - y0) / tall - 0.55) * 1.6;
+        g.fillStyle = css(mix(mix(rock, lit, k * 0.8), [250, 250, 252], Math.min(0.8, snow)));
+        g.beginPath(); g.moveTo(x0 - 0.5, y0); g.lineTo(x1 + 0.5, y1); g.lineTo(x1 + 0.5, h); g.lineTo(x0 - 0.5, h); g.closePath(); g.fill();
+      }
+      const deep = mix(rock, lit, 0.16), body = g.createLinearGradient(0, foot - tall * 0.86, 0, foot - tall * 0.12);   // and its own colour farther down, where the faces run together
+      body.addColorStop(0, css(deep, 0)); body.addColorStop(1, css(deep));
+      g.fillStyle = body; g.beginPath(); g.moveTo(0, h);
+      for (const [x, y] of line) g.lineTo(x, Math.min(h, y + tall * 0.07));
+      g.lineTo(w, h); g.closePath(); g.fill();
+      const fog = g.createLinearGradient(0, foot - tall * 0.5, 0, foot + h * 0.06);   // the night's mist, still in the bottom of it
+      fog.addColorStop(0, 'rgba(226,226,224,0)'); fog.addColorStop(1, `rgba(232,226,214,${0.5 * (1 - near)})`);
+      g.fillStyle = fog; g.fillRect(0, foot - tall * 0.5, w, h);
+    }
+    const river = g.createLinearGradient(0, horizon, 0, h);
+    river.addColorStop(0, 'rgba(250,238,214,0.95)'); river.addColorStop(1, 'rgba(150,182,200,0.9)');
+    g.fillStyle = river; g.beginPath();
+    const bank = (t, side) => [way + w * (0.16 * Math.sin(t * 5.2) * t + side * (0.003 + 0.07 * t ** 1.8)), horizon + (h - horizon) * (0.1 + 0.95 * t)];
+    for (let i = 0; i <= 20; i++) { const q = bank(i / 20, -1); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+    for (let i = 20; i >= 0; i--) g.lineTo(...bank(i / 20, 1));
+    g.closePath(); g.fill();
+    const shot = new Shot(g, w, h, { eye: [0, 20, 72], at: [0, 0, 0], fov: 32, shift: [0.12, 0.08], sun: [0.8, 0.42, 0.1], light: [255, 232, 200], dark: [70, 84, 108] });
+    const put = craft(shot, [2, 4, 0], pose(-14, 2, 34));
+    plume(shot, put, 20, { strength: 0.8 });
+    shot.paint();
+  },
+
   // no flame: the runway a long way down, and one try
   gulf(g, w, h) {   // low over a sea in late light, its rows of waves going by, and the Sun's road on it
     const shot = new Shot(g, w, h, { eye: [0, 22, 74], at: [4, 21, 0], fov: 34, sun: [0.55, 0.34, -0.76], light: [255, 226, 176], dark: [36, 48, 70] }), horizon = h * 0.44, sun = w * 0.72;
@@ -700,7 +741,7 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55 };
+const FOCUS = { range: 0.5, runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55 };
 const WIDE = 15 / 7;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.

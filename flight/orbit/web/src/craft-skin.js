@@ -183,9 +183,9 @@ const PAINT = /* glsl */ `
       paint *= mix(shade, 1.02, far);
       seen = max(line(near(q.y, t), 0.0045, px.y), line(near(xo, t), 0.0045, px.x));
       rough = clamp(rough + (h - 0.5) * 0.22 * (1.0 - far), 0.0, 1.0);
-      // pale streaks where the air has scoured them, back from the nose and the edges
-      float scour = noise(vec2(q.x * 0.22, q.y * 1.9)) * noise(vec2(q.x * 0.9 + 4.0, q.y * 6.0));
-      paint += vec3(0.055, 0.052, 0.048) * scour;
+      // paler where the air has scoured them, back from the nose and the edges: broad and faint, for fine and strong, under a low Sun, it was the grain of a plank
+      float scour = noise(vec2(q.x * 0.16, q.y * 0.9)) * noise(vec2(q.x * 0.5 + 4.0, q.y * 2.3));
+      paint += vec3(0.021, 0.02, 0.0195) * scour;
     #endif
     paint *= 1.0 - 0.75 * seen;
     relief = -0.007 * seen;

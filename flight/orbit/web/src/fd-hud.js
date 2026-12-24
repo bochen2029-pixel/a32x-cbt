@@ -32,6 +32,11 @@ export const FD_MODE_WORDS = {
   off: 'Flight director: off',
 };
 
+// Whether what the craft does is a stunt: on its side or its back, straight up, or diving, low enough to be one. Nobody wants to be
+// told the way home upside down, nor a box drawn over the craft. (A climb to orbit is steep and an entry flies nose high: neither is one.)
+export const stunt = (s) => s.alt < 15000 && !(s.onGround > 0.5) && (Math.abs(s.roll) > 70 || s.pitch > 75 || s.pitch < -35);
+export const CALM_S = 8;   // s of quiet flying before the director is back
+
 // Whether the director's cues are drawn: its readouts valid, and by the mode, who flies.
 export function fdShown(s, mode) {
   if (!(s.fdValid > 0.5) || mode === 'off') return false;

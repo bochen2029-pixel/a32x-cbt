@@ -16,7 +16,7 @@ a simulation of any real vehicle and is fit for nothing but a look.
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
 nothing. It opens on a title with three ways in: **watch it flown** (0: the tour), **take the controls**
 (Space: the line at the top left then says what to do next, a step at a time, until you are flying), or
-**start somewhere else** (`\`, START AT: ten places, from the runway to the Ring and home). Add
+**start somewhere else** (`\`, START AT: twelve places, the runway, the Ring, the mountains and the sea). Add
 `?scene=hover` to the address to begin at one of them ("Start points", below), `?at=775` for any number of
 seconds into the crew's flight, or `?bare` to go without the title.
 
@@ -41,6 +41,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
 | Shift-C | | the autoland (AUTOLAND): down into the open Ring, by a way it solves as it flies; it opens the Ring if the craft is far enough; again on the way in, another pad; again on the final, wave off |
 | 7 | | on the deck: the crew takes off, out of the Ring to the hold point (TAKE OFF) |
+| Shift-T | | over the Gulf: the great wave is let go, two minutes from the platform (WAVE); again: gone |
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
 | V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad), from the ground (someone by the runway, or under the path where the boom will come down), and by the Ring and in it from the craft's own wing |
@@ -49,7 +50,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
+| \\ | | START AT: twelve places to begin; then its key, a click, or the arrows and Enter; C there: the challenges |
 | [ | | the last landing or docking again, from outside (REPLAY) |
 | ] | | the view alone: every panel put away, and the gates drawn in the air (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
@@ -144,7 +145,7 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
 | `range` | in the mouth of the Range's broad valley, 200 m over its river, flying in at 200 m/s, half a tank; mid-morning there | you | up the valley, and through |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
-| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; no card of its own yet ("The Gulf", below) |
+| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; Shift-T sends the great wave ("The Gulf", below) |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -1662,14 +1663,14 @@ For a browser that asks for less motion it keeps still, and cuts.
 **The crew's shots** (`web/src/crew-shots.js`). Square on behind the craft is what one flies by, and a dull place to watch from. So
 while a crew flies, up or home, and nobody has touched the view, the chase camera goes with the flight: low by the wing on the
 runway, toward the Sun; round behind as the craft turns east into the light; off its shoulder as the horizon falls away and
-bends; and square behind it again in orbit, where the Ring is dead ahead. It is a function of the readouts, so the same
+bends; and in orbit nearly behind it again, so far to one side that the Ring, dead ahead, stands beside it. It is a function of the readouts, so the same
 moment has the same picture, and never goes round faster than 7½° a second of the crew's own climb.
 
 **The field round the start** (`web/src/airfield-view.js`, its layout in `airfield-plan.js`), over flight/web's drawing of KDFW: the
 overrun the craft waits on, 122 m of it, with its chevrons, and the approach's lights let into it; grass that stands up before a
 low eye, blades lit through when the Sun is behind them; boards with the thousands of feet left; concrete that is damp in the
 morning and gives back the sky at a glance and, dark, the craft; and the ground mist of a cold clear dawn, hung on rings round
-the eye so that the craft stands in it and not behind it, thickest at sunrise and gone by the time the Sun is 11° up. The tier says how much (`field` in `quality.js`); low has the overrun, the boards and a thinner mist.
+the eye so that the craft stands in it and not behind it, thickest at sunrise and gone by the time the Sun is 11° up. The tier says how much (`field` in `quality.js`); low has the overrun and the boards.
 
 **One light.** Near things in the air, the craft and the field, are lit from the globe's own tables: the Sun reddened and dimmed by
 the air it came through, the sky, what the ground gives back, at the exposure the globe is seen by. They had a Sun of the page's own,
@@ -1683,6 +1684,11 @@ a touch screen the buttons stay, for a thumb would press what it cannot see.
 
 **High cloud** seen from under it or beside it (`earth-cloud.js`, `highAt`) has its fibres, combed out along the wind and thinning away at their
 ends. Without them the sky over the runway had one smooth white pebble in it.
+
+**What it costs**, 960 × 540 in software (SwiftShader, four cores: it compares, it does not say how fast a card is), the median of 25 frames at low and of
+7 at medium, against the page as it was before all this and at the same hour: at low 114 → 100 ms standing on the runway, 138 → 136 on
+the roll, 118 → 118 a minute up; at medium 433 → 584, 458 → 552 and 540 → 586, which is the field's grass and mist. The hour itself is not free: with the Sun low the
+globe's shader has the towns' lamps to work out as well, in the old page as in this, and against the old one at one in the afternoon low is 98 → 100, 118 → 142 and 95 → 120.
 
 **To judge it by**: `tools/film.mjs` puts thirty frames of the whole journey on one sheet, each as somebody who touches nothing sees it,
 with how its brightness is spread, and before beside after; `tools/reel.mjs` shows the page as it moves, on a clock of its own, so
@@ -1847,7 +1853,8 @@ plate about two gratings, 17.6 m each side of the middle, where the drive's jets
 there is air for it; the grating they struck glows, and steams, and is dark again in a minute and a half. The craft is lit by the four floods it stands
 under, with their highlights, and the Sun reaches it only where it gets in over the walls. Eight seconds after the drive stops the pad's crew of nine go in, each to a
 place of their own about the craft, with a power cart, a tanker and a bus, which steer round their corners and draw up where they hide nothing of the craft from the autoland's eye; all are there within 61 s, and clear within 32 when the drive is lit
-again. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
+again. They are the promenade's people (`folk-shape.js`) in bright coats, helmets, goggles and gloves, and by day their shadows are fine enough to be theirs when the eye is on
+foot among them. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
 
 **The roofed Ring's deck** is the same place in a vacuum: no water, no spray, no haze in the lamps. Its side walls go on up to the rim as bays of
 lit floors between tall fins, and at each end the bulkhead, 300 m tall and a kilometre wide, is made as a great window: ribs that rise from the deck and part near
@@ -2026,8 +2033,12 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
   the walls and the Earth, worked out ray by ray, and the bank from a picture of it turned over about the water. The
   water is part of a cylinder, not a plane, so each thing is turned over about the water straight below it, which keeps
   its foot at its reflection's foot all along a canal.
-- **People** (`ground-folk.js`, `ground-life.js`). They walk the ways at their own pace, some two by two, sit on the
-  benches; birds wheel over the water; boats go up and down it. Who is where follows from the plan, seeds and the flight's
+- **People** (`folk-shape.js`, `ground-folk.js`, `ground-life.js`). One shape for everybody, on the flight deck too: a body lofted from
+  outlines, each limb one skin over its joint, a brow, a nose and a mouth, and on them a face painted by the shader; clothes that hang in
+  folds; a shirt, a dress, a jacket, for some a pack and for some a bun; skin, hair and cloth by a number of each one's own. Whoever is near
+  is drawn whole, 2,476 to 2,890 triangles, within 11 m at medium, 20 at high and 34 at ultra; the rest are of 942 to 1,484. They walk the
+  ways at their own pace, some two by two, and the foot that bears stays where it was put down; they stand in twos and threes and talk; they sit on
+  the benches; birds wheel over the water; boats go up and down it. Who is where follows from the plan, seeds and the flight's
   clock, so the same moment has the same people in it. The walker has a shadow too.
 - **What is solid** (`ground-solid.js`) is told to the walk's core from the same decisions the meshes are built from: 27,217
   things round the wheel, at most 54 to a tile of 32 m by 31 (the core holds 96).

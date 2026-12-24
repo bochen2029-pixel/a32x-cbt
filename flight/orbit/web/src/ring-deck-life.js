@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { BUILT_FRAGMENT, Shapes, TONE } from './ring-deck-built.js';
 import { halfSpan, lowY, topY } from './craft-shape.js';
+import { DYE, KINDS, POSE, person as someone, phaseAt } from './folk-shape.js';
 import { SIZE } from './ring-deck-crew.js';
 import { DECK_ANGLE, MAST, MASTS, PADS, RF, SISTERS, SOCKS, STANDS, inRing } from './ring-deck-plan.js';
 
@@ -25,45 +26,26 @@ class Own extends Shapes {
   geometry() { const g = super.geometry(new THREE.InstancedBufferGeometry()); g.setAttribute('aLimb', new THREE.Float32BufferAttribute(this.limb, 1)); return g; }
 }
 
-// A person, 1.78 m tall: boots, trousers, a coat with two bright bands, gloves, a helmet with its visor. Parts: 1, 2 the legs, 3, 4 the arms (the shader swings them); 0 the rest.
+// One of the crew: folk-shape.js's, in a coat with bright bands, a helmet, goggles and gloves, put into these axes and made of what the rest of the
+// deck is made of. The limb a corner goes with is the shape's own bone, over PERSON, by which the shader knows a person from a truck.
+const PERSON = 10;
 function person(tier) {
-  const G = new Own(), n = tier > 1 ? 10 : tier ? 7 : 5, COAT = [1, 1, 1];
-  const coat = () => G.ink('cloth', COAT, 0.97), dark = () => G.ink('cloth', [0.05, 0.055, 0.065], 0.2), band = () => G.ink('light', [0.62, 0.62, 0.55], 0.3);
-  for (const [k, y] of [[1, 0.1], [2, -0.1]]) {
-    G.part = k;
-    dark().tube([[0, y, 0.93, 0.092], [0.01, y, 0.72, 0.086], [0.015, y, 0.5, 0.066], [0.0, y, 0.3, 0.063], [-0.01, y, 0.12, 0.052]], n);
-    G.ink('rubber', TONE.dark).box(-0.09, 0.2, y - 0.052, y + 0.052, 0, 0.12);
-    if (tier) band().tube([[0.0, y, 0.36, 0.068], [0.0, y, 0.31, 0.067]], n);
+  const G = new Own(), COAT = [1, 1, 1], { kit, bones, dyes } = someone(KINDS.crew, tier > 1 ? 1 : tier ? 0.62 : 0.42);
+  const made = {
+    [DYE.top]: ['cloth', COAT, 0.97], [DYE.legs]: ['cloth', [0.05, 0.055, 0.065], 0.2], [DYE.shoes]: ['rubber', TONE.dark], [DYE.glove]: ['rubber', TONE.dark], [DYE.band]: ['light', [0.62, 0.62, 0.55], 0.3],
+    [DYE.helmet]: ['paint', COAT, 0.93], [DYE.glass]: ['glass', [0.02, 0.022, 0.026], 0.1], [DYE.lamp]: ['light', [3.2, 3.0, 2.6], 0.3], [DYE.wand]: ['light', [9, 2.6, 0.35], 0.9],
+    [DYE.skin]: ['cloth', [0.4, 0.245, 0.17], 0.6], [DYE.hair]: ['cloth', [0.03, 0.02, 0.015], 0.6],
+  };
+  made[DYE.face] = made[DYE.ear] = made[DYE.skin];
+  for (let i = 0; i < kit.nv; i++) {
+    const p = i * 3, q = i * 4;
+    G.ink(...made[dyes[i]]);
+    G.part = PERSON + bones[i];
+    G.vertex([kit.pos[p], -kit.pos[p + 2], kit.pos[p + 1]], [kit.nor[q] / 127, -kit.nor[q + 2] / 127, kit.nor[q + 1] / 127], kit.uv[i * 2], kit.uv[i * 2 + 1]);
+    G.kind[q + 3] = dyes[i] === DYE.band || dyes[i] === DYE.lamp || dyes[i] === DYE.wand ? 0 : 1 - kit.look[q + 1] / 255;   // how much of the sky it does not see
   }
   G.part = 0;
-  coat();
-  // the body, broader than deep: a turned shape pressed flat
-  const rows = [[0.88, 0.17, 0.115], [0.98, 0.178, 0.12], [1.12, 0.17, 0.118], [1.28, 0.195, 0.13], [1.4, 0.205, 0.125], [1.47, 0.16, 0.1], [1.52, 0.075, 0.07]], sides = tier > 1 ? 14 : tier ? 10 : 6;
-  const ring = (z, a, b, i) => { const row = []; for (let k = 0; k <= sides; k++) { const t = (k / sides) * TAU, c = Math.cos(t), s = Math.sin(t), l = Math.hypot(c / b, s / a) || 1; row.push(G.vertex([b * c, a * s, z], [c / b / l, s / a / l, i === rows.length - 1 ? 0.6 : 0], (k / sides) * 1.1, z)); } return row; };
-  const join = (R) => { for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < sides; k++) { const a = R[i][k], b = R[i][k + 1], c = R[i + 1][k], d = R[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); } };
-  join(rows.map(([z, a, b], i) => ring(z, a, b, i)));
-  if (tier) { band(); join([[1.08, 0.176, 0.124], [1.14, 0.176, 0.124]].map(([z, a, b], i) => ring(z, a, b, i))); join([[1.24, 0.197, 0.136], [1.29, 0.202, 0.137]].map(([z, a, b], i) => ring(z, a, b, i))); }
-  // arms, hung a little out; gloves; the wands are lit only in the hands that hold them
-  for (const [k, y] of [[3, 0.235], [4, -0.235]]) {
-    const g = Math.sign(y);
-    G.part = k;
-    coat().tube([[0, y - 0.03 * g, 1.44, 0.062], [0, y, 1.38, 0.064], [0.0, y + 0.03 * g, 1.14, 0.05], [0.03, y + 0.035 * g, 0.92, 0.04]], n);
-    G.ink('rubber', TONE.dark).tube([[0.03, y + 0.035 * g, 0.93, 0.045], [0.045, y + 0.035 * g, 0.8, 0.042]], n, true);
-    G.part = k + 2;                                                       // 5, 6: a wand in the hand
-    G.ink('light', [9, 2.6, 0.35], 0.9).tube([[0.05, y + 0.035 * g, 0.82, 0.022], [0.09, y + 0.035 * g, 0.34, 0.019]], 6, true);
-  }
-  G.part = 0;
-  // the helmet: a shell, a dark visor, a lamp on its brow
-  const hc = 1.645, hr = 0.142;
-  G.ink('paint', COAT, 0.93);
-  const HN = tier > 1 ? 8 : 5, shell = Array.from({ length: HN + 1 }, (_, i) => { const a = -1.15 + (i / HN) * (Math.PI / 2 + 1.15); return [hr * Math.cos(a), hc + hr * 1.08 * Math.sin(a)]; });
-  G.turned(0, 0, shell, sides);
-  if (tier) {
-    G.ink('glass', [0.02, 0.022, 0.026], 0.1);
-    const v = 6, R2 = []; for (const z of [1.585, 1.64, 1.69]) { const row = [], rr = Math.sqrt(Math.max(0, hr * hr - ((z - hc) / 1.08) ** 2)) + 0.007; for (let k = 0; k <= v; k++) { const t = -1.05 + (2.1 * k) / v; row.push(G.vertex([rr * Math.cos(t), rr * Math.sin(t), z], [Math.cos(t), Math.sin(t), 0], k, z)); } R2.push(row); }
-    for (let i = 0; i < 2; i++) for (let k = 0; k < v; k++) { const a = R2[i][k], b = R2[i][k + 1], c = R2[i + 1][k], d = R2[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); }
-    G.ink('light', [3.2, 3.0, 2.6], 0.3).box(0.128, 0.15, -0.018, 0.018, 1.71, 1.735);
-  }
+  for (let i = 0; i < kit.ni; i++) G.idx.push(kit.idx[i]);
   return G;
 }
 
@@ -234,36 +216,25 @@ const MOVE_HEAD = /* glsl */ `
   attribute float aLimb;
   attribute vec3 aPlace;       // its foot, in the Ring's frame, m
   attribute vec4 aWay;         // the sine and cosine of its angle round the Ring, and of its turn from spinward toward the axis (worked out on the page: a card's own are loose at 5 km)
-  attribute vec4 aGait;        // how far the legs swing, rad; where in the stride; what the arms do; how large
+  attribute vec4 aGait;        // how fast they go, m/s; where in the stride, rad; what the arms do; how large. Cloth: its own number in the second, 6 in the third
   attribute vec3 aCoat;
   uniform float uTime;
   uniform float uAirborne;     // 1 where there is air to stand a wind sock
 `;
 const MOVE = /* glsl */ `
-  vec3 bend(vec3 p, float at, float a) { float c = cos(a), s = sin(a); p.z -= at; return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s + at); }
+  ${POSE}
   void moved(out vec3 p, out vec3 n) {
     p = position; n = normal;
     if (aGait.z > 5.5) {                                                                         // cloth: along x from its hoop, lifted as far as the air will
       float u = p.x / 2.9, wind = uAirborne * (0.78 + 0.14 * sin(uTime * 0.7 + aGait.y) + 0.06 * sin(uTime * 2.3 + aGait.y)), droop = mix(1.5, 0.16, wind) + 0.12 * wind * sin(u * 5.0 - uTime * 5.0 + aGait.y);
       p = vec3(p.x * cos(droop), p.y * mix(0.35, 1.0, wind) + 0.12 * wind * u * sin(u * 6.0 - uTime * 6.3), p.z * mix(0.5, 1.0, wind) * cos(droop) - p.x * sin(droop));
       n = normalize(vec3(n.x * cos(droop) + n.z * sin(droop), n.y, n.z * cos(droop)));
-    } else if (aLimb > 0.5) {
-      float w = aGait.x, ph = aGait.y, left = mod(aLimb, 2.0) > 0.5 ? 1.0 : -1.0, a = 0.0;
-      if (aLimb < 2.5) {
-        float sw = sin(ph) * left, knee = w * max(0.0, 0.25 - cos(ph) * left) * 1.3;
-        if (p.z < 0.5) { p = bend(p, 0.5, -knee); n = bend(n + vec3(0.0, 0.0, 0.5), 0.5, -knee) - vec3(0.0, 0.0, 0.5); n = normalize(n); }
-        a = w * sw;
-        p = bend(p, 0.93, a); n = normalize(bend(n, 0.0, a));
-      } else {
-        bool wands = aGait.z > 0.5 && aGait.z < 1.5;
-        if (aLimb > 4.5 && !wands) { p = vec3(0.0, 0.0, 1.2); }                                    // no wands in these hands
-        a = -w * 0.8 * sin(ph) * left;
-        if (wands) a = 2.35 + 0.42 * sin(uTime * 2.6) * 1.0;                                      // both raised, beckoning
-        else if (aGait.z > 1.5 && aGait.z < 2.5) a = 1.15 + 0.1 * sin(uTime * 1.7 + ph + left);      // hands at work before the chest
-        p = bend(p, 1.42, -a); n = normalize(bend(n, 0.0, -a));
-      }
+    } else if (aLimb > ${f(PERSON - 0.5)}) {                                                          // a person, posed in their shape's own axes
+      vec3 q = vec3(p.x, p.z, -p.y), m = vec3(n.x, n.z, -n.y);
+      pose(q, m, aLimb - ${f(PERSON)}, aGait.y, aGait.x, aGait.z, uTime, 0.0);
+      p = vec3(q.x, -q.z, q.y);
+      n = vec3(m.x, -m.z, m.y);
     }
-    if (aGait.z < 5.5) p.z += abs(sin(aGait.y)) * aGait.x * 0.045;
     p *= aGait.w;
   }
   void onDeck(vec3 p, vec3 n, out vec3 at, out vec3 way) {
@@ -286,6 +257,7 @@ const LIFE_VERTEX = /* glsl */ `
     vKind = aKind.xyz;
     vTint = aTint;
     if (aTint.a > 0.9 && aTint.r > 0.99) vTint = vec4(aTint.a > 0.95 ? aCoat : mix(aCoat, vec3(0.7), 0.55), 0.1);      // a person's coat, and their helmet
+    vTint.rgb *= 1.0 - aKind.w;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
   }
 `;
@@ -363,8 +335,8 @@ export class Life {
     };
     people.forEach((q, i) => {
       if (Math.hypot(q.s - eye.s, q.c - eye.c, eye.h) > near) return;
-      const seed = q.seed ?? (i * 0.377) % 1, stride = q.go > 0 ? 0.46 : 0, arms = q.what === 'wands' && q.there !== 0 ? 1 : q.there && (q.what === 'hands' || q.what === 'hose' || q.what === 'chock') ? 2 : 0;
-      this.put('people', q.s, q.c, 0, q.turn, [stride, stride ? (q.go * t * TAU) / 1.5 + seed * 9 : seed * 6, arms, 0.95 + 0.1 * seed], COATS[Math.floor(seed * 97) % COATS.length]);
+      const seed = q.seed ?? (i * 0.377) % 1, size = 0.95 + 0.1 * seed, arms = q.what === 'wands' && q.there !== 0 ? 1 : q.there && (q.what === 'hands' || q.what === 'hose' || q.what === 'chock') ? 2 : q.go > 0 || seed > 0.45 ? 0 : 0.5 + 0.9 * seed;
+      this.put('people', q.s, q.c, 0, q.turn, [q.go, (q.go > 0 ? phaseAt(q.go * t, q.go, size) : 0) + seed * 9, arms, size], COATS[Math.floor(seed * 97) % COATS.length]);
       if (Math.hypot(q.s - eye.s, q.c - eye.c, eye.h) < 120) D.put(q.s, q.c, q.turn, 0.8, 0.3, 0.3, 0.5, 1);
       thrown(q.s, q.c, 1.72, 0.17);
     });

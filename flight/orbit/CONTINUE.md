@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 22:12 UTC.*
+*2026-12-24, 22:56 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
 design and the briefs in `handoff/` (THE_GAME first; BOOM, DEEP_AIR, FREE_HANDS, MOUNTAINS, OCEAN) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
@@ -30,19 +30,23 @@ asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, a
 **Released at 21:33** (`orbit-sketch` 89c49e1; the page is version 1798148026-1c53; its zip is made): solid towers and the guard over them, the sunrise title, playtest's and the audit's mends. Native 440 of 440, page files 94 of 96 (the two known). 984 attack flights, one
 wreck (`attack land 90035`, thrust vectoring on a landing; free hands' mends close it). Before it, at 20:25, the guard's landings (bd0f5b3).
 
-**A zip for the owner's own Unreal project was sent at 21:29 and again at 21:38** (`Spaceplane-for-Unreal.zip` in the scratchpad: the game, the craft as .glb, the boom's film, all of the source, START_HERE.md, a paragraph to paste; made by hand from integration/wip 3b2e231).
-What that project is stays out of this repository. The unreal lane's own package replaces it when it comes, with the paint, the new boom and its sounds.
+**The guest's package, second edition, was sent at 22:51** (`Spaceplane-for-Unreal-2.zip`, 68 MB, in the scratchpad; its folder is `pack/Spaceplane for Unreal 2`), with a reply to paste. It answers what the agent there asked for at 22:27: (1) the airport as files of its own
+(`unreal/tools/airport.mjs`); (2) the boom as 18 WAV files, 12 tables and `timeline.json` (`unreal/tools/boom-export.mjs`, on branch `wip/boom-export` until sonic-boom hands over, for it reads that lane's new modules), with a film; (3) the craft with its paint (unreal's `tools/craft/make.mjs`
+at 0b483af: 204 s here). And the newest core: the one in the first package was wrecked falling from 300 km at full power, and could miss a sharp ridge. That agent built `core/` with Visual Studio's compiler with no line changed, flies ten thousand dives over real terrain, and will send a list of what its compiler
+forces. What is not to be counted against the guard, as told to it: a tank that is or runs empty (under 15 s of thrust it plans a glide), and hopeless at the first step; apart: wheels down (sea and slopes count as a place to land), and what the core was never told of.
+What that project is stays out of this repository.
 
-**In hand, on `integration/wip`, worked on in the worktree `<scratchpad>/sky`, branch `skyline`** (pushed as `skyline:integration/wip`; the main checkout stands on `rel`, what is released): on top of the release are merged the autoland called out of hand (b6d5657), the Unreal plugin
-(bf1fd2d), free hands whole (0e8878f), **the Range** (75aa94a, plain), **the Gulf with the great wave and the platform** (c94880b), playtest's closing list (2af028e), and ring-air's mend of crews held for ever off the hub's port (its patch; the deep air itself is not in).
-Head 55c9172; **the round on it runs since 22:10** (`sky-round.log`, `sky-round/`). 839 attack flights of eight kinds with free hands on be26867 (`FREE=1` in the environment of `attack.cpp`, `city.cpp`): none crashed.
+**In hand: 7fa5414, the release candidate** (`integration/wip`; branch `next` in the main checkout `/home/user/a32x-cbt`, the same in the worktree `<scratchpad>/sky`, where it is built). On top of the release: free hands whole, **the Range**, **the Gulf with the great wave and the platform**, playtest's list, look's last handover (people), crews no
+longer held at the hub, the towers of the downtowns drawn from outside (they were inside out), a wreck that lies where it struck, the guard seeing a wave that comes to a craft hanging still (`comesUp`: by the clock, not by the way) and falls from space; the flight director out of the way of a stunt; START AT's cards for the Range and the Gulf (keys `-`, `=`), Shift-T or WAVE for the great wave.
+**Its gate runs on three machines since 22:55:** all of ctest here (`next-round/ctest.log`; 139 of its core parts were green on 07bcff2), half of the page files each with audit and playtest, who report. The page was started and looked at: title, Range. Green but for `earth-half` and `ring-far`: release it (Next, 1).
 
 **Three rules paid for today.** (1) Merge the commit a lane has reported, never its branch's head: it goes on working there. (2) Before a push to `integration/wip`: build whole (`round2.sh <orbit> <folder> 2 build`), then **start the page and look**: `probe.cjs "q=low" x.png`, and each new place (`&scene=range`, `&scene=gulf`), with
 `look-page.html` copied from `build-web/index.html`. `why.cjs <page> [query]` prints what it says while it fails. Three times today everybody pulled a head that did not build or did not start. (3) Nothing heavy beside a round.
 
-**Waiting to be merged, in this order:** ring-air's deep air when it is handed over; sonic-boom when handed over; then sound 9969ece (it has pieces of both in it); autoland's live way; autoland-display; the game lane's first handover (nerve, four jobs); the mountains' second coat; speed.
+**Waiting to be merged, in this order:** the game lane's first handover (nerve, four jobs, the log; it is done and its gate runs; sound df8576c has nerve by ear and goes with it); sonic-boom (d0ad878 seen on film: the disc, the punch through it, the rings; its handover is asked for); ring-air's deep air with autoland's live way, autoland-display a2a2562 and
+craft-fx 1e195ab (which has the deep air's function in it); the mountains' second coat; ocean's third (spray, the walls at Mach 1, a shore, for north Louisiana is under water); speed. look makes a kit of people that run and hold on (asked at 22:14).
 
-- To do before it is released: the round (`round2.sh`), the attacks with free hands and over the Range and the Gulf, contracts.test #5 (a card for start point 11 and 12: game's), the page's size (7.6 MB: the land sits in both cores), the README's numbers of the guard.
+- To do before it is released: the README's numbers of the guard; attacks over the Range and the Gulf (a host's hills: 9 flights, none lost, a step 1.8 ms on the mean and 59 at the most: mountains is to bound it); the page is 7.7 MB (the land sits in both cores).
 
 **Next**
 
@@ -127,6 +131,9 @@ them anew at their tops):
 17. (2026-12-24, 20:40) **Mountains: yes.** `handoff/MOUNTAINS.md`.
 18. (2026-12-24, 20:42) **A free hand: make the best game of it that you can; mountains, rivers, oceans, tidal waves, anything; be creative, go all out.** `handoff/THE_GAME.md` is what that comes to, `handoff/OCEAN.md` the sea and the wave. (Not Unreal here: they
    have the browser version's zip and take it to their Unreal project themselves; the package made for that, `CRAFT_PACKAGE.md`, is still to come, and they have been told that it is another thing than the zip they have.)
+
+19. (2026-12-24, 22:17) Keep going; the updated page when it is ready, and more screenshots.
+20. (2026-12-24, 22:27 and 22:36) For the guest's project: the airport, the boom and the paint as files, and one complete reply to paste (sent 22:51).
 
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.

@@ -6,9 +6,11 @@
 // TEST: a_turn_is_paid_back
 // TEST: the_wheels_brakes_and_steering
 // TEST: it_only_looks
+// TEST: a_wreck_lies_where_it_struck
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_craft.h"
+#include "../core/orbit_scene.h"
 #include "../core/internal.h"
 
 #include <cmath>
@@ -112,9 +114,32 @@ void itOnlyLooks() {
     CHECK(oc_hash() == read, "%08x read, %08x not", read, oc_hash());
 }
 
+// Flown into the ground on the way in, the craft stays where it struck as anybody standing there sees it: the ground carries it
+// round with it, and it does not slide away at the 390 m/s the Earth turns at there.
+void aWreckLies() {
+    oc_reset(LAT, LON, HDG);
+    oc_scene(OC_SCENE_FINAL);
+    oc_auto(OC_AUTO_OFF);
+    oc_controls(-0.4, 0, 0, 0, 0, 0, 0, 0, 0);
+    int k = 0;
+    while (oc_out()[OC_CRASHED] == 0 && k++ < 60 * 50) oc_step(1);
+    CHECK(oc_out()[OC_CRASHED] == 1, "it has not struck in a minute");
+    const int at[] = {OC_SITE_E, OC_SITE_N, OC_SITE_U, OC_QW, OC_QX, OC_QY, OC_QZ};
+    double was[7];
+    for (int i = 0; i < 7; ++i) was[i] = oc_out()[at[i]];
+    oc_step(120 * 50);
+    const double far = std::hypot(std::hypot(oc_out()[OC_SITE_E] - was[0], oc_out()[OC_SITE_N] - was[1]), oc_out()[OC_SITE_U] - was[2]);
+    double turned = 0;
+    for (int i = 3; i < 7; ++i) turned = std::fmax(turned, std::fabs(oc_out()[at[i]] - was[i]));
+    std::printf("  two minutes on: %.6f m from where it struck, turned by %.1e, at %.3f m/s\n", far, turned, oc_out()[OC_TAS]);
+    CHECK(far < 0.01, "%.1f m away after two minutes", far);
+    CHECK(turned < 1e-6, "turned by %g", turned);
+    CHECK(oc_out()[OC_TAS] < 0.01, "a wreck at %.1f m/s through the air", oc_out()[OC_TAS]);
+}
+
 struct Test { const char* name; void (*run)(); };
 const Test TESTS[] = {
-    {"a_full_stick_uses_all_there_is", aFullStick}, {"a_turn_is_paid_back", aTurnIsPaidBack}, {"the_wheels_brakes_and_steering", theWheels}, {"it_only_looks", itOnlyLooks},
+    {"a_full_stick_uses_all_there_is", aFullStick}, {"a_turn_is_paid_back", aTurnIsPaidBack}, {"the_wheels_brakes_and_steering", theWheels}, {"it_only_looks", itOnlyLooks}, {"a_wreck_lies_where_it_struck", aWreckLies},
 };
 
 }   // namespace

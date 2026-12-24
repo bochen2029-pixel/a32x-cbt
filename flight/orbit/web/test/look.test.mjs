@@ -11,11 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { boards, chevrons, pavement, within } from '../src/airfield-plan.js';
 import { morning } from '../src/airfield-math.js';
 import { AUTO, Core, START } from '../src/core.js';
-import { crewLook, landedLook, lookBetween } from '../src/crew-shots.js';
+import { AHEAD, crewLook, landedLook, lookBetween } from '../src/crew-shots.js';
 import { RE, add, cross, dot, inSight, scale, sub, unit } from '../src/frames.js';
 import { CORE, HOURS, hourOf, startOf } from '../src/hours.js';
 import { OPENING, REST, eased, lensBetween, openingPose, openingShare } from '../src/opening.js';
-import { SCENE } from '../src/scenes-cards.js';
+import { CARDS, SCENE } from '../src/scenes-cards.js';
 import { DEFAULT_EPOCH, parseDate } from '../src/sky-model.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -122,7 +122,7 @@ test('the mist is the morning\'s: there at sunrise, gone by ten and at night\'s 
   assert.ok(at(2, 0.9).damp > 0.9 && at(38, -0.2).damp < 0.2);
 });
 
-test('the crew\'s shots go round the craft slowly all the way up, over the ground, and end square behind it in orbit', { skip: why }, async () => {
+test('the crew\'s shots go round the craft slowly all the way up, over the ground, and end in orbit with the Ring beside it', { skip: why }, async () => {
   const core = new Core(await createRequire(import.meta.url)(built)());
   let s = core.reset(), was = null, most = 0;
   assert.equal(crewLook(s), null, 'while the brakes are on the opening has the picture');
@@ -135,7 +135,10 @@ test('the crew\'s shots go round the craft slowly all the way up, over the groun
   }
   assert.ok(most < 0.13, `${(most / D).toFixed(1)} degrees a second`);
   const end = crewLook(core.step(500));
-  assert.ok(Math.abs(end.az) < 0.02 && Math.abs(end.dist - 70) < 0.5, `in orbit ${JSON.stringify(end)}`);
+  // the Ring, 25 km ahead, is 22 degrees across: to one side of the middle of the picture by half of that, and whole in it
+  const across = (Math.atan(5000 / 25000) * 180) / Math.PI, aside = (Math.abs(end.az) * 180) / Math.PI;
+  assert.ok(aside > 0.8 * across && aside + across < 45 && end.dist < 80, `in orbit ${JSON.stringify(end)}, the Ring ${aside.toFixed(1)} degrees to the side`);
+  assert.deepEqual(CARDS.find((c) => c.scene === SCENE.orbit).look, AHEAD, 'and the start point in orbit is that shot');
   // nobody's but a crew's
   assert.equal(crewLook({ ...s, auto: AUTO.off }), null);
   assert.equal(crewLook({ ...s, auto: AUTO.dock }), null);

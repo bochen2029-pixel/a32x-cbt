@@ -50,7 +50,7 @@ export class Shade {
 
   // eye, ahead: the Ring's frame; sun: the unit way to it. up: the deck's there. reach: how high the Sun is over the deck. Draws the map.
   draw(renderer, eye, ahead, sun, up) {
-    const height = Math.max(0, eye.h), half = Math.min(820, 130 + height * 1.5);
+    const height = Math.max(0, eye.h), half = height < 20 ? 60 + 5 * height : Math.min(820, 130 + height * 1.5);   // on foot there, fine enough to have people's in it
     const lead = ahead.clone().addScaledVector(up, -ahead.dot(up));
     if (lead.lengthSq() > 1e-6) lead.normalize();
     this.at.copy(eye.foot).addScaledVector(lead, half * 0.62);

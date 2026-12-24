@@ -1,8 +1,8 @@
 // crew-shots.js — where the chase camera stands while a crew flies and nobody has touched the view. For a pilot it is behind
 // the craft, square on, because that is what one flies by; for somebody watching that is the dullest place there is. So it
 // goes with the flight: low by the wing on the runway, toward the Sun; round behind as the craft turns east into the light;
-// then ever further off its shoulder as the horizon falls away and bends; and square behind again in orbit, where what
-// matters is dead ahead. A function of the readouts and nothing else, so that the same moment has the same picture and
+// then ever further off its shoulder as the horizon falls away and bends; and in orbit nearly behind again, but so far to one
+// side that the Ring, dead ahead, stands beside the craft and not behind it. A function of the readouts and nothing else, so that the same moment has the same picture and
 // nothing jumps when time runs fast. Plain numbers; opening-view.js places the eye by them. MIT.
 
 import { AUTO, PH } from './core.js';
@@ -24,7 +24,7 @@ function byHeight(keys, alt) {
   return { az: a[1] + (b[1] - a[1]) * t, el: a[2] + (b[2] - a[2]) * t, dist: a[3] + (b[3] - a[3]) * t };
 }
 const toward = (a, b, k) => ({ az: a.az + (b.az - a.az) * k, el: a.el + (b.el - a.el) * k, dist: a.dist + (b.dist - a.dist) * k });
-const AHEAD = { az: 0, el: 0.1, dist: 70 };   // in orbit, with the Ring ahead
+export const AHEAD = { az: -0.2, el: 0.1, dist: 64 };   // in orbit, with the Ring ahead, 22 degrees across from 25 km: the craft at its left, the morning's Sun over its right
 
 /** The look round the craft while a crew flies, or null where the page's own does: s the flight's readouts. */
 export function crewLook(s) {

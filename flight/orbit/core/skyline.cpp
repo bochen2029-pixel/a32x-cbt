@@ -39,7 +39,7 @@ V3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
 double (*hostHeight)(double, double, void*) = nullptr;   // the ground by the host, if it has hills
 void* hostWho = nullptr;
 double hostMost = 0;
-bool ownEarth = true;                    // whether what lies on the Earth is this one's: the towers, the trees, the Gulf; not a host's (oc_begin)
+bool ownEarth = true;                    // whether what lies on the Earth is this one's: the towers, the trees, the mountains, the Gulf; not a host's (oc_begin)
 bool field = false;                      // whether the start point is 17C, whose own ground treetops() knows
 
 // The page's rand3 (web/src/earth-noise.js): a hash of whole numbers to 0..1.
@@ -129,6 +129,7 @@ void skylineReset(const Site& at) {
 }
 
 void skylineNone() { townCount = towerCount = 0; field = false; ownEarth = false; seaHere(false); }
+bool skylineOwn() { return ownEarth; }
 
 V3 inTown(int town, V3 place) {
     if (town < 0) return fromStart(place);
@@ -234,23 +235,27 @@ double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double be
     return std::fmin(least, high + dot(tail, plumb) - groundHeight(place + tail, t) + bells);
 }
 
+// On a host's Earth with no hills told of, all is flat: neither these mountains nor this sea is there.
 double groundHeight(V3 place, double t) {
+    if (!hostHeight && !ownEarth) return 0;
     if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : seaHeight(place, t);   // a trough lies under the sphere, and there are no mountains in the sea
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
-bool groundUneven(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within) || seaNear(place, within); }
+bool groundUneven(V3 place, double within) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaNear(place, within))); }
 double groundMost(V3 place, double within) {
-    if (hostHeight) return hostMost;
+    if (hostHeight || !ownEarth) return hostMost;
     return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? std::fmax(seaMost(), OC_RIG_DECK_M) : 0);
 }
-bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t); }
+bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t))); }
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
 double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? seaKeptAt(place, t) : groundHeight(place, t); }
 bool groundWater(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t); }
 
 double groundHighest(V3 from, V3 to, double t, double over) {
     if (hostHeight) return std::fmax(groundHeight((from + to) * 0.5, t), groundHeight(to, t));   // asked no oftener than it must be: a host's is a grid of its own
-    return std::fmax(rangeHighest(from, to, over), std::fmax(seaHeight((from + to) * 0.5, t), seaHeight(to, t)));
+    if (!ownEarth) return 0;
+    const auto water = [&](V3 p) { return seaThere(p) ? seaKeptAt(p, t) : 0.0; };   // the great wave as the guard has it (groundKept), for it is what stands in the way
+    return std::fmax(rangeHighest(from, to, over), std::fmax(water((from + to) * 0.5), water(to)));
 }
 
 // Round the field for as far as the page stands things up; on the field's own ground nothing stands (web/src/earth-standing.js, tractAt).
