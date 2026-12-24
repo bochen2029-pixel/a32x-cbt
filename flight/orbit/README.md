@@ -39,11 +39,11 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | Enter | | docked: go aboard the Ring and walk (WALK); on a pad of the open Ring, the drive off: down the ladder and out |
 | R | | the crew flies home to KDFW 17C (RETURN); again, skip the wait for a pass |
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
-| Shift-C | | the autoland (AUTOLAND): down a glide path into the open Ring, which it opens if the craft is far enough; again on the way in, another pad; again on the final, wave off |
+| Shift-C | | the autoland (AUTOLAND): down into the open Ring, by a way it solves as it flies; it opens the Ring if the craft is far enough; again on the way in, another pad; again on the final, wave off |
 | 7 | | on the deck: the crew takes off, out of the Ring to the hold point (TAKE OFF) |
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
-| V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad), from the ground (someone by the runway, or under the path where the boom will come down) |
+| V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad), from the ground (someone by the runway, or under the path where the boom will come down), and by the Ring and in it from the craft's own wing |
 | Shift-V | | after a landing by the glide path: the landing again, by five cameras (REPLAY, on the score) |
 | F | | the Moon through a telescope, and back |
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
