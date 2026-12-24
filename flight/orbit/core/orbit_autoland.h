@@ -15,13 +15,16 @@ extern "C" {
 /* The path, over the pad: heights of the centre of mass over the floor, and speeds along the path (chosen;
    RING_AIR_SPEC.md, 4.3). It is aimed at the hover's height over the pad's centre, OC_DECK_HOVER_M, so it is
    OC_DECK_HOVER_M + s tan(OC_AL_GLIDE_DEG) up at s metres of the floor's arc from the pad: the fix is 3,435 m out,
-   the decision point 763 m. The speeds are the schedule's there (autoland.cpp): on the way down it is slowed by a
-   thrust that leans back at a constant angle, so it eases faster as the weight comes on. */
+   the decision point 763 m. The autoland comes to the fix at OC_AL_FIX_FAST and flies from there as it has solved it
+   (oc_autoland_way), no more than near this line. A person flies the line (OC_AL_FD_*), and the way out follows it, by a schedule
+   (autoland.cpp) of which these are the speeds: slowed by a push that leans back at a constant angle, it eases faster as the weight
+   comes on. */
 #define OC_AL_GLIDE_DEG 3.0        /* the glide path's angle to the floor, an airliner's */
 #define OC_AL_FIX_M 200.0          /* m: the final approach fix's height */
 #define OC_AL_DECIDE_M 60.0        /* m: the decision point's */
-#define OC_AL_FIX_SPEED 80.0       /* m/s at the fix */
-#define OC_AL_DECIDE_SPEED 47.6    /* m/s at the decision point; nought over the pad */
+#define OC_AL_FIX_FAST 94.2        /* m/s at the fix, the autoland's; as onto a carrier, 100 */
+#define OC_AL_FIX_SPEED 80.0       /* m/s at the fix, the schedule's */
+#define OC_AL_DECIDE_SPEED 47.6    /* m/s at the decision point, the schedule's; nought over the pad */
 #define OC_AL_RESERVE_KG 1500.0    /* kg: the crew refuses if it would land with less: enough to lift off and fly home */
 
 /* The pad it is to land on: 0, 1 or 2, as OC_DECK_PAD, or -1 for the crew's choice, the nearest. Kept for the next
@@ -94,6 +97,10 @@ int oc_autoland_waveoff(void);
 #define OC_AL_HOME_KG 500.0        /* kg: what the flight home from the hold point takes (the crew's: 413), and a little */
 int oc_autoland_depart(void);
 
+/* m: with the drive, the mass, the swivel and the navigation all wrong none of the Monte Carlo's touches was further than this from where it
+   had been foreseen, from the fix on (test_autoland) */
+#define OC_AL_TOUCH_BOUND_M 2.5
+
 /* indices into oc_autoland_out() */
 enum {
     OC_AL_PHASE = 0,     /* OC_AL_PH_* */
@@ -134,7 +141,7 @@ enum {
     OC_AL_TOUCH_S,       /* m from the pad's centre, + spinward, + toward the +axis */
     OC_AL_TOUCH_C,
     OC_AL_TOUCH_SINK,    /* m/s */
-    OC_AL_TOUCH_SPREAD,  /* m: a bound: of the Monte Carlo's touches none was further from where it had been foreseen */
+    OC_AL_TOUCH_SPREAD,  /* m: OC_AL_TOUCH_BOUND_M, a bound and no sigma */
     OC_AL_COUNT
 };
 enum { OC_AL_SV_NONE = 0, OC_AL_SV_SOLVED = 1, OC_AL_SV_HELD = 2 };   /* no way yet; as last solved; the last try found none that can be flown: the one before it is */

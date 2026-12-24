@@ -29,14 +29,14 @@ using namespace deck;
 namespace {
 
 const double SLOPE = std::tan(OC_AL_GLIDE_DEG * D2R);
-const int COSTS = 22, ENDS = 9;
+const int COSTS = 22, ENDS = 11;
 
 // ---- chosen: what a way is to be like -----------------------------------------------------------------------
 // The unit is a metre a second of the drive's, about 1.7 kg. Each is per second of what it names, squared where that has a size.
 const double USE = 1, TIME = 0.5;                          // the drive's push, m/s2; the time
 const double FORWARD = 0.5;                                // a push along the cabin's floor, m/s2
 const double TURNS = 0.15, TURNING = 0.05;                 // the nose's rate changed, deg/s2; its rate, deg/s
-const double BANKED = 0.02, BANKING = 0.05;                // the bank, deg; its rate, deg/s
+const double BANKED = 0.02, BANKING = 0.25;                // the bank, deg; its rate, deg/s
 const double PUSHES = 0.4, ASIDE = 3.3;                    // the drive's pushes changed, m/s3; the small thrusters across, m/s2
 const double FELT = 0.8;                                   // the push through the seats changed, m/s3
 const double LINE = 0.0015, ACROSS = 0.004;                // off the glide path's line, m, far out; off the pad's, m
@@ -44,12 +44,13 @@ const double LINE = 0.0015, ACROSS = 0.004;                // off the glide path
 const double ATTACK = 30, NOSE = 27, LOAD = 1.10;          // deg, deg, g: the wing's vortices burst at 34
 const double TAIL = 4.0;                                   // m of air under the bells until the last seconds
 const double STEEP = 0.5, STEEP_M = 15;                    // over the floor it keeps this much for each metre from the pad, up to so many
-const double SINK0 = 0.29, SINK = 0.28, SURE = 0.75;       // m/s: how fast it goes down in the last SURE m, the navigation's error and more, and for
+const double SINK0 = 0.29, SINK = 0.28, SURE = 1.0;        // m/s: how fast it goes down in the last SURE m, the navigation's error and more, and for
                                                            // each metre over that
-const double CEILING = 250;                                // m: under the yokes, whose undersides are at 300
+const double CEILING = 250, UNDER = 270;                   // m: under the yokes, whose undersides are at 300, and at the very most
+const double YOKE_IN = 2160, YOKE_OUT = 3080, RISES = 0.35; // m of arc to the pad: where, for one pad or another, one crosses the way in; and how the ceiling rises further out
 const double BRAKE = 0.35;                                 // m/s2 backward, which the small thrusters give and the drive cannot
 const double LEAST = 0.3;                                  // s: no first interval shorter than this
-const double GUESS_LEAN = 20 * D2R;                        // the guess's braking: the thrust, or the wing, leaning back so
+const double GUESS_LEAN[WAY_GUESSES] = {20 * D2R, 13 * D2R, 26 * D2R}, GUESS_SINK[WAY_GUESSES] = {3, 1.2, 2};   // the guesses' braking: the thrust, or the wing, leaning back so; m/s down over the pad, at most
 
 double hinge(double x) { return x > 0 ? x : 0; }
 double tamed(double x, double at) { return x / std::sqrt(1 + std::fabs(x) / at); }   // its square is a square near nothing, and past `at` grows as the distance does
@@ -97,36 +98,39 @@ double attackOf(const double* y, const WayAir& air) {
 void costs(const double* x, const double* u, const double* y, const WayFelt& before, const WayFelt& after, double dt, double tau, const WayAir& air, const WayGoal& goal, double* r) {
     const double d = std::sqrt(2 * dt), s = y[WX_S], h = y[WX_H], nose = y[WX_NOSE];
     const double attack = attackOf(y, air), flying = clampd((-y[WX_SD] - air.wind[0] * windGrows(h) - 8) / 10, 0, 1);
-    const double far = clampd(s / 400, 0, 1), over = std::fmax(h - goal.h, 0.0), along = std::hypot(y[WX_SD], y[WX_CD]);
+    const double far = clampd(s / 400, 0, 1), over = std::fmax(h - goal.h, 0.0), along = std::hypot(y[WX_SD], y[WX_CD]), soft = 1 / goal.brisk;
     int k = 0;
     r[k++] = d * std::sqrt(USE * std::sqrt(x[WX_UP] * x[WX_UP] + x[WX_ON] * x[WX_ON] + 0.01));
-    r[k++] = d * std::sqrt(TIME);
+    r[k++] = d * std::sqrt(TIME * goal.brisk * goal.brisk);
     r[k++] = d * std::sqrt(FORWARD) * x[WX_ON];
-    r[k++] = d * std::sqrt(TURNS) * u[WU_TURN] * R2D;
-    r[k++] = d * std::sqrt(TURNING) * y[WX_TURN] * R2D;
+    r[k++] = d * std::sqrt(TURNS * soft * soft) * u[WU_TURN] * R2D;
+    r[k++] = d * std::sqrt(TURNING * soft * soft) * y[WX_TURN] * R2D;
     r[k++] = d * std::sqrt(BANKED) * y[WX_BANK] * R2D;
     r[k++] = d * std::sqrt(BANKING) * u[WU_BANK] * R2D;
-    r[k++] = d * std::sqrt(PUSHES) * u[WU_UP];
-    r[k++] = d * std::sqrt(PUSHES) * u[WU_ON];
+    r[k++] = d * std::sqrt(PUSHES * soft) * u[WU_UP];
+    r[k++] = d * std::sqrt(PUSHES * soft) * u[WU_ON];
     r[k++] = d * std::sqrt(ASIDE) * u[WU_SIDE];
-    r[k++] = d * std::sqrt(FELT) * (after.seat - before.seat) / dt;
+    r[k++] = d * std::sqrt(FELT * soft) * (after.seat - before.seat) / dt;
     r[k++] = d * std::sqrt(LINE) * far * tamed(h - H_HOVER - SLOPE * std::fmax(s, 0.0) - (goal.down ? 0 : goal.h - H_HOVER), 30);
     r[k++] = d * std::sqrt(ACROSS) * tamed(y[WX_C], 15);
     r[k++] = d * flying * (hinge(attack - ATTACK) + hinge(1 - attack));
-    r[k++] = d * 63 * hinge(after.all / G0 - LOAD);
+    r[k++] = d * 63 * hinge(after.all / G0 - LOAD - 0.1 * (goal.brisk - 1));
     r[k++] = d * (hinge(nose * R2D - NOSE) + hinge(-2 - nose * R2D));
     r[k++] = d * 12 * (hinge(-y[WX_UP]) + hinge(-y[WX_ON] - BRAKE));
     r[k++] = d * 2 * hinge(TAIL - (goal.down ? 1.2 * clampd(1 - tau / 6, 0, 1) : 0) - (h + TAIL_X * std::sin(std::fabs(nose))));
-    r[k++] = d * hinge((goal.down ? H_CONTACT : goal.h) + std::fmin(STEEP_M, STEEP * std::fabs(s)) - h);
-    r[k++] = goal.down ? d * 3 * hinge(along - 0.05 - 0.2 * hinge(over - 2 * SURE) - 0.06 * hinge(over - 4) * hinge(over - 4)) : 0;   // straight down in the end
-    r[k++] = d * 8 * hinge(-y[WX_HD] - SINK0 - SINK * hinge(over - SURE));
-    r[k++] = d * 0.3 * hinge(h - CEILING) * (s > 1800 && s < 3300 ? 1 : 0);
+    r[k++] = d * hinge((goal.down ? H_CONTACT + std::fmin(STEEP_M, STEEP * std::fabs(s)) : goal.least) - h);
+    r[k++] = goal.down ? d * 8 / (1 + over / 4) * hinge(along - 0.05 - 0.2 * hinge(over - 2 * SURE) - 0.06 * hinge(over - 4) * hinge(over - 4)) : 0;   // straight down in the end
+    r[k++] = d * 30 * hinge(-y[WX_HD] - SINK0 - SINK * goal.brisk * hinge(over - SURE));   // dear: every second longer over the pad costs ten
+    r[k++] = s > 1800 ? d * hinge(h - CEILING - RISES * hinge(s - YOKE_OUT - 200)) : 0;
 }
-// And of how far from the goal it ends.
+// And of how far from the goal it ends: still, which matters, and near the middle of the pad, which matters less: held to it as closely as
+// still, the last metres went after every third of a metre that the navigation was wrong by, and came down sliding.
 void ends(const double* x, const WayGoal& goal, double* r) {
-    r[0] = x[WX_S] / 0.1; r[1] = (x[WX_H] - goal.h) / 0.05; r[2] = x[WX_C] / 0.1;
+    r[0] = x[WX_S] / 0.3; r[1] = (x[WX_H] - goal.h) / 0.02; r[2] = x[WX_C] / 0.3;
     r[3] = x[WX_SD] / 0.05; r[4] = (x[WX_HD] + goal.sink) / 0.03; r[5] = x[WX_CD] / 0.05;
     r[6] = x[WX_NOSE] * R2D / 0.3; r[7] = x[WX_TURN] * R2D / 0.3; r[8] = x[WX_BANK] * R2D / 0.3;
+    // to go on hovering it must have its weight held, too. (Left out, it came to its stop still pulling down, and sank 28 m before the hover's law had it.)
+    r[9] = goal.down ? 0 : (x[WX_UP] - (R - x[WX_H]) * W * W) / 0.1; r[10] = goal.down ? 0 : x[WX_ON] / 0.1;
 }
 double half(const double* r, int n) { double all = 0; for (int i = 0; i < n; ++i) all += r[i] * r[i]; return all / 2; }
 
@@ -212,11 +216,11 @@ void wayRates(const double* x, const double* u, const WayAir& air, double* rates
 void wayAt(const WayDown& w, double t, const WayAir& air, double* x, double* u) {
     double left = t - w.t0;
     std::memcpy(x, w.from, sizeof w.from);
-    for (int i = w.n - 1; i >= 0; --i) {
+    std::memcpy(u, w.u[w.n - 1], sizeof w.u[0]);
+    for (int i = w.n - 1; i >= 0 && left > 0; --i) {   // and what is done then: the interval's it is in, not the next one's
         const double dt = lengthOf(w.n, i, w.end - w.t0);
         double y[WAY_X];
         std::memcpy(u, w.u[i], sizeof w.u[0]);
-        if (left <= 0) return;
         step(x, u, std::fmin(left, dt), air, y, nullptr);
         std::memcpy(x, y, sizeof y);
         left -= dt;
@@ -229,15 +233,19 @@ int wayFault(const WayDown& w, const WayAir& air, const WayGoal& goal) {
     for (int i = w.n - 1; i >= 0; --i) {
         WayFelt felt;
         step(x, w.u[i], lengthOf(w.n, i, w.end - w.t0), air, y, nullptr);
+        for (const double at : {YOKE_IN, YOKE_OUT}) {   // how high it passes both sides of where the yokes are
+            const double on = clampd(at, std::fmin(x[WX_S], y[WX_S]), std::fmax(x[WX_S], y[WX_S])), share = std::fabs(y[WX_S] - x[WX_S]) > 1 ? (on - x[WX_S]) / (y[WX_S] - x[WX_S]) : 1;
+            if (on > YOKE_IN - 1 && on < YOKE_OUT + 1 && !(x[WX_H] + (y[WX_H] - x[WX_H]) * share < UNDER)) return WAY_YOKE;
+        }
         std::memcpy(x, y, sizeof x);
         wayRates(x, w.u[i], air, rates, &felt);
         const double tail = x[WX_H] + TAIL_X * std::sin(std::fabs(x[WX_NOSE]));
         if (!(attackOf(x, air) < 36 || -x[WX_SD] - air.wind[0] * windGrows(x[WX_H]) < 15)) return WAY_BURST;
-        if (!(felt.all < 1.3 * G0)) return WAY_HEAVY;
+        if (!(felt.all < (1.3 + 0.1 * (goal.brisk - 1)) * G0)) return WAY_HEAVY;
         if (!(std::fmin(x[WX_UP], x[WX_ON]) > -1)) return WAY_PULLED;
-        if (!(std::fmin(tail, x[WX_H] - (goal.down ? 0 : goal.h - 10)) > 1.5)) return WAY_LOW;
+        if (!(std::fmin(tail, x[WX_H] - (goal.down ? 0 : goal.least - 4)) > 1.5)) return WAY_LOW;
     }
-    const bool there = std::hypot(x[WX_S], x[WX_C]) < 0.4 && std::fabs(x[WX_H] - goal.h) < 0.2 && std::hypot(x[WX_SD], x[WX_CD]) < 0.15 && std::fabs(x[WX_HD] + goal.sink) < 0.15;
+    const bool there = std::hypot(x[WX_S], x[WX_C]) < 1.5 && std::fabs(x[WX_H] - goal.h) < 0.25 && std::hypot(x[WX_SD], x[WX_CD]) < 0.15 && std::fabs(x[WX_HD] + goal.sink) < 0.15;
     return there ? WAY_FIT : WAY_MISSES;
 }
 
@@ -386,7 +394,7 @@ bool wayImprove(WayDown& w, double t, const double* now, const WayAir& air, cons
     // and forward, from where the craft is: first only answering that, then as much of what is better as is
     double least = 1e12;
     bool better = false;   // (and if nothing comes of it at all, the way is as it was)
-    for (const double share : {0.0, 1.0, 0.5, 0.2, 0.05}) {
+    for (const double share : {0.0, 1.0, 0.5, 0.2, 0.05, 0.01}) {
         if (at && share == 0) continue;   // a guess's gaps are closed by the whole of it
         WayDown to = was;
         double x[WAY_X], y[WAY_X], r[COSTS], all = 0, left = go, most = 0;
@@ -419,9 +427,9 @@ bool wayImprove(WayDown& w, double t, const double* now, const WayAir& air, cons
 }
 
 // The guess: flown in the model a tenth of a second at a time by simple rules: down the glide path's line, as fast as a brake that
-// leans back by GUESS_LEAN can still stop in time, the nose where the push wants it, the drive for what the wings do not give; over the pad,
+// leans back by its GUESS_LEAN can still stop in time, the nose where the push wants it, the drive for what the wings do not give; over the pad,
 // down.
-void wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const WayGoal& goal, double at[][WAY_X]) {
+bool wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const WayGoal& goal, double at[][WAY_X], int which) {
     const double DT = 0.1;
     const int MOST = 1500;
     static double places[MOST + 1][WAY_X], done[MOST][WAY_U];   // filled as far as it is read, every time
@@ -433,11 +441,12 @@ void wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const
         const double s = x[WX_S], h = x[WX_H], rho = R - h, turn = W + x[WX_SD] / R, fast = -x[WX_SD], aside = std::hypot(s, x[WX_C]);
         if (n > 0 && std::fabs(s) < 1.5 && std::fabs(x[WX_C]) < 1.5 && std::fabs(h - goal.h) < 0.2 && std::fabs(fast) < 0.5 && std::fabs(x[WX_HD]) < 0.6) break;
         // what brakes at a lean gives, a = g tan(lean) with the weight g there is at each speed, stops it in about this
-        const double weigh = rho * turn * turn, brake = clampd(weigh * std::tan(GUESS_LEAN), 1.0, 3.0);
+        const double weigh = rho * turn * turn, brake = clampd(weigh * std::tan(GUESS_LEAN[which % WAY_GUESSES]), 0.8, 3.5);
         const double to = std::copysign(std::fmin(std::sqrt(2 * 0.85 * brake * std::fabs(s)), 0.16 * std::fabs(s)), s);
         const double high = goal.h + (goal.down && aside > 4 ? H_HOVER - H_CONTACT : 0) + SLOPE * std::fmax(s, 0.0);
         const double sink = clampd(0.4 * (high - h), -9, 6) - (s > 5 ? SLOPE * fast : 0);
-        const double rise = goal.down && aside <= 4 ? -clampd(0.3 * (h - goal.h) + goal.sink, goal.sink, 3) : sink;
+        // over the pad, down; and at the bottom it waits there until it is still. (Not waiting, one that came down still sliding went on through the floor.)
+        const double rise = !goal.down || aside > 4 ? sink : h > goal.h + 0.1 ? -clampd(0.1 * GUESS_SINK[which % WAY_GUESSES] * (h - goal.h) + goal.sink, goal.sink, GUESS_SINK[which % WAY_GUESSES]) : clampd(goal.h + 0.1 - h, 0, 1);
         const double ahead = clampd(0.6 * (to - fast), -4, 2), up = clampd(rise - x[WX_HD], -3, 4), across = clampd(0.6 * (clampd(-0.15 * x[WX_C], -6, 6) - x[WX_CD]), -2, 2);
         // the push that takes, all of it, which the seats are turned to; and what of it the air does not give, sitting as the craft
         // sits now, which the drive and the small thrusters do
@@ -458,8 +467,9 @@ void wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const
         step(x, u, DT, air, y, nullptr);
         std::memcpy(x, y, sizeof x);
     }
-    std::memcpy(places[n], x, sizeof x);
     w = WayDown{};
+    if (n == MOST) return false;
+    std::memcpy(places[n], x, sizeof x);
     w.t0 = t;
     w.end = t + n * DT;
     w.n = intervals(n * DT);
@@ -470,6 +480,7 @@ void wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const
         std::memcpy(at[i], places[last], sizeof x);
         for (int k = 0; k < WAY_U; ++k) { double all = 0; for (int j = first; j < last; ++j) all += done[j][k]; w.u[i][k] = last > first ? all / (last - first) : 0; }
     }
+    return true;
 }
 
 }   // namespace oc
