@@ -58,7 +58,7 @@ export function landingWarp(s) {
   }
 }
 // When to ask for it, waiting at the hold point: so that the craft glides in by night, the day comes up on the deck as the wings let go
-// of it, and there is most of a minute of day left once it is down. From there it touches after 167 to 208 s, by how the wheel stands as it is
+// of it, and there is most of a minute of day left once it is down. From there it touches after 168 to 210 s, by how the wheel stands as it is
 // asked (flown from seven stands of it, LASTS about the middle); the deck's noon is wanted MORNING seconds after the asking, some 15 s after the
 // touch, so its sunrise, 35 s before noon, 20 s before the touch. The tours wait with time run faster: a day and a night there are only the Ring's turn, 142 s.
 // Where the touch would be by day as it is, the whole tour goes on at once. (The Ring is in the Sun until 3,670 s of its flight, when it

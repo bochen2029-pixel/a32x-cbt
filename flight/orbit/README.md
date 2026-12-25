@@ -2346,15 +2346,15 @@ first shows) and the time warp and the view set for it:
 6. Off the deck again: straight up off the pad, out of the Ring, and on to the hold point.
 7. The way home, skipping the wait for a pass, through entry, to a stop on 17C.
 
-It takes 11.5 minutes. THE LANDING (Shift-0, `?tour=landing`) is the fifth part alone, from the hold point: 128 s. Should
+It takes 11.5 minutes. THE LANDING (Shift-0, `?tour=landing`) is the fifth part alone, from the hold point: 130 s. Should
 the core refuse the autoland, the deck crew lands instead and the tour goes on. Any command but one that only changes what
 is shown ends either and takes over from there.
 
 The deck has a day of 71 s and a night of 71, the Ring's turn. So the tours choose when to ask: the short one waits at the hold
 point, the time twelve times faster and the wheel seen turning, until the deck's noon is 187 s off; the whole one goes on at
 once where the touch will be by day as it is. The craft then glides in by night, and the day comes up on the deck as the wings
-let go of it. Flown, the touch comes 10 s after the deck's noon in the short tour, and 23 s before it, at 2,254 s, in the whole
-one; the way down takes 167 to 208 s, by how the wheel stands as it is asked for.
+let go of it. Flown, the touch comes 12 s after the deck's noon in the short tour, and 22 s before it, at 2,255 s, in the whole
+one; the way down takes 168 to 210 s, by how the wheel stands as it is asked for.
 
 `tour-plan.js` is the plan, pure and tested on made-up states; `tour.js` is the buttons, the caption and the commands.
 `test/tour-core.test.mjs` flies both whole on the core in node, giving the commands and running the time as the page would.
@@ -2378,7 +2378,7 @@ where the craft is and in the wind it has, and says where that leads (`oc_autola
 touch). In the world it is a road 11 m wide, under the craft and before it, clear but for its edges and a rung at every second still
 to come: far apart while it is fast, closing up as it slows, and at the end straight down onto the pad. As a new one is taken up a light
 runs down it, and those before it fade in 2.2 s, so that one sees it change its mind. On the pad is a mark where it is to come
-down, as wide as the core vouches for (1.5 m), and by the pad's name the time and the speed of that touch. While the craft still
+down, as wide as the core vouches for (2.5 m), and by the pad's name the time and the speed of that touch. While the craft still
 falls out from the hub the road begins at the fix. Handed the craft somewhere it had no way from, it steadies it and looks for a
 first, for up to 4 s, and says so.
 
@@ -2387,10 +2387,10 @@ to the touch: where a way has the craft some seconds on, against where it then i
 
 | | a second on, at the most | five seconds on, the middling | five seconds on, at the most |
 |---|---|---|---|
-| still air | 0.3 m | 0.02 m | 0.8 m |
-| a breeze, 4.3 m/s met on the way | 0.3 m | 0.22 m | 5.9 m |
-| fresh, 8.7 m/s | 0.4 m | 0.26 m | 4.3 m |
-| strong, 13.0 m/s | 0.3 m | 0.32 m | 5.5 m |
+| still air, from the hub | 0.2 m | 0.03 m | 0.2 m |
+| from the fix in a breeze, 4.3 m/s met on the way | 0.2 m | 0.11 m | 2.7 m |
+| fresh, 8.6 m/s | 0.2 m | 0.17 m | 2.8 m |
+| strong, 12.9 m/s | 0.2 m | 0.27 m | 3.2 m |
 
 **The instrument** (`web/src/autoland-panel.js`; its readings and its place in `autoland-score.js`) is there for one question: what
 is holding the craft up now? It stands at the foot of a desktop's screen, over the thumbs' controls on a phone, beside them on a
@@ -2447,7 +2447,7 @@ lights green as the craft goes through it, amber if it goes by outside, and is g
 ring, the way the craft is going over the wheel, and a pink one, the way the guidance would go. Put the blue in the pink, through the
 gates. W goes faster and let go it slows, by itself, at 2 m/s²; = and − set the sink; A and D go across.
 
-**The landing again.** REPLAY, on the card, or Shift-V, plays the last approach as a film of 58 s (`web/src/autoland-film.js`,
+**The landing again.** REPLAY, on the card, or Shift-V, plays the last approach as a film of 60 s (`web/src/autoland-film.js`,
 its tape and its cameras in `autoland-replay.js`): from under the bridge as the craft passes below, from the wing, beside its way
 as it comes by (at a gate, for a person who flew through it), from the deck past the pad, and low before the nose for the touch,
 slower than it was. While the approach is flown the page keeps every readout it has, up to seventeen times a second, and every way
@@ -2461,12 +2461,11 @@ the system asks for less motion only the two cameras that stand still are cut.
 with it: the pads and the way in stand still, the craft's track winds in to them, the autoland's own way lies before it, and beside it is
 the arc still to go (`web/src/map-ring.js`).
 
-**Flown** on the core itself (`test/autoland-core.test.mjs`), from the hold point in still air: 195 s and 629 kg, down at 0.27 m/s on
-the pad's centre. At the fix it foresaw the touch in 62.6 s; it came in 62.5. (From the start point there, in the breeze, the first way it finds is not yet
-its best: foreseen in 1:08, it came in 1:03.) The wings had more than half of the craft from 3.31 km out to
-169 m, and all but a tenth of it for 39 s. In every wind above the touch is the same to a centimetre. By hand, a scripted person who has
+**Flown** on the core itself (`test/autoland-core.test.mjs`), from the hold point in still air: 197 s and 670 kg, down at 0.25 m/s,
+8 cm from the pad's centre. At the fix it foresaw the touch in 63.7 s; it came in 64.2. The wings had more than half of the craft from
+3.31 km out to 169 m, and all but a tenth of it for 36 s. In every wind above it touches at 0.25 m/s, 15 cm off at the most. By hand, a scripted person who has
 the fix, the two marks to look at five times a second and only the keys lands at 0.27 m/s, 0.5 m from the centre, through all 16 gates
-from there, and scores 94; in the fresh wind, 0.6 m off, 97.
+from there, and scores 93; in the fresh wind, 0.6 m off, 97.
 
 Pictures of any moment of it, on the core's own flight: `node web/tools/approach.mjs shots/a 10 27 46 t11` (seconds from the fix, or after
 the touch), with `--wind`, `--hand`, `--view` and `--phone`.

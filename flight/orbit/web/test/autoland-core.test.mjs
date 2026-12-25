@@ -113,7 +113,7 @@ test('the road drawn is the road flown, the eye keeps the craft in the picture, 
   const one = drawn.off(1), five = drawn.off(5), many = drawn.off(20);
   assert.ok(five.side.n > 200, `${five.side.n} ways looked back on`);
   assert.ok(drawn.first < 0.1 && place0 < 0.02, `a way begins ${drawn.first.toFixed(3)} m from the craft, whose place is ${place0.toFixed(4)} m from the readouts'`);
-  assert.ok(one.side.most < 1 && one.along.most < 1.5 && five.side.middling < 0.3 && five.side.most < 1.5 && five.along.most < 5, JSON.stringify({ one, five }));
+  assert.ok(one.side.most < 0.5 && one.along.most < 1 && five.side.middling < 0.2 && five.side.most < 1 && five.along.most < 3, JSON.stringify({ one, five }));
   assert.ok(fix.m < 25, `at the fix it is ${fix.m.toFixed(1)} m from where the road began while it fell out to it`);
   assert.ok(turn < 12, `the eye turns with the wheel, at most ${turn.toFixed(1)} degrees a second against it`);
   // who holds it up: all of the weight is accounted for, and the wings have it alone for half of the way
@@ -122,7 +122,7 @@ test('the road drawn is the road flown, the eye keeps the craft in the picture, 
   assert.ok(alone > 25, `the wings alone for ${alone.toFixed(0)} s`);
   // foreseen at the fix, and as it came
   const r = foretold.result(al, d, heldBy);
-  assert.ok(r.n > 250 && Math.abs(r.first.in - r.came.in) < 5 && Math.abs(r.first.sink - r.came.sink) < 0.1 && Math.abs(r.first.off - r.came.off) < spread, JSON.stringify(r.first) + JSON.stringify(r.came));
+  assert.ok(r.n > 250 && Math.abs(r.first.in - r.came.in) < 2.5 && Math.abs(r.first.sink - r.came.sink) < 0.1 && Math.abs(r.first.off - r.came.off) < spread, JSON.stringify(r.first) + JSON.stringify(r.came));
   assert.match(r.say, /^The wings carried it from [23]\.\d+ km out to \d+ m, and the drive set it down$/);
   const m = (x) => `${x.side.middling.toFixed(2)} m aside and ${x.along.middling.toFixed(1)} along, ${x.side.most.toFixed(1)} and ${x.along.most.toFixed(1)} at the most`;
   t.diagnostic(`${(core.s.t - t0).toFixed(0)} s, ${al.propUsed.toFixed(0)} kg, down at ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off; foreseen at the fix in ${r.first.in.toFixed(1)} s at ${r.first.sink.toFixed(2)} m/s, it came in ${r.came.in.toFixed(1)} s; solved ${r.n} times`);
@@ -225,8 +225,8 @@ test('in every wind the page offers the autoland comes down as softly, and in a 
     if (hand) { const r = flown.result(d); assert.ok(r.score >= 70, `${WINDS[w].name}, by hand: scored ${r.score}`); said.push(`${WINDS[w].name} by hand (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, scored ${r.score}`); continue; }
     // the wind changes its mind for it, and the road with it: true for the next seconds, and only a plan for those after
     const one = drawn.off(1), five = drawn.off(5);
-    assert.ok(one.side.most < 1.5 && one.along.most < 2 && five.side.middling < 1 && five.side.most < 10, `${WINDS[w].name}: ${JSON.stringify({ one, five })}`);
-    said.push(`${WINDS[w].name} (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, its road ${five.side.middling.toFixed(2)} m out five seconds on, ${five.side.most.toFixed(1)} at the most`);
+    assert.ok(one.side.most < 1 && one.along.most < 1.5 && five.side.middling < 0.6 && five.side.most < 6, `${WINDS[w].name}: ${JSON.stringify({ one, five })}`);
+    said.push(`${WINDS[w].name} (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, its road ${one.side.most.toFixed(1)} m out at the most a second on, ${five.side.middling.toFixed(2)} five seconds on, ${five.side.most.toFixed(1)} at the most`);
   }
   t.diagnostic(said.join('; '));
 });
