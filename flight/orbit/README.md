@@ -2468,7 +2468,7 @@ the fix, the two marks to look at five times a second and only the keys lands at
 from there, and scores 93; in the fresh wind, 0.6 m off, 97.
 
 Pictures of any moment of it, on the core's own flight: `node web/tools/approach.mjs shots/a 10 27 46 t11` (seconds from the fix, or after
-the touch), with `--wind`, `--hand`, `--view` and `--phone`.
+the touch), with `--wind`, `--hand`, `--view` and `--phone`. And a film of it, a picture at a time by the page's own clock: `--film 30 0 90`.
 
 What it costs: for the autoland 7 draws, 644 triangles and 101 points a frame at the most, for a person 3, 578 and 101; and of the
 page's own code 1.2 ms a frame at the median and 2.3 at the 95th of a hundred, a new road five times a second among them, on the

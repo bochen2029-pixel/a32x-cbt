@@ -6,7 +6,13 @@
 //                                                          [--hand] [--phone] [--ratio 1] [--query "&..."]
 //
 // writes shots/a-10.png and so on. A moment is seconds from the fix (10 the bridge goes over, 27 over the lake on its wings, 46 the drive
-// takes over, 58 straight down), or after the touch with a t before it. --hand: a person takes it four seconds before each. MIT.
+// takes over, 58 straight down), or after the touch with a t before it. --hand: a person takes it four seconds before each.
+//
+//   node web/tools/approach.mjs shots/f --film 30 0 90 [the same]        and then
+//   ffmpeg -framerate 30 -i shots/f-%04d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p landing.mp4
+//
+// films it from one moment to another at so many pictures a second: shots/f-0000.jpg and on. The page runs by itself, as it does for a person, but
+// its clock goes one picture's time a frame however long the frame takes to draw (about half a second here): nothing on it knows it is slow. MIT.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -23,6 +29,16 @@ try {
   const size = { width: Number(opt.w), height: Number(opt.h) };
   const p = await (await browser.newContext(opt.phone ? { ...devices['iPhone 13'], deviceScaleFactor: Number(opt.ratio) } : { viewport: size, deviceScaleFactor: Number(opt.ratio) })).newPage();
   p.on('pageerror', (e) => console.error('the page:', e.message));
+  // the page's clock, which a film takes in hand: until then the browser's own
+  await p.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window), now = performance.now.bind(performance), film = { on: false, now: 0, next: [] };
+    performance.now = () => (film.on ? film.now : now());
+    window.requestAnimationFrame = (f) => (film.on ? film.next.push(f) : raf((t) => (film.on ? film.next.push(f) : f(t))));
+    window.film = film;
+    film.begin = () => { film.now = now(); film.on = true; };
+    film.frame = (ms) => { film.now += ms; for (const f of film.next.splice(0)) f(film.now); };
+    film.real = raf;
+  });
   await p.goto(`${pathToFileURL(join(here, '..', '..', 'build-web', 'index.html')).href}?q=${opt.q}&res=fixed&scene=approach${opt.wind === null ? '' : `&wind=${opt.wind}`}${opt.query}`, { timeout: 240000 });
   await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.ctx.autoland.where, null, { timeout: 240000 });
   await p.evaluate(({ view }) => {
@@ -38,6 +54,19 @@ try {
       return '';
     };
   }, opt);
+  if (opt.film) {
+    const fps = Number(opt.film), [from, to] = moments.map(Number);
+    await p.evaluate(() => { delete window.orbitSketch.state.debt; window.orbitSketch.state.debt = 0; });   // the flight goes by the page's clock again
+    await p.evaluate(({ from, view }) => { const o = window.orbitSketch; if (from > 0) window.flyTo(String(from), false); o.state.view = o.ctx.VIEWS.indexOf(view === 'deck' ? 'from the Ring' : view); window.film.begin(); }, { from, view: opt.view });
+    await p.waitForFunction(() => window.film.next.length > 0, null, { timeout: 60000, polling: 50 });
+    const n = Math.round((to - from) * fps);
+    for (let i = 0; i < n; i++) {
+      await p.evaluate((ms) => new Promise((done) => { window.film.frame(ms); window.film.real(() => done(true)); }), 1000 / fps);
+      await p.screenshot({ path: `${out}-${String(i).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 92, timeout: 240000 });
+      if (i % (fps * 5) === 0) console.log(`${(from + i / fps).toFixed(0)} s: ${await p.$eval('#statusline', (e) => e.textContent)}`);
+    }
+    moments.length = 0;
+  }
   const frames = (n) => p.evaluate((n) => new Promise((done) => { let k = n; const f = () => (--k > 0 ? requestAnimationFrame(f) : done(true)); requestAnimationFrame(f); }), n);
   for (const moment of moments) {
     if (await p.evaluate(([m, hand]) => window.flyTo(m, hand), [moment, Boolean(opt.hand)])) { await frames(3); await p.evaluate((m) => window.flyTo(m, false), moment); }
