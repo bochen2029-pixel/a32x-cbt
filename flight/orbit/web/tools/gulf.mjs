@@ -80,6 +80,10 @@ Object.assign(SHOTS, {
   'ship-crest': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 180); o.core.sas(0)', at: 161.5, run: 4, query: AM, eye: { of: 'ship', from: [70, -62, -4], to: [-6, 0, 12] } },
   'ship-over': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 180); o.core.sas(0)', at: 159.5, run: 4, eye: { of: 'ship', from: [60, 150, 40], to: [-20, 0, 14] } },
   'ship-deck': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 180); o.core.sas(0)', at: 156, run: 4, query: AM, eye: { of: 'rig', from: [-30, -22, 43], to: [-900, -66, 56], fov: 34 } },
+  // the shore, sixty kilometres on: from the sea, from over it, from the air
+  'shore-sea': { run: 1, query: AM, stage: { at: [-36500, 43500], up: 90, course: 320, fast: 150, mach: 0.44, lever: 0.3, nose: 3 }, eye: { of: 'rig', from: [56200, 60, 70], to: [60200, -200, 10] } },
+  'shore-air': { run: 1, query: AM, stage: { at: [-36500, 43500], up: 900, course: 320, fast: 150, mach: 0.44, lever: 0.3, nose: 3 }, eye: { of: 'rig', from: [56500, 1500, 1100], to: [60300, -600, 0] } },
+  'shore-high': { run: 1, query: AM, stage: { at: [-36500, 43500], up: 900, course: 320, fast: 150, mach: 0.44, lever: 0.3, nose: 3 }, eye: { of: 'rig', from: [52000, 6000, 4800], to: [62000, -1500, 0] } },
   // the nine: at their work, and running to a craft that stands there
   nine: { at: 6, query: AM, eye: { of: 'rig', from: [-31, 17, 42.6], to: [-20, 4, 41] } },
   'nine-run': { run: 7, query: AM, stage: { at: [29.57, -35.24], up: 42.9, course: 140, gear: 1, lever: 0.05, deck: 0 }, eye: { of: 'rig', from: [-36, 19, 42.4], to: [-46, 2, 41.4] } },

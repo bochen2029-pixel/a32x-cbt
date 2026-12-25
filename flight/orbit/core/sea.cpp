@@ -36,6 +36,7 @@ const Raised RAISED[OC_SEA_WAVES] = {
 };
 const double FULL_TO = 300000, GONE_AT = 450000;       // m from the platform: the waves whole, and no more of them
 const double SHOAL = 40000, SHORE = 59500;             // m on the way to the shore: they begin to die away, and are gone
+const double BAY = 71000;                              // m on that way: the land behind the bay
 const double WEST = -270000, WEST_FULL = -215000;      // m east of the platform: Mexico's coast, and clear of it
 const double NORTH = 75000, NORTH_FULL = 40000;        // m north of it: Louisiana's
 const double KEPT = 2.5;                               // m: the level the guard takes the sea for. With the 3 m it keeps of its own over that, the highest crest there can be stays under the craft
@@ -305,6 +306,15 @@ bool seaRises(V3 place, double within, double t) {
     return std::fabs(aside) < OC_GREAT_GONE_M + within && along > from - 4.5 * std::fmax(k.back, then.back) - within && along < to + long_ + within;
 }
 
+bool seaHas(V3 place) {
+    if (!over(place, 0)) return false;
+    double x, y, along, aside;
+    onLevel(place, &x, &y);
+    if (share(x, y) > 0) return true;
+    alongShoreward(x, y, &along, &aside);
+    return along >= SHORE && along < BAY && x > WEST && y < NORTH;   // the shallows, and the bay behind the island (shore.cpp)
+}
+double seaCrest(double t) { return g.sea.wave ? crestAt(t - g.sea.waveAt) : -1e5; }
 double seaLevelBy(double along, double aside, double t) { return level(along * GULF.toShoreX + aside * GULF.toShoreY, along * GULF.toShoreY - aside * GULF.toShoreX, t); }
 double seaCarried(double along, double aside, double t) {
     double carried = 0;

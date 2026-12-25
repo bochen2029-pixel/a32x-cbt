@@ -357,7 +357,7 @@ double hillAt(V3 r, double t, bool wheels) {
     if (norm(r) > RE + 12000) return 0;
     const V3 place = earthFixed(r, t);
     if (!groundUneven(place, 100)) return 0;
-    return wheels && seaThere(place) && !rigDeck(place, t) ? -OC_GULF_DEPTH_M : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere; or on the platform's deck
+    return wheels && groundWater(place, t) ? -OC_GULF_DEPTH_M : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere; or on the platform's deck, or the shore
 }
 
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {

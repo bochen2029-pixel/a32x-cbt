@@ -4,6 +4,7 @@
 #include "orbit_rig.h"
 #include "range.h"
 #include "rig.h"
+#include "shore.h"
 #include "sea.h"
 #include "orbit_skyline.h"
 
@@ -27,12 +28,12 @@ const double K = 111195;                 // m to a degree
 const double BLOCK = 95;                 // m from street to street
 
 struct Tower { double x, y, halfW, halfD, top, c, s, out, low = -1e9; };   // out: m from its middle to its corner; low: its underside, for one that stands on legs
-enum { ALWAYS, WHOLE, BROKEN };                 // when a town stands: the platform's boxes, until the great wave has been over it and after
+enum { ALWAYS, WHOLE, BROKEN, SHORE, SWEPT };   // when a town stands: the platform's boxes, until the great wave has been over it and after; and the island's likewise
 struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS, afloat = 0; double still = 0, high = 0; };   // e, n, u: the ways its towers are measured along, Earth-fixed; afloat: how many of its last ones are the ship's, which moves; still, high: out and top without it
 
-const int SOLID_MOST = TOWERS_MOST + 80;
+const int SOLID_MOST = TOWERS_MOST + 80 + 160;
 Tower towers[SOLID_MOST];
-Town towns[TOWNS + 2];
+Town towns[TOWNS + 4];
 int townCount = 0, towerCount = 0;
 double table[TOWERS_MOST * OC_TOWER_FIELDS];
 V3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
@@ -132,6 +133,23 @@ void skylineReset(const Site& at) {
         rig.afloat = shipBoxes(&ship);
         to = rig.to += rig.afloat;
     }
+    // what stands on the island at the shore, x and y as the platform's, from the island's middle
+    const RigBox* house;
+    const int houses = shoreBoxes(&house);
+    shoreWays(&along, &aside, &over);
+    for (int when : {(int)SHORE, (int)SWEPT}) {
+        Town& isle = towns[townCount++];
+        isle = {0, 0, 0, 0, to, to, along, aside * -1.0, over, when};
+        for (int i = 0; i < houses && to < SOLID_MOST; ++i) {
+            const RigBox& b = house[i];
+            if (when == SWEPT && !shoreStays(b)) continue;
+            const double falls = (b.along * b.along + b.aside * b.aside) / (2 * RE);   // the ground falls away from that middle's level
+            towers[to++] = {b.along, -b.aside, b.long_ / 2, b.wide / 2, b.top - falls, 1, 0, std::hypot(b.long_, b.wide) / 2, b.low - falls};
+            isle.to = to;
+            isle.top = std::fmax(isle.top, b.top);
+            isle.out = std::fmax(isle.out, std::hypot(b.along, b.aside) + std::hypot(b.long_, b.wide) / 2);
+        }
+    }
 }
 
 void skylineNone() { townCount = towerCount = 0; field = false; ownEarth = false; seaHere(false); }
@@ -163,11 +181,13 @@ static void floats(Town& town, double t) {
     }
 }
 
+static bool standsYet(const Town& town, double t) { return town.when == ALWAYS || (town.when < SHORE ? rigGone(t) == (town.when == BROKEN) : shoreGone(t) == (town.when == SWEPT)); }
+
 int townAbout(V3 place, double within, double t) {
     int found = -1;
     double best = within;
     for (int i = 0; i < townCount; ++i) {
-        if (dot(place, towns[i].u) <= 0 || (towns[i].when != ALWAYS && rigGone(t) != (towns[i].when == BROKEN))) continue;
+        if (dot(place, towns[i].u) <= 0 || !standsYet(towns[i], t)) continue;
         const V3 at = inTown(i, place);
         if (towns[i].afloat && std::hypot(at.x, at.y) < 60000) floats(towns[i], t);
         const double off = std::hypot(at.x - towns[i].x, at.y - towns[i].y) - towns[i].out;
@@ -259,7 +279,7 @@ double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double be
 // On a host's Earth with no hills told of, all is flat: neither these mountains nor this sea is there.
 double groundHeight(V3 place, double t) {
     if (!hostHeight && !ownEarth) return 0;
-    if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : seaHeight(place, t);   // a trough lies under the sphere, and there are no mountains in the sea
+    if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : std::fmax(seaHeight(place, t), shoreLand(place));   // a trough lies under the sphere, and there are no mountains in the sea
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
 bool groundUneven(V3 place, double within) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaNear(place, within))); }
@@ -267,15 +287,19 @@ double groundMost(V3 place, double within) {
     if (hostHeight || !ownEarth) return hostMost;
     return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? std::fmax(seaMost(), OC_RIG_DECK_M) : 0);
 }
-bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t))); }
+bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || (ownEarth && (rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t) || shoreNear(place, within))); }
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
-double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? seaKeptAt(place, t) : groundHeight(place, t); }
-bool groundWater(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t); }
+double groundKept(V3 place, double t) { return groundWater(place, t) ? std::fmax(seaKeptAt(place, t), shoreLand(place)) : groundHeight(place, t); }
+bool groundWater(V3 place, double t) {
+    if (hostHeight || !ownEarth || !seaThere(place) || rigDeck(place, t)) return false;
+    const double land = shoreLand(place), water = seaHeight(place, t);
+    return land > water ? false : water > 0.05 || !shoreMain(place);   // the land behind the bay is dry but while the great wave is on it
+}
 
 double groundHighest(V3 from, V3 to, double t, double over) {
     if (hostHeight) return std::fmax(groundHeight((from + to) * 0.5, t), groundHeight(to, t));   // asked no oftener than it must be: a host's is a grid of its own
     if (!ownEarth) return 0;
-    const auto water = [&](V3 p) { return seaThere(p) ? seaKeptAt(p, t) : 0.0; };   // the great wave as the guard has it (groundKept), for it is what stands in the way
+    const auto water = [&](V3 p) { return seaThere(p) ? std::fmax(seaKeptAt(p, t), shoreLand(p)) : 0.0; };   // the great wave as the guard has it (groundKept), for it is what stands in the way
     return std::fmax(rangeHighest(from, to, over), std::fmax(water((from + to) * 0.5), water(to)));
 }
 
