@@ -3,6 +3,7 @@
 //
 // TEST: the_lie_of_the_land
 // TEST: the_same_land_everywhere
+// TEST: the_surf_comes_in
 // TEST: one_stands_on_the_beach_and_not_on_the_bay
 // TEST: what_stands_on_it_is_solid
 // TEST: nor_into_the_dunes
@@ -227,11 +228,38 @@ void theLieOfTheLand() {
 }
 
 void theSameLandEverywhere() {   // written down: the page and the core built otherwise are held to these
-    const double told[][3] = {{60040.00, 0.00, -1.604645215183}, {60187.50, 412.00, 1.315806401730}, {60263.00, -2210.00, 2.984142925571}, {60155.00, 5120.25, 1.205269838736}, {60480.00, -7777.00, 2.019215352098}, {61010.00, 9300.00, 2.129820520109}, {60301.00, 13500.00, -7.310596188880}, {59980.00, -300.00, -2.625678187731}, {61900.00, 100.00, -0.907057295206}, {60350.00, -850.00, 2.692372424714}};
+    const double told[][3] = {{60040.00, 0.00, -1.487059004438}, {60187.50, 412.00, 1.315806401730}, {60263.00, -2210.00, 2.984142925571}, {60155.00, 5120.25, 1.205269838736}, {60480.00, -7777.00, 2.019215352098}, {61010.00, 9300.00, 2.129820520109}, {60301.00, 13500.00, -7.263347300597}, {59980.00, -300.00, -2.022879925211}, {61900.00, 100.00, -0.907057295206}, {60350.00, -850.00, 2.692372424714}};
+    const double surf[][4] = {{60000.00, 0.00, 100.00, 0.000000000000}, {59900.00, 412.00, 5000.50, 0.000000000000}, {59953.50, -2210.00, 12600.00, 1.045301084845}, {59700.00, 5120.25, 86399.00, 0.000000000000}, {60005.00, -850.00, 3333.25, 0.790910627138}, {59400.00, 900.00, 777.00, 1.320856970617}};
     double worst = 0;
     for (const auto& p : told) worst = std::fmax(worst, std::fabs(oc_shore_land(p[0], p[1]) - p[2]));
-    std::printf("  %d heights: %.1e m off at the most\n", (int)(sizeof told / sizeof told[0]), worst);
+    for (const auto& p : surf) worst = std::fmax(worst, std::fabs(oc_shore_surf(p[0], p[1], p[2]) - p[3]));
+    std::printf("  %d heights of the ground and %d of the surf: %.1e m off at the most\n", (int)(sizeof told / sizeof told[0]), (int)(sizeof surf / sizeof surf[0]), worst);
     CHECK(worst < 1e-9, "%.3e m", worst);
+}
+
+// Rows of crests that go in at the pace the depth allows, stand up on the bars, are lower behind them, and lie along the beach; without a jump anywhere, from one crest to the next least of all.
+void theSurfComesIn() {
+    double jump = 0, most = 0, high[6] = {}, pace[2] = {}, edge0 = 60000;
+    while (oc_shore_land(edge0, 1500) < 0) edge0 += 0.5;
+    const double at[6] = {700, 205, 150, 96, 50, 8};
+    for (double t = 40000; t < 40600; t += 0.05) for (int i = 0; i < 6; ++i) high[i] = std::fmax(high[i], oc_shore_surf(edge0 - at[i], 1500, t));
+    for (double aside = -15000; aside < 15000; aside += 37) for (double t = 9000; t < 9009; t += 0.9) for (double out = -4; out < 1500; out += 7) {
+        const double h = oc_shore_surf(60200 - out, aside, t), along = std::fabs(oc_shore_surf(60200.05 - out, aside, t) - h), by = std::fabs(oc_shore_surf(60200 - out, aside + 0.05, t) - h), then = std::fabs(oc_shore_surf(60200 - out, aside, t + 0.01) - h);
+        jump = std::fmax(jump, std::fmax(along, std::fmax(by, then)));
+        most = std::fmax(most, h);
+        CHECK(h >= 0, "%.2f m", h);
+    }
+    // a crest timed past two places five metres apart, far out and near in
+    for (int i = 0; i < 2; ++i) {
+        const double from = i ? 60 : 500;
+        const auto when = [&](double out, double t0, double long_) { double best = -1, at = t0; for (double t = t0; t < t0 + long_; t += 0.002) { const double h = oc_shore_surf(edge0 - out, 1500, t); if (h > best) { best = h; at = t; } } return at; };
+        const double t0 = when(from, 40000, OC_SURF_S);
+        pace[i] = 5 / (when(from - 5, t0, 0.4 * OC_SURF_S) - t0);
+    }
+    std::printf("  crests at their highest %.1f m far out, %.1f on the outer bar, %.1f behind it, %.1f on the inner, %.1f behind that, %.1f at the edge; none over %.1f; in at %.1f m/s half a kilometre out and %.1f near the beach\n", high[0], high[1], high[2], high[3], high[4], high[5], most, pace[0], pace[1]);
+    CHECK(high[1] > 1.4 * high[0] && high[3] < high[1] && high[4] < 0.75 * high[1] && high[5] < 0.5 && most < 2.45, "it does not stand up and break");
+    CHECK(pace[0] > 8.5 && pace[0] < 10.5 && pace[1] > 3 && pace[1] < 6.5, "%.1f and %.1f m/s", pace[0], pace[1]);
+    CHECK(jump < 0.12, "it jumps %.2f m", jump);
 }
 
 void oneStandsOnTheBeach() {
@@ -251,7 +279,7 @@ void oneStandsOnTheBeach() {
 void whatStandsOnItIsSolid() {
     fresh();
     const int n = oc_shore_boxes_out_len() / OC_BOX_FIELDS;
-    int wrecks = 0, kinds[6] = {}, over = 0;
+    int wrecks = 0, kinds[7] = {}, over = 0;
     double tall = 0;
     for (int i = 0; i < n; ++i) {
         const double* b = oc_shore_boxes_out() + i * OC_BOX_FIELDS;
@@ -261,12 +289,14 @@ void whatStandsOnItIsSolid() {
         CHECK(b[OC_BOX_KIND] == OC_SHORE_PIER || b[OC_BOX_KIND] == OC_SHORE_BOAT || b[OC_BOX_KIND] == OC_SHORE_LIGHT || b[OC_BOX_KIND] == OC_SHORE_TANK ? true : b[OC_BOX_LOW] < g && b[OC_BOX_LOW] > g - 1.5 && g > 0.4, "box %d hangs in the air, or stands in the water: %.1f over %.1f", i, b[OC_BOX_LOW], g);
         putBy(along, aside, std::fmax((b[OC_BOX_LOW] + b[OC_BOX_TOP]) / 2, 0.0), 300, 0, 9000);
         oc::g.gear = 0;
-        wrecks += oc::hitsTower(oc::g) || oc::hitsHill(oc::g);
+        bool hit = oc::hitsTower(oc::g) || oc::hitsHill(oc::g);
+        if (!hit) { putBy(along - 9, aside, std::fmax((b[OC_BOX_LOW] + b[OC_BOX_TOP]) / 2, 0.0) + 1.2, 300, 0, 9000); hit = oc::hitsTower(oc::g); }   // a thin one, with the nose
+        wrecks += hit;
         putBy(along, aside, b[OC_BOX_TOP] + 24, 300, 0, 9000);
         over += !oc::hitsTower(oc::g);
     }
-    std::printf("  %d boxes: %d of the lighthouse, %d houses, %d sheds, %d of the water tower, %d of the harbour, %d boats; the highest %.0f m\n", n, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5], tall);
-    CHECK(wrecks == n && over >= n - 4 && kinds[1] > 25 && kinds[5] >= 6 && tall > 40 && tall < 60, "%d of %d solid, %d clear over it", wrecks, n, over);
+    std::printf("  %d boxes: %d of the lighthouse, %d houses, %d sheds, %d of the water tower, %d of the harbour, %d boats, %d palms; the highest %.0f m\n", n, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5], kinds[6], tall);
+    CHECK(wrecks == n && over >= n - 4 && kinds[1] > 25 && kinds[5] >= 6 && kinds[6] > 20 && tall > 40 && tall < 60, "%d of %d solid, %d clear over it", wrecks, n, over);
 }
 
 void norIntoTheDunes() {
@@ -310,7 +340,8 @@ void theWaveGoesOverIt() {
             putBy(OC_SHORE_ALONG_M + b[OC_BOX_ALONG], b[OC_BOX_ASIDE], std::fmax((b[OC_BOX_LOW] + b[OC_BOX_TOP]) / 2, 0.0), 300, 0, 9000, after ? 24500 : 20500);
             oc::g.sea = sea;
             const bool alone = b[OC_BOX_KIND] == OC_SHORE_HOUSE && std::hypot(OC_SHORE_ALONG_M + b[OC_BOX_ALONG] - 60350, b[OC_BOX_ASIDE] + 850) > 90;   // the keeper's house stands in the lighthouse's lee, and a craft reaches from one to the other
-            const bool hit = oc::hitsTower(oc::g);
+            bool hit = oc::hitsTower(oc::g);
+            if (!hit) { putBy(OC_SHORE_ALONG_M + b[OC_BOX_ALONG] - 9, b[OC_BOX_ASIDE], std::fmax((b[OC_BOX_LOW] + b[OC_BOX_TOP]) / 2, 0.0) + 1.2, 300, 0, 9000, after ? 24500 : 20500); oc::g.sea = sea; hit = oc::hitsTower(oc::g); }
             solid += hit;
             swept += alone && !hit;
             houses += alone;
@@ -325,6 +356,7 @@ struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"the_lie_of_the_land", theLieOfTheLand},
     {"the_same_land_everywhere", theSameLandEverywhere},
+    {"the_surf_comes_in", theSurfComesIn},
     {"one_stands_on_the_beach_and_not_on_the_bay", oneStandsOnTheBeach},
     {"what_stands_on_it_is_solid", whatStandsOnItIsSolid},
     {"nor_into_the_dunes", norIntoTheDunes},

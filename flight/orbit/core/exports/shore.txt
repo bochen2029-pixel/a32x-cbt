@@ -1,4 +1,6 @@
 oc_shore_land
+oc_shore_surf
+oc_shore_coast
 oc_shore_boxes_out
 oc_shore_boxes_out_len
 oc_shore_gone

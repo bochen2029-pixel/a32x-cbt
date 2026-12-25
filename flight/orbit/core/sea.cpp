@@ -14,6 +14,7 @@
 // looked up where the water was before it came, and ride up its face, closer together, and down its back.
 
 #include "orbit_sea.h"
+#include "shore.h"
 #include "sea.h"
 #include "skyline.h"
 
@@ -36,7 +37,6 @@ const Raised RAISED[OC_SEA_WAVES] = {
 };
 const double FULL_TO = 300000, GONE_AT = 450000;       // m from the platform: the waves whole, and no more of them
 const double SHOAL = 40000, SHORE = 59500;             // m on the way to the shore: they begin to die away, and are gone
-const double BAY = 71000;                              // m on that way: the land behind the bay
 const double WEST = -270000, WEST_FULL = -215000;      // m east of the platform: Mexico's coast, and clear of it
 const double NORTH = 75000, NORTH_FULL = 40000;        // m north of it: Louisiana's
 const double KEPT = 2.5;                               // m: the level the guard takes the sea for. With the 3 m it keeps of its own over that, the highest crest there can be stays under the craft
@@ -217,15 +217,15 @@ double share(double x, double y) {
 }
 
 double level(double x, double y, double t) {
-    double much = share(x, y), lifted = 0;
+    double much = share(x, y), lifted = 0, along, aside, carried;
+    alongShoreward(x, y, &along, &aside);
     const Great k = greatNow(t);
     if (k.on) {
-        double along, aside, carried;
-        alongShoreward(x, y, &along, &aside);
         lifted = greatAt(k, along, aside, &carried);
         x -= GULF.toShoreX * carried;   // where the water here was before it came
         y -= GULF.toShoreY * carried;
     }
+    if (along > SURF_FROM) lifted += shoreSurf(along, aside, t) * (1 - smooth(0.5, 4, std::fabs(lifted)));   // the surf, but where the great wave is over it
     if (much <= 0) return lifted;
     double c = 0, s = 0, ck = 0, sk = 0;
     for (const Wave& w : GULF.wave) {
@@ -310,9 +310,8 @@ bool seaHas(V3 place) {
     if (!over(place, 0)) return false;
     double x, y, along, aside;
     onLevel(place, &x, &y);
-    if (share(x, y) > 0) return true;
     alongShoreward(x, y, &along, &aside);
-    return along >= SHORE && along < BAY && x > WEST && y < NORTH;   // the shallows, and the bay behind the island (shore.cpp)
+    return along < shoreCoast(aside) && (share(x, y) > 0 || (along >= SURF_FROM && std::fabs(aside) < 125000));   // the shallows, and the bay behind the island (shore.cpp)
 }
 double seaCrest(double t) { return g.sea.wave ? crestAt(t - g.sea.waveAt) : -1e5; }
 double seaLevelBy(double along, double aside, double t) { return level(along * GULF.toShoreX + aside * GULF.toShoreY, along * GULF.toShoreY - aside * GULF.toShoreX, t); }
@@ -329,7 +328,7 @@ bool seaTakes(const State& s) {
     if (!over(place, 0)) return false;
     double x, y;
     onLevel(place, &x, &y);
-    if (share(x, y) <= 0 && !greatNow(t).on) return false;
+    if (!greatNow(t).on && !(share(x, y) > 0) && !seaHas(place)) return false;
     if (high - level(x, y, t) > 3 * HULL_OUT) return false;   // no water here is so steep that the wing could be in it
     const auto under = [&](V3 p, double by) {
         const V3 at = earthFixed(s.r + rot(s.q, p), t);
