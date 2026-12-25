@@ -1,0 +1,28 @@
+C, K, A, H = 'core/orbit_core.cpp', 'core/deck.cpp', 'core/ring_air.cpp', 'core/internal.h'
+T, I = 'test_ring_air ', 'test_invariants '
+MUTATIONS = [
+ ('the air still among the stars', A, '*vAir = ringVel(t) + cross(ring.axis * RING_SPIN, p.fromCentre);', '*vAir = ringVel(t);', T + 'still_air_turns_with_the_ring'),
+ ('the air turning a hundredth slow', A, '*vAir = ringVel(t) + cross(ring.axis * RING_SPIN, p.fromCentre);', '*vAir = ringVel(t) + cross(ring.axis * (0.99 * RING_SPIN), p.fromCentre);', T + 'the_lift_does_no_work_in_the_ring'),
+ ('the force blind to the Ring\'s air', C, 'const bool inRing = inRingAir(s, t, r, v, &there, &vAir, &turn);', 'const bool inRing = false;', I + 'open_ring_ledger'),
+ ('the damping against the stars', C, 'inRing ? w - irot(q, turn) : w, inRing', 'w, inRing', T + 'the_air_damps_against_its_own_turn'),
+ ('the push going out at half a metre a second', C, 'inRing ? 0 : STILL, &fBody', 'STILL, &fBody', I + 'open_ring_ledger'),
+ ('air in the roofed world', H, 'return s.ringAir.open == OC_WORLD_OPEN;', 'return true;', T + 'roofed_the_deck_is_in_vacuum'),
+ ('the jets pushing up', A, 'return up * (-down * std::fmin(', 'return up * (down * std::fmin(', T + 'the_jets_pull_down_near_the_floor'),
+ ('no cap on the suck-down', A, 'SUCK_MOST = 0.05', 'SUCK_MOST = 1', T + 'the_jets_pull_down_near_the_floor'),
+ ('the suck-down from 40 m', A, 'SUCK_TOP = 30.0', 'SUCK_TOP = 40.0', T + 'the_jets_pull_down_near_the_floor'),
+ ('the suck-down beginning with a step', A, '(near * near - first * first)', '(near * near)', T + 'the_jets_pull_down_near_the_floor'),
+ ('the suck-down not in the force', C, 'if (ringOpen(s)) acc = acc + ringSuck(', 'if (false) acc = acc + ringSuck(', I + 'open_ring_ledger'),
+ ('the suck-down\'s readout blind to a test\'s error', A, 'norm(ringSuck(s, t, s.r, s.q, thrust)) * (1 + s.ringAir.suckOff);', 'norm(ringSuck(s, t, s.r, s.q, thrust));', T + 'the_jets_pull_down_near_the_floor'),
+ ('nothing fed forward', K, 'return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};', 'return {fs, fs};', T + 'the_crew_lands_in_the_air'),
+ ('fed forward without the drive\'s lag', K, 'return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};', 'return {fs - air, fs - air};', T + 'the_crew_lands_in_the_air'),
+ ('the crew learning the air as its drive', K, 'if (ringOpen(s)) model = model + toRing(', 'if (false) model = model + toRing(', T + 'the_crew_lands_in_the_air'),
+ ('the hold at speed blind to the air', K, 'return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};', 'return {fs, fs};', T + 'the_hold_keeps_the_craft_at_speed'),
+ ('the air law taking the craft from the hold', C, 'if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) return;', 'if (s.sas == OC_SAS_DECK && L.qbar < 400 && deckPilot(s, L, throttle)) return;', T + 'the_hold_keeps_the_craft_at_speed'),
+ ('the Earth\'s horizon in the Ring', C, 'const Local A = L.inRing ? ringFloor(s, L, &turn) : L;', 'Local A = L; if (L.inRing) ringFloor(s, L, &turn);', T + 'the_wings_ride_the_skin'),
+ ('the floor\'s level not turning', C, 'if (L.inRing) wc = wc + irot(s.q, turn);', '', T + 'the_wings_ride_the_skin'),
+ ('a turn by the Earth\'s pull', A, 'L.pull = rate * rate * rho;', '', T + 'a_banked_turn_is_balanced'),
+ ('the open world changing more than the band', C, 'if (ringOpen(s)) acc = acc + ringSuck(', 'if (ringOpen(s)) acc = acc + ring.axis * 1e-9 + ringSuck(', T + 'docking_is_the_same_in_either_world'),
+ ('the suck-down\'s error not hashed', A, 's.ringAir.suckOff, s.ringAir.wind, (double)', '0, s.ringAir.wind, (double)', T + 'hash_covers_the_ring_air'),
+ ('the open state in the roofed hash', A, 'void ringAirHash(const State& s, unsigned& h) {\n    if (!ringOpen(s)) return;', 'void ringAirHash(const State& s, unsigned& h) {', T + 'hash_covers_the_ring_air'),
+ ('the floor\'s density off', A, 'a[OC_AIR_RHO] = OC_AIR_FLOOR_RHO * sigma;', 'a[OC_AIR_RHO] = 1.2250001 * sigma;', T + 'the_floor'),
+]

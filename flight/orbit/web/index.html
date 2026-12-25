@@ -1,0 +1,270 @@
+<title>Runway to Ring</title>
+<meta name="claude:search" content="A flight simulator in the browser: a spaceplane from runway 17C at Dallas/Fort Worth, through Mach 1 and out to orbit, to a ring station ten kilometres across that spins for gravity, and home again. Start at any of twelve places; fly by keys, touch, game pad or stick, with thrust vectoring past the stall; dock at the hub, let the crew or the autoland bring you down a glide path into the open Ring, step out and walk; or watch the tour. Drawn in 3D, with sound, all made by code. A sketch, not any real vehicle.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A spaceplane that takes off from a runway in Dallas like an aeroplane, climbs to orbit, and lands on the inside of a turning wheel ten kilometres across. Fly it, or watch it flown.">
+<style>
+  /* layout: the view fills the screen; the readouts, markers and controls float over it, clear of the
+     phone's safe areas. One look, dark: this is the inside of a cockpit at night. Every panel is dark
+     glass with a hairline edge and its text shadowed, so it reads over a bright sky as over space.
+     It opens on a title: what this is, and three things to press; the instruments come when it goes. On a
+     desktop the buttons stand down the right in panels, each saying what it is for (hud.js, GROUPS), and what
+     the crew cannot do from here is not shown; on a touch screen the six that matter now sit between the
+     stick and the throttle, under the thumbs, and MORE opens the rest. */
+  :root {
+    --void: #04060a;
+    --glass: rgba(5, 8, 13, 0.74);
+    --glass-strong: rgba(5, 8, 13, 0.88);
+    --line: rgba(170, 200, 230, 0.26);
+    --ink: #eef3f8;
+    --dim: #a3b1c0;
+    --vector: #7cc7ff;   /* where the craft is going */
+    --target: #ffb35c;   /* the Ring */
+    --alarm: #ff6b5e;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --edge-t: calc(10px + env(safe-area-inset-top, 0px));
+    --edge-b: calc(12px + env(safe-area-inset-bottom, 0px));
+    --edge-l: calc(12px + env(safe-area-inset-left, 0px));
+    --edge-r: calc(12px + env(safe-area-inset-right, 0px));
+    color-scheme: dark;
+  }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void); color: var(--ink); }
+  body { font: 13px/1.4 var(--sans); -webkit-user-select: none; user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; background: var(--void); }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #top { position: absolute; top: var(--edge-t); left: var(--edge-l); max-width: calc(100vw - 24px); display: grid; gap: 2px;
+    padding: 6px 10px; border-radius: 6px; background: var(--glass); border: 1px solid var(--line); }
+  #statusline { font: 600 14px/1.3 var(--mono); letter-spacing: 0.06em; text-shadow: var(--shadow); }
+  #hint { color: var(--dim); font-size: 12px; text-shadow: var(--shadow); min-height: 1.2em; }
+  #hint:empty { display: none; }
+  #readouts {
+    position: absolute; left: var(--edge-l); bottom: var(--edge-b); margin: 0; padding: 9px 11px;
+    background: var(--glass); border: 1px solid var(--line); border-radius: 6px; color: var(--ink);
+    font: 12px/1.5 var(--mono); white-space: pre; font-variant-numeric: tabular-nums; text-shadow: var(--shadow);
+    max-width: calc(100vw - 24px); overflow: hidden; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  /* a click or a tap on the numbers lists the few, or all of them (hud.js) */
+  #readouts { pointer-events: auto; cursor: pointer; }
+  @media (pointer: fine) { #readouts:hover { border-color: rgba(124, 199, 255, 0.65); } }
+  #readouts[data-more]::after { content: attr(data-more); position: absolute; right: 10px; top: 9px; color: var(--dim); font-size: 11px; line-height: 1.6; }
+  #readouts[data-more$="more"] { padding-right: 58px; }
+  body.approach #readouts::after { content: none; }
+  #say {
+    position: absolute; top: 34%; left: 50%; transform: translateX(-50%); padding: 7px 13px; border-radius: 5px;
+    font: 600 13px/1.3 var(--sans); letter-spacing: 0.04em; background: var(--glass-strong); border: 1px solid var(--line);
+    color: var(--ink); text-shadow: var(--shadow); max-width: calc(100vw - 40px); text-align: center;
+  }
+  #say:empty { display: none; }
+  @media (pointer: fine) { #say { top: max(23%, 150px); } }   /* over the horizon, under the tour's words: lower, it hid the runway, the gates and the port */
+  #status { position: fixed; top: var(--edge-t); left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 6px 12px;
+    border-radius: 4px; font: 13px/1.4 var(--sans); background: var(--glass-strong); color: var(--dim); z-index: 5; }
+  #status:empty { display: none; }
+  #status.failed { background: var(--alarm); color: var(--void); font-weight: 600; }
+  .mark { position: absolute; left: 0; top: 0; display: none; will-change: transform; }
+  #fpm i { position: absolute; left: -8px; top: -8px; width: 12px; height: 12px; border: 2px solid var(--vector); border-radius: 50%; }
+  #fpm i::before, #fpm i::after { content: ""; position: absolute; top: 5px; width: 9px; height: 2px; background: var(--vector); }
+  #fpm i::before { left: -11px; }
+  #fpm i::after { right: -11px; }
+  #fpm i, #target i { box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
+  #target i { position: absolute; left: -10px; top: -10px; width: 16px; height: 16px; border: 2px solid var(--target); transform: rotate(45deg); }
+  #target span { position: absolute; left: 14px; top: -7px; font: 600 11px/1 var(--mono); color: var(--target); white-space: nowrap; text-shadow: var(--shadow); }
+  /* the help: pages side by side over the dimmed scene, each what a pilot looks for at one time */
+  #help { position: fixed; inset: 0; z-index: 6; display: none; overflow: auto; overscroll-behavior: contain; pointer-events: auto; touch-action: pan-y;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 18px 18px; background: rgba(2, 4, 8, 0.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #help.shown { display: block; }
+  #help .pages { max-width: 1200px; margin: 0 auto; columns: 330px 3; column-gap: 12px; }
+  #help .pages.one { max-width: 480px; columns: auto; }
+  #help .top { max-width: 1200px; margin: 0 auto 12px; display: flex; align-items: baseline; gap: 14px; }
+  #help .top h2 { margin: 0; font: 600 15px/1.3 var(--mono); letter-spacing: 0.1em; }
+  #help .top p { margin: 0; color: var(--dim); font-size: 12.5px; }
+  #help section { break-inside: avoid; margin: 0 0 12px; padding: 10px 13px 11px; background: rgba(9, 13, 20, 0.94); border: 1px solid var(--line); border-radius: 7px; }
+  #help h3 { margin: 0 0 7px; font: 600 13px/1.2 var(--sans); color: var(--target); }
+  #help dl { margin: 0; display: grid; grid-template-columns: minmax(76px, auto) minmax(0, 1fr); gap: 5px 12px; align-items: baseline; }
+  #help dt { font: 600 11px/1.55 var(--mono); }
+  #help dt kbd { font: inherit; color: var(--vector); border: 1px solid rgba(124, 199, 255, 0.38); border-radius: 3px; padding: 0 4px; margin-right: 3px; white-space: nowrap; }
+  #help dt i { font: 11px/1.55 var(--sans); color: var(--dim); margin: 0 4px 0 1px; }
+  #help dd { margin: 0; font-size: 12.5px; line-height: 1.42; }
+  /* the buttons: five panels, each named, two at the head of the side and three at its foot, so that what comes and goes with
+     the flight (the crew's) grows into the room between and moves nothing; each button with the key that does the same */
+  #buttons { position: absolute; top: calc(var(--edge-t) + 2px); bottom: var(--edge-b); right: var(--edge-r); width: 202px; display: flex; flex-direction: column; gap: 7px;
+    overflow-y: auto; scrollbar-width: none; pointer-events: none; }
+  #buttons::-webkit-scrollbar { display: none; }
+  #buttons .group { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 7px; pointer-events: auto; background: var(--glass); border: 1px solid var(--line); border-radius: 7px;
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+  #buttons .group[data-group="craft"] { margin-top: auto; }
+  #buttons .group::before { content: attr(data-name); grid-column: 1 / -1; font: 600 10px/1 var(--mono); letter-spacing: 0.1em; color: var(--dim); padding: 1px 1px 3px; }
+  #buttons .group.bare { display: none; }
+  #buttons button { display: flex; align-items: center; justify-content: space-between; gap: 4px; text-align: left; white-space: nowrap; overflow: hidden;
+    font: 600 11px/1.1 var(--sans); letter-spacing: 0.04em; color: var(--ink); background: rgba(190, 214, 240, 0.09); border: 1px solid rgba(170, 200, 230, 0.18);
+    border-radius: 4px; padding: 6px 6px 6px 7px; min-width: 0; min-height: 27px; cursor: pointer; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+  #buttons button[data-key]::after { content: attr(data-key); font: 500 10px/1 var(--mono); letter-spacing: 0; color: var(--dim); }
+  #buttons button:hover { border-color: rgba(124, 199, 255, 0.65); background: rgba(124, 199, 255, 0.16); }
+  #buttons button:focus-visible { outline: 2px solid var(--vector); outline-offset: -2px; }
+  #buttons button:active { border-color: var(--vector); background: rgba(124, 199, 255, 0.26); }
+  #buttons button[aria-pressed="true"] { border-color: rgba(124, 199, 255, 0.75); color: var(--vector); background: rgba(124, 199, 255, 0.13); }
+  #buttons button[data-cmd="brake"][aria-pressed="true"] { border-color: var(--target); color: var(--target); background: rgba(255, 179, 92, 0.13); }
+  #buttons button small { font: inherit; font-weight: 500; opacity: 0.72; }
+  #buttons #btn-quality { grid-column: 1 / -1; justify-content: flex-start; } #buttons #btn-quality::after { margin-left: auto; }
+  #buttons button[hidden], #buttons #btn-more { display: none; }
+  body.walking #buttons .group[data-group="go"], body.walking #buttons .group[data-group="craft"] { display: none; }
+  body.walking #buttons .group[data-group="crew"]::before { content: "THE WALK"; }
+  body.walking #buttons button[data-key]::after { float: right; padding-top: 1px; }   /* the walk shows its few as blocks */
+  @media (max-height: 600px) { #buttons, #buttons .group { gap: 3px; } #buttons .group { padding: 5px; } #buttons .group::before { display: none; } #buttons button { min-height: 23px; padding-top: 3px; padding-bottom: 3px; } }
+  /* a crew flying and no hand on anything: the panels step back from the picture, and are there again at a touch (front-view.js, quiet) */
+  #buttons, #readouts, .mark { transition: opacity 0.18s; }
+  body.quiet #buttons, body.quiet #readouts, body.quiet .mark { opacity: 0; transition: opacity 1.4s; }
+  #touch { display: none; }
+  #stick { position: absolute; left: var(--edge-l); bottom: var(--edge-b); width: 128px; height: 128px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--glass); pointer-events: auto; touch-action: none; }
+  #knob { position: absolute; left: 44px; top: 44px; width: 40px; height: 40px; border-radius: 50%; background: rgba(124, 199, 255, 0.35);
+    border: 2px solid var(--vector); }
+  #throttle { position: absolute; right: var(--edge-r); bottom: var(--edge-b); width: 46px; height: 150px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--glass); pointer-events: auto; touch-action: none; overflow: hidden; }
+  #throttle-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(124, 199, 255, 0.35); border-top: 2px solid var(--vector); }
+  #throttle::after { content: "THR"; position: absolute; top: 6px; width: 100%; text-align: center; font: 600 10px/1 var(--sans); color: var(--dim); letter-spacing: 0.08em; }
+  @media (pointer: coarse) {
+    #touch { display: block; }
+    #top { right: var(--edge-r); max-width: none; }
+    #readouts { bottom: auto; top: calc(var(--edge-t) + 58px); font-size: 10.5px; line-height: 1.45; padding: 7px 9px; }
+    /* six under the thumbs, between the stick and the throttle; the rest behind MORE, in their named panels */
+    #buttons { top: auto; bottom: var(--edge-b); left: calc(var(--edge-l) + 138px); right: calc(var(--edge-r) + 56px); width: auto; overflow: visible; pointer-events: auto;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: end; }
+    #buttons .group, #buttons .group.bare { display: contents; }
+    #buttons .group::before { display: none; }
+    #buttons button { justify-content: center; text-align: center; min-height: 42px; padding: 6px 4px; background: var(--glass-strong); border-color: var(--line); }
+    #buttons button:not(.quick) { display: none; }
+    #buttons:not(.open) button.quick { order: var(--at, 9); }
+    body:not(.walking) #buttons #btn-more { display: flex; }
+    #buttons button small { display: none; }
+    #buttons.open { left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--edge-b) + 154px); padding: 8px; border-radius: 8px; box-sizing: border-box; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 216px);
+      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; gap: 4px; background: rgba(5, 8, 13, 0.94); border: 1px solid var(--line); grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 4; }
+    #buttons.open .group:not(.bare)::before { display: block; padding: 3px 1px 0; }   /* eight rows of buttons under five names: all of it on a phone's 664 px */
+    #buttons.open button { min-height: 36px; padding: 5px 2px; font-size: 10.5px; letter-spacing: 0.02em; touch-action: pan-y; background: rgba(190, 214, 240, 0.09); }
+    #buttons.open button:not([hidden]) { display: flex; }
+    #buttons #btn-quality { grid-column: auto; justify-content: center; }
+  }
+  @media (pointer: coarse) and (orientation: landscape) {
+    #readouts { font-size: 10px; line-height: 1.32; padding: 5px 8px; max-width: 44vw; }
+    #buttons { left: calc(var(--edge-l) + 140px); right: calc(var(--edge-r) + 58px); max-width: 360px; margin: 0 auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    /* many across and unnamed, or the last row (RESTART, LESS) falls off a landscape phone's 342 px; and it scrolls, should it still */
+    #buttons.open { bottom: auto; top: calc(var(--edge-t) + 58px); align-content: start; max-width: none; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 58px);
+      grid-template-columns: repeat(6, minmax(0, 1fr)); overflow-y: auto; }
+    #buttons.open .group:not(.bare)::before { display: none; }
+  }
+  /* the view alone (front-view.js, clear): what the page says is left, and the pages that open over everything */
+  body.clear #hud > :not(#say, #scenes, #sticks, #help, #score, #replay) { visibility: hidden !important; }
+  @media (pointer: coarse) and (orientation: landscape) { #say { top: calc(var(--edge-t) + 62px); left: auto; right: var(--edge-r); transform: none; max-width: 46vw; } body.tasked #say { top: calc(var(--edge-t) + 118px); } }   /* beside the numbers, off the craft; under a challenge's */
+  @media (max-width: 520px) {
+    #statusline { font-size: 12px; }
+    #hint { font-size: 11px; }
+  }
+  /* the title: over the scene as it opens, in the light of it; the instruments wait behind. The name stands in the sky, over
+     the Sun and the city; the craft has the right of the picture, and the ways lie along the foot, on the dark of the grass.
+     Nothing is a box: a hairline over each way, and under the words no more shade than they need to be read by */
+  #first { position: fixed; inset: 0; z-index: 3; display: none; flex-direction: column; align-items: flex-start; pointer-events: none; overflow: hidden; transition: opacity 0.7s;
+    padding: calc(max(26px, 9.5vh) + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 120px) calc(max(16px, 5vh) + env(safe-area-inset-bottom, 0px));
+    background: radial-gradient(96vw 50vh at 10% 4%, rgba(16, 12, 26, 0.6), rgba(16, 12, 26, 0.4) 50%, rgba(16, 12, 26, 0) 100%), linear-gradient(to bottom, rgba(6, 7, 12, 0) 70%, rgba(6, 7, 12, 0.55) 100%); }
+  body.first #first, #first.going { display: flex; }
+  #first.going { opacity: 0; } #first.going * { pointer-events: none !important; }
+  body.first #readouts, body.first #buttons, body.first #touch, body.first #top, body.first .mark, body.first #hud > canvas { visibility: hidden; }
+  #first h1 { margin: 0 0 0 -0.05em; font: 200 clamp(30px, 5.4vw, 92px)/1.04 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 30px rgba(20, 10, 20, 0.45); }
+  #first .what { margin: 18px 0 0; max-width: 34em; font: 400 clamp(14.5px, 1.3vw, 19px)/1.55 var(--sans); color: #f6f1ec; text-shadow: 0 1px 10px rgba(20, 12, 22, 0.75), 0 0 2px rgba(20, 12, 22, 0.5); text-wrap: pretty; }
+  #first .ways { margin-top: auto; width: 100%; max-width: 1320px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2.4vw, 40px); }
+  #first .ways button { position: relative; pointer-events: auto; display: grid; align-content: start; text-align: left; padding: 13px 0 12px; cursor: pointer; color: var(--ink); background: none; border: 0; border-top: 1px solid rgba(255, 240, 224, 0.42);
+    font: clamp(13px, 0.76vw + 2px, 15.5px)/1.45 var(--sans); text-shadow: 0 1px 6px rgba(4, 5, 9, 0.9); transition: border-color 0.2s; }
+  #first .ways button::before { content: ""; position: absolute; left: 0; top: -1px; width: 0; height: 2px; background: var(--target); transition: width 0.28s ease-out; }
+  #first .ways button:hover::before, #first .ways button:focus-visible::before, #first .ways button.asked::before { width: 100%; }
+  #first .ways button:focus-visible { outline: none; }
+  #first .ways b { display: block; margin: 0 52px 3px 0; font: 500 clamp(17px, 1.15vw + 4px, 23px)/1.25 var(--sans); letter-spacing: 0.01em; color: #fff; }
+  #first .ways span { color: #d3d2d4; text-wrap: balance; }
+  #first .ways kbd { position: absolute; right: 0; top: 15px; font: 500 11.5px/1.4 var(--mono); color: #fff; border: 1px solid rgba(255, 240, 224, 0.45); border-radius: 3px; padding: 1px 7px; }
+  #first .wait { margin: 12px 0 0; min-height: 1.4em; font-size: 12.5px; color: #c9c7ca; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+  body.tv-box #readouts { display: none; }   /* thrust vectoring's own instrument is in its place (tv-view.js) */
+  body:has(#status.failed) #first .wait { visibility: hidden; }
+  #first .t { display: none; }
+  @media (pointer: coarse) { #first .t { display: inline; } #first .k, #first .ways kbd { display: none; } #first .ways b { margin-right: 0; } }
+  @media (max-width: 760px) {   /* a phone: the name and what it is over the craft, one way under another beneath it */
+    #first { padding-top: calc(max(20px, 8vh) + env(safe-area-inset-top, 0px));
+      background: linear-gradient(to bottom, rgba(16, 12, 24, 0.62), rgba(16, 12, 24, 0.4) 30%, rgba(16, 12, 24, 0) 46%, rgba(6, 7, 12, 0) 56%, rgba(6, 7, 12, 0.72) 74%); }
+    #first h1 { letter-spacing: 0.13em; font-weight: 300; } #first .what { margin-top: 10px; }
+    #first .ways { grid-template-columns: minmax(0, 1fr); gap: 0; } #first .ways button { padding: 9px 0 10px; } #first .ways b { font-size: 16px; margin-bottom: 1px; }
+    #first .wait { margin-top: 6px; font-size: 12.5px; }
+  }
+  @media (max-height: 470px) {   /* a phone on its side */
+    #first { padding-top: 16px; padding-bottom: 10px; } #first h1 { font-size: 30px; } #first .what { margin-top: 6px; font-size: 13.5px; max-width: 432px; }
+    #first .ways { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } #first .ways button { padding: 7px 0; font-size: 12px; } #first .wait { margin-top: 5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .mark { transition: none; } }
+</style>
+<!--BODY-->
+<canvas id="view" aria-label="The view from the spaceplane"></canvas>
+<div id="hud">
+  <div id="top"><div id="statusline">Loading…</div><div id="hint"></div></div>
+  <pre id="readouts"></pre>
+  <div id="fpm" class="mark"><i></i></div>
+  <div id="target" class="mark"><i></i><span id="target-label"></span></div>
+  <div id="say"></div>
+  <div id="help" role="dialog" aria-label="Controls"></div>
+  <div id="buttons">
+    <div class="group" role="group" data-group="go" data-name="GO"></div>
+    <div class="group" role="group" data-group="crew" data-name="THE CREW FLIES">
+      <button type="button" id="btn-crew" class="quick" data-cmd="crew">CREW</button>
+      <button type="button" id="btn-orbit" class="quick" data-cmd="orbit">TO ORBIT</button>
+      <button type="button" id="btn-approach" data-cmd="approach">APPROACH</button>
+      <button type="button" id="btn-dock" data-cmd="dock">DOCK</button>
+      <button type="button" id="btn-walk" data-cmd="walk">WALK</button>
+      <button type="button" id="btn-return" data-cmd="return">RETURN</button>
+    </div>
+    <div class="group" role="group" data-group="craft" data-name="THE CRAFT">
+      <button type="button" id="btn-gear" data-cmd="gear">GEAR</button>
+      <button type="button" id="btn-brake" data-cmd="brake">BRAKES</button>
+      <button type="button" id="btn-sas" data-cmd="sas-next">HOLD</button>
+    </div>
+    <div class="group" role="group" data-group="view" data-name="VIEW AND TIME">
+      <button type="button" id="btn-view" class="quick" data-cmd="view">VIEW</button>
+      <button type="button" id="btn-slower" data-cmd="slower">TIME −</button>
+      <button type="button" id="btn-faster" class="quick" data-cmd="faster">TIME +</button>
+    </div>
+    <div class="group" role="group" data-group="page" data-name="THIS PAGE">
+      <button type="button" id="btn-help" data-cmd="help">HELP</button>
+      <button type="button" id="btn-quality" data-cmd="quality">GFX</button>
+      <button type="button" id="btn-clear" data-cmd="clear">CLEAR VIEW</button>
+      <button type="button" id="btn-reset" data-cmd="reset">RESTART</button>
+      <button type="button" id="btn-more" class="quick" data-cmd="more" aria-expanded="false" aria-controls="buttons">MORE</button>
+    </div>
+  </div>
+  <div id="touch">
+    <div id="stick"><div id="knob"></div></div>
+    <div id="throttle"><div id="throttle-fill"></div></div>
+  </div>
+</div>
+<div id="first" role="region" aria-label="What this is">
+  <h1>Runway to Ring</h1>
+  <p class="what">A spaceplane takes off from a runway in Dallas like an aeroplane, climbs to orbit, and lands on the inside of a turning wheel ten kilometres across. Fly it, or watch it flown.</p>
+  <div class="ways">
+    <button type="button" data-first="tour"><b>Watch it flown</b><span class="k">Out to the Ring and home again in twelve minutes, told as it goes</span><span class="t">To the Ring and home, told as it goes</span><kbd>0</kbd></button>
+    <button type="button" data-first="crew"><b>Take the controls</b><span class="k">The runway is yours: hold the&nbsp;=&nbsp;key for power, S to lift off</span><span class="t">THR up for power, the stick back to lift</span><kbd>Space</kbd></button>
+    <button type="button" data-first="scenes"><b>Start somewhere else</b><span class="k">Over Dallas, in the mountains, at the Ring: twelve places to begin</span><span class="t">Twelve places, from Dallas to the Ring</span><kbd>\</kbd></button>
+  </div>
+  <p class="wait">Loading…</p>
+</div>
+<div id="status"></div>
+<script>
+  // The title shows from the first moment, before the flight has loaded, unless the address says where to begin; a way
+  // chosen meanwhile is remembered and taken once it has (hud.js, ready).
+  (function () {
+    var first = document.getElementById('first');
+    if (/[?&](at|scene|challenge|tour|walk|sticks|bare)\b/.test(location.search)) { first.remove(); return; }
+    document.body.classList.add('first');
+    function ask(way) {
+      if (!way || first.dataset.ready) return;
+      first.querySelectorAll('button').forEach(function (b) { b.classList.toggle('asked', b.dataset.first === way); });
+      first.dataset.asked = way;
+    }
+    first.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); ask(b && b.dataset.first); });
+    addEventListener('keydown', function (e) { ask({ 0: 'tour', ' ': 'crew', '\\': 'scenes' }[e.key]); });
+  })();
+</script>
+<!--SCRIPTS-->

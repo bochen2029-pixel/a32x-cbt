@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The plugin's and the project's build rules, compiled against mock/UnrealBuildTool.cs and asked what they do. MIT. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Rules.cs" />
+    <Compile Include="../../mock/UnrealBuildTool.cs" />
+    <Compile Include="../../RunwayToRing/Source/RunwayToRing/RunwayToRing.Build.cs" />
+    <Compile Include="../../Project/Source/**/*.cs" />
+  </ItemGroup>
+</Project>

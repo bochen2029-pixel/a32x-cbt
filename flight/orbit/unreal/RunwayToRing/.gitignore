@@ -1,0 +1,6 @@
+Binaries/
+Intermediate/
+# made by unreal/tools/export-shapes.mjs
+Shapes/
+# a copy of flight/orbit/core, made by unreal/tools/Install-Plugin.ps1
+Source/ThirdParty/

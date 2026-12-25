@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "A project with nothing in it but the Runway to Ring plugin, to fly it in.",
+	"Modules": [
+		{
+			"Name": "RingFlight",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "RunwayToRing",
+			"Enabled": true
+		}
+	]
+}

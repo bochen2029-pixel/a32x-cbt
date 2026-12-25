@@ -1,0 +1,10 @@
+# Builds and runs test/rules, its output kept out of the source tree. MIT.
+get_filename_component(ORBIT ${ORBIT} ABSOLUTE)
+execute_process(COMMAND ${DOTNET} build ${PROJECT} -o ${OUT}/bin -p:BaseIntermediateOutputPath=${OUT}/obj/ -nologo -v q RESULT_VARIABLE bad OUTPUT_VARIABLE said ERROR_VARIABLE said)
+if(bad)
+  message(FATAL_ERROR "the rules do not compile:\n${said}")
+endif()
+execute_process(COMMAND ${DOTNET} ${OUT}/bin/rules.dll ${ORBIT} RESULT_VARIABLE bad)
+if(bad)
+  message(FATAL_ERROR "the rules do not do what they should")
+endif()

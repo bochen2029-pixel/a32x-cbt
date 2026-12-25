@@ -1,0 +1,33 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "Runway to Ring",
+	"Description": "The flight core of Runway to Ring, flown in the engine: a spaceplane from a runway to orbit and to a ring that turns. The core is engine-free C++17 and holds all of the state; this plugin asks it for steps, hands it the pilot's hands and draws what it says.",
+	"Category": "Simulation",
+	"CreatedBy": "The Runway to Ring project",
+	"CanContainContent": false,
+	"IsBetaVersion": true,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "RunwayToRing",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		}
+	]
+}
